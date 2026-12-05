@@ -1,0 +1,143 @@
+#!/bin/bash
+# ios -- build, sign and publish Xournal Studio for iPad/iPhone on this Mac without Xcode (docs/build.md).
+#
+#   tools/ios build              compile into build/ios/XournalStudio.app, sign, pack build/ios/XournalStudio.ipa
+#   tools/ios publish [NOTES]    build, then hand it to the development portal (devportal publish)
+#   tools/ios profile            register the App ID and make its development profile (devportal profile create)
+#
+# Needs: clang-22 + ld64.lld (MacPorts), the iOS SDK (XS_IOS_SDK), rcodesign, devportal, and outside the repo (it is
+# public): the signing key + Apple Development certificate (XS_SIGNING_PEM), the profile (XS_PROFILE), and the portal's
+# URL in ~/.config/dev-portal/portal.json (optional: without it the app has no update check).
+set -eu
+unset DYLD_INSERT_LIBRARIES
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT"
+OUT=build/ios
+SDK="${XS_IOS_SDK:-$HOME/Developer/SDKs/iPhoneOS27.2.sdk}"
+PEM="${XS_SIGNING_PEM:-$HOME/.config/sofa-ios/dev-key.pem}"
+PROFILE="${XS_PROFILE:-$HOME/.config/dev-portal/profiles/xournalstudio-dev.mobileprovision}"
+PORTAL_JSON="$HOME/.config/dev-portal/portal.json"
+BUNDLE_ID=tools.robs.xournalstudio
+CLANG=/opt/local/bin/clang-mp-22
+LLD=/opt/local/bin/ld64.lld-mp-22
+MIN_IOS=26.0   # the shared core parses numbers with std::from_chars (double): in the system libc++ since iOS 26
+APP=XournalStudio
+JOBS=${XS_JOBS:-4}
+
+die() { echo "ios: $*" >&2; exit 1; }
+need() { [ -e "$1" ] || die "missing $1${2:+ - $2}"; }
+
+profile_plist() { openssl smime -inform der -verify -noverify -in "$PROFILE" 2>/dev/null; }
+plist_get() { python3 -I -c 'import plistlib,sys; d=plistlib.loads(sys.stdin.buffer.read()); print(eval("d"+sys.argv[1]))' "$1"; }
+
+# --- compiling: one object per source, only when it or a header changed, JOBS at a time ---
+TARGET=(--no-default-config -target "arm64-apple-ios$MIN_IOS" -isysroot "$SDK")
+COMMON=(-O2 -g -Wall -Wextra -Wno-unused-parameter -fno-common
+        -I build/core/base/include -I build/core/model/include -I build/core/io/include -I platform/base
+        -I "$SDK/usr/include/libxml2")
+for d in $(find app -type d); do COMMON+=(-I "$d"); done
+CXXFLAGS=(-std=c++20 -nostdinc++ -isystem "$SDK/usr/include/c++/v1")
+OBJCFLAGS=(-fobjc-arc -Werror=objc-method-access -Werror=incompatible-pointer-types)
+
+compile_one() { # source object
+  local src="$1" o="$2" flags=()
+  case "$src" in
+    *.cpp) flags=("${CXXFLAGS[@]}") ;;
+    *.mm) flags=("${CXXFLAGS[@]}" "${OBJCFLAGS[@]}") ;;
+    *.m) flags=(-std=gnu17 "${OBJCFLAGS[@]}") ;;
+  esac
+  "$CLANG" "${TARGET[@]}" "${COMMON[@]}" "${flags[@]}" -c "$src" -o "$o" 2>"$o.log" || { cat "$o.log" >&2; return 1; }
+  [ -s "$o.log" ] && grep -q 'warning:' "$o.log" && cat "$o.log" >&2
+  return 0
+}
+export -f compile_one
+export CLANG
+
+compile_all() {
+  local obj="$OUT/obj" newest list=() src o
+  mkdir -p "$obj"
+  newest=$(find build/core platform app -name '*.h' -print0 | xargs -0 stat -f '%m' | sort -n | tail -1)
+  while read -r f; do case "$f" in ''|\#*) ;; *) list+=("build/core/$f") ;; esac; done < core.sources
+  while IFS= read -r f; do list+=("$f"); done < <(find platform app \( -name '*.cpp' -o -name '*.mm' -o -name '*.m' \) | sort)
+  OBJS=()
+  local todo=()
+  for src in "${list[@]}"; do
+    o="$obj/$(echo "$src" | tr / _).o"
+    OBJS+=("$o")
+    if [ ! -e "$o" ] || [ "$src" -nt "$o" ] || [ "$(stat -f '%m' "$o")" -lt "$newest" ]; then todo+=("$src" "$o"); fi
+  done
+  [ ${#todo[@]} -eq 0 ] && return 0
+  echo "ios: compiling $(( ${#todo[@]} / 2 )) files"
+  # the flags travel as one serialized array per call (export -f cannot carry arrays)
+  printf '%s\0' "${todo[@]}" | TARGET_S="$(declare -p TARGET)" COMMON_S="$(declare -p COMMON)" \
+    CXX_S="$(declare -p CXXFLAGS)" OBJC_S="$(declare -p OBJCFLAGS)" \
+    xargs -0 -n 2 -P "$JOBS" "$BASH" -c 'eval "$TARGET_S"; eval "$COMMON_S"; eval "$CXX_S"; eval "$OBJC_S"; compile_one "$0" "$1"'
+}
+
+icons() { # res/icon.svg as the PNGs iOS asks for (CFBundleIcons; no asset catalog without Xcode)
+  local cache="$OUT/icons" s
+  mkdir -p "$cache"
+  for s in 120 152 167 180; do
+    [ "$cache/icon$s.png" -nt res/icon.svg ] || /opt/local/bin/rsvg-convert -w $s -h $s res/icon.svg -o "$cache/icon$s.png"
+  done
+  cp "$cache/icon120.png" "$1/AppIcon60x60@2x.png"; cp "$cache/icon180.png" "$1/AppIcon60x60@3x.png"
+  cp "$cache/icon152.png" "$1/AppIcon76x76@2x~ipad.png"; cp "$cache/icon167.png" "$1/AppIcon83.5x83.5@2x~ipad.png"
+}
+
+build() {
+  need "$SDK" "the iOS SDK"; need "$PEM" "signing key + certificate"; need "$PROFILE" "tools/ios profile"
+  tools/prepare-core
+  local appid team bundle
+  appid=$(profile_plist | plist_get "['Entitlements']['application-identifier']")
+  team=$(profile_plist | plist_get "['TeamIdentifier'][0]")
+  bundle=${appid#"$team".}
+  [ "$bundle" = "$BUNDLE_ID" ] || die "the profile is for $bundle, not $BUNDLE_ID"
+  compile_all
+  local app="$OUT/$APP.app"
+  rm -rf "$app"; mkdir -p "$app"
+  "$CLANG" "${TARGET[@]}" -fuse-ld=lld --ld-path="$LLD" -fobjc-arc -dead_strip "${OBJS[@]}" -o "$app/$APP" \
+    $(sed -n 's/^framework //p' app/build.conf | sed 's/^/-framework /') $(sed -n 's/^library //p' app/build.conf | sed 's/^/-l/')
+
+  local version build portal="" entry=""
+  version=$(sed -n 's/^version //p' app/build.conf)
+  build=$(git rev-list --count HEAD 2>/dev/null || echo 1)
+  [ -f "$PORTAL_JSON" ] && portal=$(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1])).get("url",""))' "$PORTAL_JSON")
+  [ -n "$portal" ] && entry="<key>DevPortalURL<\/key><string>$(printf '%s' "$portal" | sed 's/[&/\]/\\&/g')<\/string>"
+  sed -e "s/__BUNDLE_ID__/$bundle/" -e "s/__VERSION__/$version/" -e "s/__BUILD__/$build/" -e "s/__MIN_IOS__/$MIN_IOS/" \
+      -e "s/__PORTAL_ENTRY__/$entry/" app/Info.plist > "$OUT/Info.plist"
+  plutil -lint "$OUT/Info.plist" >/dev/null || die "Info.plist"
+  plutil -convert binary1 -o "$app/Info.plist" "$OUT/Info.plist"
+  icons "$app"
+  cp "$PROFILE" "$app/embedded.mobileprovision"
+  cat > "$OUT/entitlements.plist" <<EOF
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>application-identifier</key><string>$appid</string>
+  <key>com.apple.developer.team-identifier</key><string>$team</string>
+  <key>get-task-allow</key><true/>
+  <key>keychain-access-groups</key><array><string>$appid</string></array>
+</dict></plist>
+EOF
+  rcodesign sign --pem-file "$PEM" -e "$OUT/entitlements.plist" "$app" >"$OUT/sign.log" 2>&1 || { cat "$OUT/sign.log"; die "signing failed"; }
+  (cd "$OUT" && rm -rf Payload "$APP.ipa" && mkdir Payload && cp -R "$APP.app" Payload/ && zip -qr "$APP.ipa" Payload && rm -rf Payload)
+  echo "ios: build/ios/$APP.ipa ($bundle $version ($build), $(du -h "$OUT/$APP.ipa" | cut -f1))${portal:+, update check: $portal}"
+}
+
+profile() {
+  mkdir -p "$(dirname "$PROFILE")"
+  devportal profile create "$BUNDLE_ID" --name "Xournal Studio Development" --app-name "Xournal Studio" --out "$PROFILE"
+}
+
+cmd="${1:-build}"; shift || true
+mkdir -p "$OUT"
+case "$cmd" in
+  build) build ;;
+  publish)
+    build
+    notes="${1:-}"
+    if [ -n "$notes" ]; then devportal publish "$OUT/$APP.ipa" --notes "$notes"; else devportal publish "$OUT/$APP.ipa"; fi ;;
+  profile) profile ;;
+  *) die "unknown command $cmd" ;;
+esac

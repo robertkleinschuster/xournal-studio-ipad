@@ -1,0 +1,245 @@
+#import "XSLibraryViewController+Private.h"
+
+#import "XSDocument.h"
+#import "XSEditorViewController.h"
+#import "XSFolderPicker.h"
+#import "XSToast.h"
+#import "XSUpdateBanner.h"
+#import "XSUpdateCheck.h"
+
+static NSString *const kSortKey = @"sort";
+
+@implementation XSLibraryViewController {
+    UISegmentedControl *_scopes;
+    UIBarButtonItem *_select, *_moveSelected, *_trashSelected;
+    XSUpdateBanner *_banner;
+}
+
+- (instancetype)initWithFolder:(NSURL *)folder {
+    if ((self = [super initWithNibName:nil bundle:nil])) {
+        _folder = folder;
+        BOOL root = [folder.URLByStandardizingPath isEqual:XSLibrary.shared.root];
+        self.title = root ? @"Bibliothek" : folder.lastPathComponent;
+        self.sort = (XSSort)[NSUserDefaults.standardUserDefaults integerForKey:kSortKey];
+    }
+    return self;
+}
+
+- (BOOL)isRoot { return [_folder.URLByStandardizingPath isEqual:XSLibrary.shared.root]; }
+
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    self.view.backgroundColor = UIColor.systemBackgroundColor;
+    self.navigationItem.largeTitleDisplayMode = UINavigationItemLargeTitleDisplayModeAlways;
+
+    UICollectionViewCompositionalLayout *layout = [[UICollectionViewCompositionalLayout alloc] initWithSectionProvider:
+        ^NSCollectionLayoutSection *(NSInteger section, id<NSCollectionLayoutEnvironment> env) {
+        CGFloat width = env.container.effectiveContentSize.width;
+        NSInteger columns = MAX(2, (NSInteger)floor(width / 180));    // adapts to the width, not to the device
+        CGFloat cell = (width - 20 * 2 - 18 * (columns - 1)) / columns;
+        NSCollectionLayoutSize *itemSize = [NSCollectionLayoutSize sizeWithWidthDimension:[NSCollectionLayoutDimension fractionalWidthDimension:1.0 / columns]
+                                                                          heightDimension:[NSCollectionLayoutDimension absoluteDimension:cell * 1.3 + 44]];
+        NSCollectionLayoutItem *item = [NSCollectionLayoutItem itemWithLayoutSize:itemSize];
+        item.contentInsets = NSDirectionalEdgeInsetsMake(0, 9, 0, 9);
+        NSCollectionLayoutGroup *group = [NSCollectionLayoutGroup horizontalGroupWithLayoutSize:
+            [NSCollectionLayoutSize sizeWithWidthDimension:[NSCollectionLayoutDimension fractionalWidthDimension:1]
+                                           heightDimension:itemSize.heightDimension] subitems:@[item]];
+        NSCollectionLayoutSection *s = [NSCollectionLayoutSection sectionWithGroup:group];
+        s.interGroupSpacing = 22;
+        s.contentInsets = NSDirectionalEdgeInsetsMake(12, 11, 30, 11);
+        return s;
+    }];
+    _grid = [[UICollectionView alloc] initWithFrame:self.view.bounds collectionViewLayout:layout];
+    _grid.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    _grid.delegate = self;
+    _grid.allowsMultipleSelectionDuringEditing = YES;
+    _grid.alwaysBounceVertical = YES;
+    _grid.keyboardDismissMode = UIScrollViewKeyboardDismissModeOnDrag;
+    [self.view addSubview:_grid];
+
+    UICollectionViewCellRegistration *reg = [UICollectionViewCellRegistration registrationWithCellClass:XSItemCell.class
+        configurationHandler:^(XSItemCell *cell, NSIndexPath *ip, NSURL *url) {
+        XSItem *item = self.items[url];
+        if (item) [cell showItem:item favorite:[XSLibrary.shared isFavorite:item]];
+    }];
+    _source = [[UICollectionViewDiffableDataSource alloc] initWithCollectionView:_grid
+        cellProvider:^UICollectionViewCell *(UICollectionView *cv, NSIndexPath *ip, NSURL *url) {
+        return [cv dequeueConfiguredReusableCellWithRegistration:reg forIndexPath:ip item:url];
+    }];
+    [self setupDragAndDrop];
+
+    UISearchController *search = [[UISearchController alloc] initWithSearchResultsController:nil];
+    search.searchResultsUpdater = self;
+    search.obscuresBackgroundDuringPresentation = NO;
+    search.searchBar.placeholder = @"In der ganzen Bibliothek suchen";
+    self.navigationItem.searchController = search;
+    self.navigationItem.hidesSearchBarWhenScrolling = NO;
+
+    UIBarButtonItem *add = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"plus"] menu:[self addMenu]];
+    add.accessibilityLabel = @"Neu";
+    UIBarButtonItem *sort = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"arrow.up.arrow.down"] menu:[self sortMenu]];
+    sort.accessibilityLabel = @"Sortieren";
+    _select = [[UIBarButtonItem alloc] initWithTitle:@"Auswählen" style:UIBarButtonItemStylePlain target:self action:@selector(toggleSelecting)];
+    self.navigationItem.rightBarButtonItems = @[add, sort, _select];
+    _moveSelected = [[UIBarButtonItem alloc] initWithTitle:@"Verschieben nach…" style:UIBarButtonItemStylePlain target:self action:@selector(moveSelected)];
+    _trashSelected = [[UIBarButtonItem alloc] initWithTitle:@"Löschen" style:UIBarButtonItemStylePlain target:self action:@selector(trashSelected)];
+    _trashSelected.tintColor = UIColor.systemRedColor;
+    self.toolbarItems = @[_moveSelected, [UIBarButtonItem flexibleSpaceItem], _trashSelected];
+
+    if ([self isRoot]) {
+        _scopes = [[UISegmentedControl alloc] initWithItems:@[@"Alle", @"Zuletzt", @"Favoriten"]];
+        _scopes.selectedSegmentIndex = 0;
+        [_scopes addTarget:self action:@selector(scopeChanged) forControlEvents:UIControlEventValueChanged];
+        self.navigationItem.titleView = nil;
+        UIBarButtonItem *scopes = [[UIBarButtonItem alloc] initWithCustomView:_scopes];
+        self.navigationItem.leftBarButtonItem = scopes;
+        _banner = [XSUpdateBanner new];
+        [_banner attachTo:self.view below:self.view.safeAreaLayoutGuide.topAnchor scrollView:_grid];
+    }
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(reload) name:XSLibraryDidChange object:nil];
+    [self reload];
+}
+
+- (void)viewWillAppear:(BOOL)animated {
+    [super viewWillAppear:animated];
+    [self reload];   // thumbnails and dates of a note just edited
+}
+
+#pragma mark - Data
+
+- (void)scopeChanged {
+    self.scope = (XSScope)_scopes.selectedSegmentIndex;
+    [self reload];
+}
+
+- (void)reload {
+    if (!self.isViewLoaded) return;
+    NSArray<XSItem *> *list = self.query.length ? [XSLibrary.shared search:self.query]
+        : self.scope == XSScopeRecents ? [XSLibrary.shared recents]
+        : self.scope == XSScopeFavorites ? [XSLibrary.shared favorites]
+        : [XSLibrary.shared itemsIn:_folder sort:self.sort];
+    NSMutableDictionary *items = [NSMutableDictionary new];
+    NSMutableArray *urls = [NSMutableArray new];
+    for (XSItem *i in list) { items[i.url] = i; [urls addObject:i.url]; }
+    self.items = items;
+    NSDiffableDataSourceSnapshot *snap = [NSDiffableDataSourceSnapshot new];
+    [snap appendSectionsWithIdentifiers:@[@"items"]];
+    [snap appendItemsWithIdentifiers:urls];
+    [snap reconfigureItemsWithIdentifiers:urls];   // dates and thumbnails may have changed under the same URL
+    [_source applySnapshot:snap animatingDifferences:YES];
+    [self showEmptyState:list.count == 0];
+}
+
+- (void)showEmptyState:(BOOL)empty {
+    if (!empty) { _grid.backgroundView = nil; return; }
+    UIContentUnavailableConfiguration *c = [UIContentUnavailableConfiguration emptyConfiguration];
+    c.image = [UIImage systemImageNamed:self.query.length ? @"magnifyingglass" : @"doc.text"];
+    c.text = self.query.length ? @"Nichts gefunden" : self.scope == XSScopeFavorites ? @"Keine Favoriten"
+           : self.scope == XSScopeRecents ? @"Noch nichts geöffnet" : @"Noch leer";
+    c.secondaryText = self.query.length || self.scope != XSScopeFolder ? nil
+        : @"Mit + legst du eine Notiz oder einen Ordner an oder holst eine PDF herein.";
+    _grid.backgroundView = [[UIContentUnavailableView alloc] initWithConfiguration:c];
+}
+
+- (void)updateSearchResultsForSearchController:(UISearchController *)searchController {
+    NSString *q = [searchController.searchBar.text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
+    if ([q isEqualToString:self.query ?: @""]) return;
+    self.query = q;
+    [self reload];
+}
+
+- (NSArray<XSItem *> *)selectedItems {
+    NSMutableArray *out = [NSMutableArray new];
+    for (NSIndexPath *ip in _grid.indexPathsForSelectedItems) {
+        XSItem *i = self.items[[_source itemIdentifierForIndexPath:ip]];
+        if (i) [out addObject:i];
+    }
+    return out;
+}
+
+#pragma mark - Opening
+
+- (void)collectionView:(UICollectionView *)cv didSelectItemAtIndexPath:(NSIndexPath *)ip {
+    if (cv.editing) { [self updateSelectionBar]; return; }
+    [cv deselectItemAtIndexPath:ip animated:YES];
+    XSItem *item = self.items[[_source itemIdentifierForIndexPath:ip]];
+    if (!item) return;
+    if (item.kind == XSItemFolder) {
+        [self.navigationController pushViewController:[[XSLibraryViewController alloc] initWithFolder:item.url] animated:YES];
+    } else {
+        [self openURL:item.url];
+    }
+}
+
+- (void)collectionView:(UICollectionView *)cv didDeselectItemAtIndexPath:(NSIndexPath *)ip { [self updateSelectionBar]; }
+
+- (void)openURL:(NSURL *)url {
+    NSError *error = nil;
+    NSString *ext = url.pathExtension.lowercaseString;
+    if ([ext isEqualToString:@"pdf"]) {
+        url = [XSLibrary.shared noteForPDF:url error:&error];   // a PDF opens as a new note named after it, next to it
+        if (!url) { [self showError:error]; return; }
+    } else if (![ext isEqualToString:@"xopp"]) {
+        [XSToast show:@"Diese Datei kann Xournal Studio nicht öffnen." in:self.view action:nil handler:nil];
+        return;
+    }
+    XSDocument *doc = [XSDocument openURL:url error:&error];
+    if (!doc) { [self showError:error]; return; }
+    [XSLibrary.shared noteOpened:url];
+    [self.navigationController pushViewController:[[XSEditorViewController alloc] initWithDocument:doc] animated:YES];
+}
+
+- (void)showError:(NSError *)error {
+    if (!error) return;
+    [XSToast show:error.localizedDescription in:self.view action:nil handler:nil];
+}
+
+#pragma mark - Selecting several
+
+- (void)toggleSelecting {
+    BOOL on = !_grid.editing;
+    _grid.editing = on;
+    _select.title = on ? @"Fertig" : @"Auswählen";
+    _select.style = on ? UIBarButtonItemStyleProminent : UIBarButtonItemStylePlain;
+    [self.navigationController setToolbarHidden:!on animated:YES];
+    for (XSItemCell *c in _grid.visibleCells) [c setSelected:c.selected];
+    [self updateSelectionBar];
+}
+
+- (void)updateSelectionBar {
+    BOOL any = _grid.indexPathsForSelectedItems.count > 0;
+    _moveSelected.enabled = any;
+    _trashSelected.enabled = any;
+}
+
+- (void)moveSelected { [self moveItems:[self selectedItems]]; }
+- (void)trashSelected {
+    [self trashItems:[self selectedItems]];
+    if (_grid.editing) [self toggleSelecting];
+}
+
+- (UIContextMenuConfiguration *)collectionView:(UICollectionView *)cv contextMenuConfigurationForItemsAtIndexPaths:(NSArray<NSIndexPath *> *)ips point:(CGPoint)point {
+    if (ips.count != 1 || cv.editing) return nil;
+    XSItem *item = self.items[[_source itemIdentifierForIndexPath:ips.firstObject]];
+    return item ? [self menuFor:item] : nil;
+}
+
+#pragma mark - From outside
+
+- (void)importFromOutside:(NSArray<NSURL *> *)urls {
+    if (!urls.count) return;
+    __weak XSLibraryViewController *weakSelf = self;
+    UIViewController *picker = [XSFolderPicker sheetWithTitle:@"Importieren nach" action:@"Importieren" chosen:^(NSURL *folder) {
+        NSURL *open = nil;
+        for (NSURL *u in urls) {
+            NSError *error = nil;
+            NSURL *copied = [XSLibrary.shared import:u into:folder error:&error];
+            if (!copied) [weakSelf showError:error];
+            else if (!open) open = copied;
+        }
+        if (open && urls.count == 1) [weakSelf openURL:open];
+    }];
+    [self presentViewController:picker animated:YES completion:nil];
+}
+
+@end

@@ -1,0 +1,43 @@
+#!/bin/bash
+# core-test -- the shared core with the Apple platform layer, built for this Mac and checked by the Windows repo's own
+# unit tests (GoogleTest, pinned, fetched once into build/deps). The same sources go into the iOS app (tools/ios).
+#   tools/core-test [gtest filter]
+set -eu
+unset DYLD_INSERT_LIBRARIES
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT"
+tools/prepare-core
+CORE=build/core
+OUT=build/mac
+GTEST_VERSION=1.15.2
+GTEST_SHA=7b42b4d6ed48810c5362c265a17faebe90dc2373c885e5216439d37927f02926
+GT=build/deps/googletest-$GTEST_VERSION/googletest
+if [ ! -d "$GT" ]; then
+  mkdir -p build/deps
+  curl -sSL -o build/deps/gtest.tgz "https://github.com/google/googletest/releases/download/v$GTEST_VERSION/googletest-$GTEST_VERSION.tar.gz"
+  echo "$GTEST_SHA  build/deps/gtest.tgz" | shasum -a 256 -c - >/dev/null || { echo "core-test: googletest checksum" >&2; exit 1; }
+  tar xzf build/deps/gtest.tgz -C build/deps
+fi
+CXX=/opt/local/bin/clang++-mp-22
+# libc++ 22 (MacPorts, /opt/local/lib/libcxx via the clang config) has <filesystem> and <format> on 10.9; its headers
+# only gate them by the deployment target, so that gate is lifted for this test build.
+FLAGS=(-std=c++20 -O1 -g -Wall -Wextra -Wno-unused-parameter -D_LIBCPP_DISABLE_AVAILABILITY
+       -I "$CORE/base/include" -I "$CORE/model/include" -I "$CORE/model/src" -I "$CORE/io/include" -I platform/base
+       -I /usr/include/libxml2 -I "$GT/include" -I "$GT" -I "$CORE/tests" -DXOURNAL_EXAMPLES_DIR="\"$ROOT/$CORE/examples\"")
+mkdir -p "$OUT/obj"
+objs=()
+compile() { # source -> object, only when newer
+  local src="$1" o="$OUT/obj/$(echo "$1" | tr / _).o"
+  if [ ! -e "$o" ] || [ "$src" -nt "$o" ] || [ -n "$(find "$CORE" platform -name '*.h' -newer "$o" | head -1)" ]; then
+    "$CXX" "${FLAGS[@]}" ${2:-} -c "$src" -o "$o"
+  fi
+  objs+=("$o")
+}
+while read -r f; do case "$f" in ''|\#*) ;; *) compile "$CORE/$f" ;; esac; done < core.sources
+for f in platform/base/*.cpp platform/io/*.cpp; do compile "$f"; done
+for f in platform/base/*.mm; do compile "$f" "-fobjc-arc -x objective-c++"; done
+compile "$GT/src/gtest-all.cc"
+while read -r f; do case "$f" in ''|\#*) ;; *) compile "$CORE/tests/$f" ;; esac; done < tests/shared-tests.list
+for f in tests/*.cpp; do compile "$f"; done
+"$CXX" "${objs[@]}" -lz -lxml2 -framework Foundation -framework CoreFoundation -o "$OUT/core-tests"
+"$OUT/core-tests" ${1:+--gtest_filter="$1"}

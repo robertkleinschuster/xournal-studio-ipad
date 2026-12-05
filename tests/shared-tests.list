@@ -1,0 +1,14 @@
+# The Windows repo's unit tests that cover the shared core (no PDF, UI or Windows service); run on this Mac by
+# tools/core-test against the Apple platform layer.
+TestSupport.cpp
+XmlTests.cpp
+StrokeTests.cpp
+ShapeAndMoveTests.cpp
+SnapshotTests.cpp
+ReferenceTests.cpp
+FileFormatTests.cpp
+FormatCompatibilityTests.cpp
+ExampleTests.cpp
+TextTests.cpp
+PictureTests.cpp
+CopyPagesTests.cpp

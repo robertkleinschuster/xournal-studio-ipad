@@ -1,0 +1,20 @@
+#!/bin/bash
+# prepare-core -- the shared core (external/xournal-studio-windows at its pinned commit) with core-patches/*.patch
+# applied, in build/core (docs/core-sharing.md). Done again only when the commit or a patch changed.
+set -eu
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+SUB="$ROOT/external/xournal-studio-windows"
+OUT="$ROOT/build/core"
+[ -e "$SUB/.git" ] || { echo "prepare-core: git submodule update --init external/xournal-studio-windows" >&2; exit 1; }
+stamp="$(git -C "$SUB" rev-parse HEAD) $(cat "$ROOT"/core-patches/*.patch 2>/dev/null | shasum | cut -c1-16)"
+[ -f "$OUT/.stamp" ] && [ "$(cat "$OUT/.stamp")" = "$stamp" ] && exit 0
+rm -rf "$OUT.new" && mkdir -p "$OUT.new"
+git -C "$SUB" archive HEAD base model io examples tests | tar -x -C "$OUT.new"
+for p in "$ROOT"/core-patches/*.patch; do
+  [ -e "$p" ] || continue
+  (cd "$OUT.new" && patch -p1 -s --no-backup-if-mismatch < "$p") || { echo "prepare-core: $p does not apply" >&2; exit 1; }
+done
+echo "$stamp" > "$OUT.new/.stamp"
+# copied over by content: files that did not change keep their times, so builds recompile only what changed
+mkdir -p "$OUT" && rsync -rc --delete "$OUT.new/" "$OUT/" && rm -rf "$OUT.new"
+echo "prepare-core: build/core ($stamp)"

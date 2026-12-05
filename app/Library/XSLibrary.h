@@ -1,0 +1,66 @@
+// XSLibrary - the app's file management: a plain folder tree in the app's Documents folder, the same layout as the
+// Windows app's project folder (folders, .xopp notes, their PDFs next to them), so a notebook repository looks the
+// same on both. The library works on the files directly; the Files app sees the same folder (backup, export) and its
+// changes reach the library through XSFolderWatcher.
+//
+// Rules (as on Windows, docs/library.md): every file and folder is shown (only hidden ones - a leading dot - are
+// not); nothing is renamed, moved or deleted along with something else; deleting moves into the app's own trash
+// (outside the library, never synced) and can be undone; new notes are named like Xournal++ names them.
+#import <Foundation/Foundation.h>
+
+NS_ASSUME_NONNULL_BEGIN
+
+typedef NS_ENUM(NSInteger, XSItemKind) { XSItemFolder, XSItemNote, XSItemPDF, XSItemOther };
+typedef NS_ENUM(NSInteger, XSSort) { XSSortName, XSSortDate };
+
+@interface XSItem : NSObject
+@property (nonatomic, readonly) NSURL *url;
+@property (nonatomic, readonly) XSItemKind kind;
+@property (nonatomic, readonly) NSString *name;          // shown: without .xopp
+@property (nonatomic, readonly) NSDate *modified;
+@property (nonatomic, readonly) unsigned long long size;
+@property (nonatomic, readonly) NSString *relativePath;  // from the library's root
+@end
+
+/// Posted (main thread) when something in the library changed - by the app or by another (the Files app).
+extern NSNotificationName const XSLibraryDidChange;
+
+@interface XSLibrary : NSObject
+
+@property (class, nonatomic, readonly) XSLibrary *shared;
+@property (nonatomic, readonly) NSURL *root;
+
+- (NSArray<XSItem *> *)itemsIn:(NSURL *)folder sort:(XSSort)sort;
+/// Every note and PDF whose name contains the text (case and diacritics ignored), the whole library.
+- (NSArray<XSItem *> *)search:(NSString *)text;
+- (NSArray<XSItem *> *)recents;
+- (NSArray<XSItem *> *)favorites;
+- (nullable XSItem *)itemAt:(NSURL *)url;
+/// Every folder (root first, then depth-first by name) - for "Verschieben nach…".
+- (NSArray<NSURL *> *)allFolders;
+
+- (nullable NSURL *)newNoteIn:(NSURL *)folder error:(NSError **)error;
+- (nullable NSURL *)newFolderIn:(NSURL *)folder error:(NSError **)error;
+- (nullable NSURL *)rename:(XSItem *)item to:(NSString *)name error:(NSError **)error;
+- (nullable NSURL *)duplicate:(XSItem *)item error:(NSError **)error;
+/// Moves items into folder; the new URLs (items already there or a folder into itself are skipped).
+- (NSArray<NSURL *> *)move:(NSArray<XSItem *> *)items to:(NSURL *)folder error:(NSError **)error;
+/// Moves items into the trash; a token for undoTrash.
+- (nullable id)trash:(NSArray<XSItem *> *)items error:(NSError **)error;
+- (void)undoTrash:(id)token;
+/// Copies a file from outside (share sheet, import, drag and drop) into folder; a PDF also gets its note.
+/// Returns the note to open (or the copied file).
+- (nullable NSURL *)import:(NSURL *)source into:(NSURL *)folder error:(NSError **)error;
+/// The note for a PDF in the library: a new one next to it, named after it.
+- (nullable NSURL *)noteForPDF:(NSURL *)pdf error:(NSError **)error;
+
+- (BOOL)isFavorite:(XSItem *)item;
+- (void)setFavorite:(BOOL)favorite item:(XSItem *)item;
+- (void)noteOpened:(NSURL *)url;
+
+/// A free name in folder: "Name.ext", else "Name (2).ext", ...
+- (NSURL *)freeURLIn:(NSURL *)folder name:(NSString *)name extension:(NSString *)extension;
+
+@end
+
+NS_ASSUME_NONNULL_END

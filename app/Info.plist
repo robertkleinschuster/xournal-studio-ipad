@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Xournal Studio for iPad (and iPhone). tools/ios fills in __BUNDLE_ID__ (from the profile), __VERSION__
+     (build.conf), __BUILD__ (commit count), __MIN_IOS__ and __PORTAL_URL__ (~/.config/dev-portal/portal.json; the
+     key is left out when there is none). -->
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key><string>de</string>
+	<key>CFBundleDisplayName</key><string>Xournal Studio</string>
+	<key>CFBundleExecutable</key><string>XournalStudio</string>
+	<key>CFBundleIdentifier</key><string>__BUNDLE_ID__</string>
+	<key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+	<key>CFBundleName</key><string>Xournal Studio</string>
+	<key>CFBundlePackageType</key><string>APPL</string>
+	<key>CFBundleShortVersionString</key><string>__VERSION__</string>
+	<key>CFBundleVersion</key><string>__BUILD__</string>
+	<key>CFBundleSupportedPlatforms</key><array><string>iPhoneOS</string></array>
+	<key>MinimumOSVersion</key><string>__MIN_IOS__</string>
+	<key>LSRequiresIPhoneOS</key><true/>
+	<key>UIDeviceFamily</key><array><integer>1</integer><integer>2</integer></array>
+	<key>UIRequiredDeviceCapabilities</key><array><string>arm64</string></array>
+	<key>UILaunchScreen</key><dict/>
+	<key>UIRequiresFullScreen</key><false/>
+	<key>UISupportedInterfaceOrientations</key>
+	<array><string>UIInterfaceOrientationPortrait</string></array>
+	<key>UISupportedInterfaceOrientations~ipad</key>
+	<array>
+		<string>UIInterfaceOrientationPortrait</string>
+		<string>UIInterfaceOrientationPortraitUpsideDown</string>
+		<string>UIInterfaceOrientationLandscapeLeft</string>
+		<string>UIInterfaceOrientationLandscapeRight</string>
+	</array>
+	<key>CFBundleIcons</key>
+	<dict><key>CFBundlePrimaryIcon</key><dict><key>CFBundleIconFiles</key><array><string>AppIcon60x60</string></array></dict></dict>
+	<key>CFBundleIcons~ipad</key>
+	<dict><key>CFBundlePrimaryIcon</key><dict><key>CFBundleIconFiles</key><array><string>AppIcon60x60</string><string>AppIcon76x76</string><string>AppIcon83.5x83.5</string></array></dict></dict>
+	<!-- the library folder is visible in the Files app (backup, export); the app is the file management -->
+	<key>UIFileSharingEnabled</key><true/>
+	<key>LSSupportsOpeningDocumentsInPlace</key><false/>
+	<!-- .xopp: Xournal++'s type, imported (Xournal++ owns it); opened from the share sheet ("In Xournal Studio öffnen") -->
+	<key>UTImportedTypeDeclarations</key>
+	<array><dict>
+		<key>UTTypeIdentifier</key><string>com.github.xournalpp.xopp</string>
+		<key>UTTypeDescription</key><string>Xournal++-Notiz</string>
+		<key>UTTypeConformsTo</key><array><string>public.data</string><string>public.content</string></array>
+		<key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array><string>xopp</string></array>
+			<key>public.mime-type</key><array><string>application/x-xopp</string></array></dict>
+	</dict></array>
+	<key>CFBundleDocumentTypes</key>
+	<array>
+		<dict><key>CFBundleTypeName</key><string>Xournal++-Notiz</string><key>CFBundleTypeRole</key><string>Editor</string>
+			<key>LSHandlerRank</key><string>Owner</string>
+			<key>LSItemContentTypes</key><array><string>com.github.xournalpp.xopp</string></array></dict>
+		<dict><key>CFBundleTypeName</key><string>PDF</string><key>CFBundleTypeRole</key><string>Viewer</string>
+			<key>LSHandlerRank</key><string>Alternate</string>
+			<key>LSItemContentTypes</key><array><string>com.adobe.pdf</string></array></dict>
+	</array>
+	__PORTAL_ENTRY__
+	<key>UIApplicationSceneManifest</key>
+	<dict>
+		<key>UIApplicationSupportsMultipleScenes</key><false/>
+		<key>UISceneConfigurations</key>
+		<dict>
+			<key>UIWindowSceneSessionRoleApplication</key>
+			<array><dict>
+				<key>UISceneConfigurationName</key><string>Default</string>
+				<key>UISceneDelegateClassName</key><string>XSSceneDelegate</string>
+			</dict></array>
+		</dict>
+	</dict>
+</dict>
+</plist>

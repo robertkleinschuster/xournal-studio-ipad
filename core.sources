@@ -1,0 +1,27 @@
+# The shared core's files compiled for Apple's platforms (paths in external/xournal-studio-windows, patched:
+# docs/core-sharing.md). Everything platform-bound comes from platform/ instead.
+base/src/Text.cpp
+model/src/Xml.cpp
+model/src/Color.cpp
+model/src/XoppFormat.cpp
+model/src/StrokeShape.cpp
+model/src/Strokes.cpp
+model/src/ConvertedStrokes.cpp
+model/src/PageInk.cpp
+model/src/PageImages.cpp
+model/src/XoppPage.cpp
+model/src/ContentBottom.cpp
+model/src/Background.cpp
+model/src/BackgroundRuling.cpp
+model/src/XoppImage.cpp
+model/src/XoppText.cpp
+model/src/XoppClip.cpp
+model/src/DocumentNames.cpp
+model/src/XoppDocument.cpp
+model/src/ReferenceResolution.cpp
+model/src/ReferenceWriting.cpp
+model/src/Snapshot.cpp
+model/src/Attachments.cpp
+model/src/CopyPages.cpp
+io/src/Gzip.cpp
+io/src/DocumentFile.cpp

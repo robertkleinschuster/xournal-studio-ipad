@@ -1,0 +1,197 @@
+#import "XSLibraryViewController+Private.h"
+
+#import "XSFolderPicker.h"
+#import "XSToast.h"
+
+#import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
+
+static UTType *XoppType(void) {
+    return [UTType typeWithIdentifier:@"com.github.xournalpp.xopp"] ?: [UTType typeWithFilenameExtension:@"xopp"];
+}
+
+@implementation XSLibraryViewController (Actions)
+
+#pragma mark - Menus
+
+- (UIMenu *)addMenu {
+    __weak XSLibraryViewController *weakSelf = self;
+    return [UIMenu menuWithChildren:@[
+        [UIAction actionWithTitle:@"Neue Notiz" image:[UIImage systemImageNamed:@"square.and.pencil"] identifier:nil handler:^(UIAction *a) {
+            XSLibraryViewController *s = weakSelf;
+            NSError *error = nil;
+            NSURL *u = [XSLibrary.shared newNoteIn:s.folder error:&error];
+            if (u) [s openURL:u]; else [s showError:error];
+        }],
+        [UIAction actionWithTitle:@"Neuer Ordner" image:[UIImage systemImageNamed:@"folder.badge.plus"] identifier:nil handler:^(UIAction *a) {
+            XSLibraryViewController *s = weakSelf;
+            NSError *error = nil;
+            NSURL *u = [XSLibrary.shared newFolderIn:s.folder error:&error];
+            if (!u) { [s showError:error]; return; }
+            [s reload];
+            XSItem *item = [XSLibrary.shared itemAt:u];
+            if (item) [s rename:item];   // named right away, in place
+        }],
+        [UIAction actionWithTitle:@"PDF oder Notiz importieren…" image:[UIImage systemImageNamed:@"square.and.arrow.down"] identifier:nil handler:^(UIAction *a) {
+            [weakSelf importFromFiles];
+        }],
+    ]];
+}
+
+- (UIMenu *)sortMenu {
+    __weak XSLibraryViewController *weakSelf = self;
+    UIAction *(^option)(NSString *, XSSort) = ^UIAction *(NSString *title, XSSort sort) {
+        UIAction *a = [UIAction actionWithTitle:title image:nil identifier:nil handler:^(UIAction *x) {
+            weakSelf.sort = sort;
+            [NSUserDefaults.standardUserDefaults setInteger:sort forKey:@"sort"];
+            [weakSelf reload];
+        }];
+        a.state = self.sort == sort ? UIMenuElementStateOn : UIMenuElementStateOff;
+        return a;
+    };
+    UIDeferredMenuElement *dynamic = [UIDeferredMenuElement elementWithUncachedProvider:^(void (^completion)(NSArray<UIMenuElement *> *)) {
+        completion(@[option(@"Name", XSSortName), option(@"Datum", XSSortDate)]);
+    }];
+    return [UIMenu menuWithTitle:@"Sortieren nach" children:@[dynamic]];
+}
+
+- (UIContextMenuConfiguration *)menuFor:(XSItem *)item {
+    __weak XSLibraryViewController *weakSelf = self;
+    return [UIContextMenuConfiguration configurationWithIdentifier:nil previewProvider:nil
+        actionProvider:^UIMenu *(NSArray<UIMenuElement *> *suggested) {
+        BOOL favorite = [XSLibrary.shared isFavorite:item];
+        UIAction *rename = [UIAction actionWithTitle:@"Umbenennen" image:[UIImage systemImageNamed:@"pencil"] identifier:nil
+                                             handler:^(UIAction *a) { [weakSelf rename:item]; }];
+        UIAction *duplicate = [UIAction actionWithTitle:@"Duplizieren" image:[UIImage systemImageNamed:@"plus.square.on.square"] identifier:nil
+                                                handler:^(UIAction *a) {
+            NSError *error = nil;
+            if (![XSLibrary.shared duplicate:item error:&error]) [weakSelf showError:error];
+        }];
+        UIAction *move = [UIAction actionWithTitle:@"Verschieben nach…" image:[UIImage systemImageNamed:@"folder"] identifier:nil
+                                           handler:^(UIAction *a) { [weakSelf moveItems:@[item]]; }];
+        UIAction *star = [UIAction actionWithTitle:favorite ? @"Kein Favorit mehr" : @"Favorit"
+                                             image:[UIImage systemImageNamed:favorite ? @"star.slash" : @"star"] identifier:nil
+                                           handler:^(UIAction *a) { [XSLibrary.shared setFavorite:!favorite item:item]; }];
+        UIAction *trash = [UIAction actionWithTitle:@"Löschen" image:[UIImage systemImageNamed:@"trash"] identifier:nil
+                                            handler:^(UIAction *a) { [weakSelf trashItems:@[item]]; }];
+        trash.attributes = UIMenuElementAttributesDestructive;
+        return [UIMenu menuWithChildren:@[[UIMenu menuWithTitle:@"" image:nil identifier:nil options:UIMenuOptionsDisplayInline
+                                                       children:@[rename, duplicate, move, star]], trash]];
+    }];
+}
+
+#pragma mark - Actions
+
+- (void)rename:(XSItem *)item {
+    NSIndexPath *ip = [self.source indexPathForItemIdentifier:item.url];
+    if (!ip) return;
+    [self.grid scrollToItemAtIndexPath:ip atScrollPosition:UICollectionViewScrollPositionCenteredVertically animated:NO];
+    [self.grid layoutIfNeeded];
+    XSItemCell *cell = (XSItemCell *)[self.grid cellForItemAtIndexPath:ip];
+    __weak XSLibraryViewController *weakSelf = self;
+    [cell beginRenaming:^(NSString *name) {
+        if (!name || [name isEqualToString:item.name]) return;
+        NSError *error = nil;
+        if (![XSLibrary.shared rename:item to:name error:&error]) [weakSelf showError:error];
+    }];
+}
+
+- (void)moveItems:(NSArray<XSItem *> *)items {
+    if (!items.count) return;
+    __weak XSLibraryViewController *weakSelf = self;
+    NSString *title = items.count == 1 ? [NSString stringWithFormat:@"„%@“ verschieben nach", items.firstObject.name]
+                                       : [NSString stringWithFormat:@"%lu Objekte verschieben nach", (unsigned long)items.count];
+    [self presentViewController:[XSFolderPicker sheetWithTitle:title action:@"Verschieben" chosen:^(NSURL *folder) {
+        NSError *error = nil;
+        NSArray *moved = [XSLibrary.shared move:items to:folder error:&error];
+        if (error) [weakSelf showError:error];
+        else if (moved.count) [XSToast show:[NSString stringWithFormat:@"Nach „%@“ verschoben", folder.lastPathComponent]
+                                         in:weakSelf.view action:nil handler:nil];
+        if (weakSelf.grid.editing) [weakSelf toggleSelecting];
+    }] animated:YES completion:nil];
+}
+
+- (void)trashItems:(NSArray<XSItem *> *)items {
+    if (!items.count) return;
+    NSError *error = nil;
+    id token = [XSLibrary.shared trash:items error:&error];
+    if (!token) { [self showError:error]; return; }
+    NSString *text = items.count == 1 ? [NSString stringWithFormat:@"„%@“ gelöscht", items.firstObject.name]
+                                      : [NSString stringWithFormat:@"%lu Objekte gelöscht", (unsigned long)items.count];
+    [XSToast show:text in:self.view action:@"Widerrufen" handler:^{ [XSLibrary.shared undoTrash:token]; }];
+}
+
+// The in-app import button: the system's picker only to reach outside the library (another app's files); the copy
+// lands in the folder shown.
+- (void)importFromFiles {
+    UIDocumentPickerViewController *p = [[UIDocumentPickerViewController alloc] initForOpeningContentTypes:@[UTTypePDF, XoppType()] asCopy:YES];
+    p.allowsMultipleSelection = YES;
+    p.delegate = self;
+    [self presentViewController:p animated:YES completion:nil];
+}
+
+- (void)documentPicker:(UIDocumentPickerViewController *)controller didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
+    NSURL *open = nil;
+    for (NSURL *u in urls) {
+        NSError *error = nil;
+        NSURL *copied = [XSLibrary.shared import:u into:self.folder error:&error];
+        if (!copied) [self showError:error];
+        else if (!open) open = copied;
+    }
+    if (open && urls.count == 1) [self openURL:open];
+}
+
+#pragma mark - Drag and drop
+
+- (void)setupDragAndDrop {
+    self.grid.dragDelegate = self;
+    self.grid.dropDelegate = self;
+    self.grid.dragInteractionEnabled = YES;
+}
+
+- (NSArray<UIDragItem *> *)collectionView:(UICollectionView *)cv itemsForBeginningDragSession:(id<UIDragSession>)session atIndexPath:(NSIndexPath *)ip {
+    XSItem *item = self.items[[self.source itemIdentifierForIndexPath:ip]];
+    if (!item) return @[];
+    NSItemProvider *provider = item.kind == XSItemFolder ? [NSItemProvider new] : [[NSItemProvider alloc] initWithContentsOfURL:item.url];
+    UIDragItem *drag = [[UIDragItem alloc] initWithItemProvider:provider];
+    drag.localObject = item;   // inside the app: a move; to another app: the file
+    return @[drag];
+}
+
+- (UICollectionViewDropProposal *)collectionView:(UICollectionView *)cv dropSessionDidUpdate:(id<UIDropSession>)session
+                                withDestinationIndexPath:(NSIndexPath *)ip {
+    XSItem *target = ip ? self.items[[self.source itemIdentifierForIndexPath:ip]] : nil;
+    BOOL local = session.localDragSession != nil;
+    if (local) {
+        if (target.kind != XSItemFolder) return [[UICollectionViewDropProposal alloc] initWithDropOperation:UIDropOperationForbidden];
+        return [[UICollectionViewDropProposal alloc] initWithDropOperation:UIDropOperationMove intent:UICollectionViewDropIntentInsertIntoDestinationIndexPath];
+    }
+    BOOL files = [session hasItemsConformingToTypeIdentifiers:@[UTTypePDF.identifier, XoppType().identifier]];
+    return [[UICollectionViewDropProposal alloc] initWithDropOperation:files ? UIDropOperationCopy : UIDropOperationForbidden
+        intent:target.kind == XSItemFolder ? UICollectionViewDropIntentInsertIntoDestinationIndexPath : UICollectionViewDropIntentUnspecified];
+}
+
+- (void)collectionView:(UICollectionView *)cv performDropWithCoordinator:(id<UICollectionViewDropCoordinator>)coordinator {
+    NSIndexPath *ip = coordinator.destinationIndexPath;
+    XSItem *target = ip ? self.items[[self.source itemIdentifierForIndexPath:ip]] : nil;
+    NSURL *folder = target.kind == XSItemFolder ? target.url : self.folder;
+    NSMutableArray<XSItem *> *local = [NSMutableArray new];
+    for (id<UICollectionViewDropItem> d in coordinator.items) {
+        if ([d.dragItem.localObject isKindOfClass:XSItem.class]) { [local addObject:d.dragItem.localObject]; continue; }
+        NSItemProvider *p = d.dragItem.itemProvider;
+        NSString *type = [p hasItemConformingToTypeIdentifier:UTTypePDF.identifier] ? UTTypePDF.identifier : XoppType().identifier;
+        __weak XSLibraryViewController *weakSelf = self;
+        [p loadFileRepresentationForTypeIdentifier:type completionHandler:^(NSURL *url, NSError *error) {
+            // the file exists only during this call: copied into the library before it returns
+            NSError *e = error;
+            NSURL *copied = url ? [XSLibrary.shared import:url into:folder error:&e] : nil;
+            dispatch_async(dispatch_get_main_queue(), ^{ if (!copied) [weakSelf showError:e]; });
+        }];
+    }
+    if (local.count && target.kind == XSItemFolder) {
+        NSError *error = nil;
+        [XSLibrary.shared move:local to:folder error:&error];
+        if (error) [self showError:error];
+    }
+}
+
+@end

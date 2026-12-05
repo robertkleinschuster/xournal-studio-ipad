@@ -1,0 +1,29 @@
+# Building, signing, distributing (no Xcode)
+
+Built on a Mac that stays on OS X 10.9, the same way as Sofa's iOS app:
+
+| Step | Tool |
+|---|---|
+| Compile, link | clang-22 (MacPorts) with `--no-default-config` and the iOS SDK (`~/Developer/SDKs/iPhoneOS27.2.sdk`), the SDK's libc++ headers, `ld64.lld` |
+| Sign | `rcodesign` with the Apple Development certificate and the app's development profile |
+| App ID, profile | `devportal profile create` (App Store Connect API) - `tools/ios profile` |
+| Distribute | the development portal (`devportal publish`), over the tailnet, to the devices in the profile |
+
+```sh
+git submodule update --init external/xournal-studio-windows   # the shared core (not its own submodules)
+tools/core-test                  # the shared core + Apple platform layer, the Windows repo's unit tests, on the Mac
+tools/ios profile                # once: App ID tools.robs.xournalstudio + "Xournal Studio Development" profile
+tools/ios build                  # build/ios/XournalStudio.ipa
+tools/ios publish "Neu: …"       # build + devportal publish (notes shown in the portal and the app's banner)
+```
+
+- Deployment target **iOS 26**: the shared core parses numbers with `std::from_chars` for `double`, which Apple's libc++
+  has in the system only since iOS 26 (the SDK marks it so). The target iPad (10th generation) runs iPadOS 26 and 27.
+- Secrets live outside the repo (it is public): the signing key and certificate (`XS_SIGNING_PEM`, default
+  `~/.config/sofa-ios/dev-key.pem`), the profile (`XS_PROFILE`, default
+  `~/.config/dev-portal/profiles/xournalstudio-dev.mobileprovision`).
+- The update check's URL comes from `~/.config/dev-portal/portal.json` into `Info.plist`'s `DevPortalURL` at build
+  time; without the file the app is built without an update check. The build number is the commit count.
+- No asset catalog (no `actool` without Xcode): the icon is plain PNGs rendered from `res/icon.svg`.
+- A new device: register it at the portal (its page explains how), then `tools/ios publish` again - only a build signed
+  with the renewed profile runs on it.

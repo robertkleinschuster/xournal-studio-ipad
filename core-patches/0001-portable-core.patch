@@ -1,0 +1,840 @@
+diff --git a/base/CMakeLists.txt b/base/CMakeLists.txt
+index 7883dcb..0717529 100644
+--- a/base/CMakeLists.txt
++++ b/base/CMakeLists.txt
+@@ -1,5 +1,8 @@
+-# base: errors with HRESULTs, the log, text and path helpers. Depends on nothing but Windows.
+-add_library(XournalBase STATIC src/Clipboard.cpp src/Error.cpp src/Log.cpp src/Paths.cpp src/Text.cpp)
++# base: errors, the log, text and path helpers. The headers are portable (the iPad app implements them for Apple's
++# platforms); src/Text.cpp is shared, src/windows/ and the other sources are Windows'.
++add_library(XournalBase STATIC src/Clipboard.cpp src/Error.cpp src/Log.cpp src/Paths.cpp src/Text.cpp
++    src/windows/TextWindows.cpp src/windows/Base64.cpp src/windows/Clock.cpp)
+ target_include_directories(XournalBase PUBLIC include)
+ target_compile_options(XournalBase PRIVATE ${XOURNAL_COMPILE_OPTIONS})
+ target_compile_definitions(XournalBase PUBLIC ${XOURNAL_DEFINITIONS})
++target_link_libraries(XournalBase PRIVATE crypt32 icu)
+diff --git a/base/include/xournal/base/Base64.h b/base/include/xournal/base/Base64.h
+new file mode 100644
+index 0000000..06262af
+--- /dev/null
++++ b/base/include/xournal/base/Base64.h
+@@ -0,0 +1,19 @@
++#pragma once
++
++// Base64 as Xournal++ stores pictures in .xopp files (RFC 4648, no line breaks when writing; whitespace ignored when
++// reading). Windows: CryptBinaryToString / CryptStringToBinary.
++
++#include <cstdint>
++#include <optional>
++#include <span>
++#include <string>
++#include <string_view>
++#include <vector>
++
++namespace xournal
++{
++    std::wstring Base64Encode(std::span<std::uint8_t const> data);
++
++    /// The decoded bytes; nothing when the text is not base64.
++    std::optional<std::vector<std::uint8_t>> Base64Decode(std::wstring_view text);
++}
+diff --git a/base/include/xournal/base/Clock.h b/base/include/xournal/base/Clock.h
+new file mode 100644
+index 0000000..e275363
+--- /dev/null
++++ b/base/include/xournal/base/Clock.h
+@@ -0,0 +1,13 @@
++#pragma once
++
++// The local wall-clock time, to the minute (new documents are named after it). Windows: GetLocalTime.
++
++namespace xournal
++{
++    struct LocalTime
++    {
++        int year = 0, month = 0, day = 0, hour = 0, minute = 0;
++    };
++
++    LocalTime LocalNow();
++}
+diff --git a/base/include/xournal/base/Error.h b/base/include/xournal/base/Error.h
+index 62bb7be..c2dfe54 100644
+--- a/base/include/xournal/base/Error.h
++++ b/base/include/xournal/base/Error.h
+@@ -1,38 +1,53 @@
+ #pragma once
+ 
+-// Errors carry their HRESULT and the system's text, so whoever catches one can log what really happened (rule: never
+-// swallow an error). Throwing logs the error at once as well: a caller that only shows a message still leaves the cause
+-// in the log.
++// Errors carry their code (Windows: the HRESULT; elsewhere errno or the platform's status) and the system's text, so
++// whoever catches one can log what really happened (rule: never swallow an error). Throwing logs the error at once as
++// well: a caller that only shows a message still leaves the cause in the log.
++//
++// Shared code (model, io's portable parts) uses only ErrorCode and ThrowInvalidData; the HRESULT helpers are Windows'.
+ 
++#ifdef _WIN32
+ #include <windows.h>
++#endif
+ 
++#include <cstdint>
+ #include <stdexcept>
+ #include <string>
+ #include <string_view>
+ 
+ namespace xournal
+ {
++#ifdef _WIN32
++    using ErrorCode = HRESULT;
++#else
++    using ErrorCode = std::int32_t; // errno or the platform's status (OSStatus)
++#endif
++
+     class Error : public std::runtime_error
+     {
+     public:
+         /// `message`: UTF-8, e.g. "write C:\x.xopp~: 0x80070005 Zugriff verweigert".
+-        Error(std::string const& message, HRESULT hr);
++        Error(std::string const& message, ErrorCode code);
+ 
+-        HRESULT Code() const noexcept { return code; }
++        ErrorCode Code() const noexcept { return code; }
+ 
+     private:
+-        HRESULT code;
++        ErrorCode code;
+     };
+ 
++    /// Logs and throws a content error (a file that is not what it claims to be): HRESULT_FROM_WIN32(ERROR_INVALID_DATA)
++    /// on Windows, EINVAL elsewhere.
++    [[noreturn]] void ThrowInvalidData(std::string_view what);
++
++#ifdef _WIN32
++
+     /// Logs and throws: "<step>: 0x80070005 <system text>".
+     [[noreturn]] void ThrowHr(std::string_view step, HRESULT hr);
+ 
+     /// ThrowHr with GetLastError() of the call that just failed.
+     [[noreturn]] void ThrowLastError(std::string_view step);
+ 
+-    /// Logs and throws a content error (a file that is not what it claims to be): HRESULT_FROM_WIN32(ERROR_INVALID_DATA).
+-    [[noreturn]] void ThrowInvalidData(std::string_view what);
+-
+     /// Throws on a failed HRESULT (see ThrowHr); returns hr otherwise.
+     HRESULT Check(std::string_view step, HRESULT hr);
++#endif
+ }
+diff --git a/base/include/xournal/base/Log.h b/base/include/xournal/base/Log.h
+index eb09f20..8ddedce 100644
+--- a/base/include/xournal/base/Log.h
++++ b/base/include/xournal/base/Log.h
+@@ -3,7 +3,9 @@
+ // The app's log: one line per call with time and thread. The app chooses where lines go; errors also go to an error
+ // sink (e.g. an errors.log that is always written). Same contract as inkpages::Log, so the app can route both alike.
+ 
++#ifdef _WIN32
+ #include <windows.h>
++#endif
+ 
+ #include <exception>
+ #include <functional>
+@@ -21,8 +23,10 @@ namespace xournal
+     void Log(std::string_view text);
+     void LogError(std::string_view text);
+ 
++#ifdef _WIN32
+     /// "0x80070005 Zugriff verweigert" - the HRESULT and the system's text for it.
+     std::string DescribeHr(HRESULT hr);
++#endif
+ 
+     /// Logs the exception in flight (call inside a catch) with its type, HRESULT (xournal::Error) and message.
+     void LogException(std::string_view context, std::exception_ptr error = std::current_exception());
+diff --git a/base/include/xournal/base/Text.h b/base/include/xournal/base/Text.h
+index d31d039..b781e69 100644
+--- a/base/include/xournal/base/Text.h
++++ b/base/include/xournal/base/Text.h
+@@ -26,6 +26,9 @@ namespace xournal
+         bool operator()(std::wstring_view a, std::wstring_view b) const { return CompareIgnoreCase(a, b) < 0; }
+     };
+ 
++    /// The number of user-perceived characters (grapheme clusters) - what a text editor steps over.
++    size_t GraphemeCount(std::wstring_view text);
++
+     bool IsSpace(wchar_t c);
+     std::wstring_view Trim(std::wstring_view text);
+ 
+diff --git a/base/src/Error.cpp b/base/src/Error.cpp
+index edf514c..6ac092f 100644
+--- a/base/src/Error.cpp
++++ b/base/src/Error.cpp
+@@ -6,7 +6,7 @@
+ 
+ namespace xournal
+ {
+-    Error::Error(std::string const& message, HRESULT hr) : std::runtime_error(message), code(hr) {}
++    Error::Error(std::string const& message, ErrorCode hr) : std::runtime_error(message), code(hr) {}
+ 
+     void ThrowHr(std::string_view step, HRESULT hr)
+     {
+diff --git a/base/src/Text.cpp b/base/src/Text.cpp
+index 06fb6a6..e993212 100644
+--- a/base/src/Text.cpp
++++ b/base/src/Text.cpp
+@@ -1,57 +1,9 @@
+ #include "xournal/base/Text.h"
+ 
+-#include "xournal/base/Error.h"
+-
+-#include <windows.h>
+-
+ #include <cwctype>
+ 
+ namespace xournal
+ {
+-    std::string ToUtf8(std::wstring_view text)
+-    {
+-        if (text.empty())
+-        {
+-            return {};
+-        }
+-        int length = WideCharToMultiByte(CP_UTF8, 0, text.data(), static_cast<int>(text.size()), nullptr, 0, nullptr, nullptr);
+-        if (length <= 0)
+-        {
+-            ThrowLastError("WideCharToMultiByte");
+-        }
+-        std::string result(static_cast<size_t>(length), '\0');
+-        WideCharToMultiByte(CP_UTF8, 0, text.data(), static_cast<int>(text.size()), result.data(), length, nullptr, nullptr);
+-        return result;
+-    }
+-
+-    std::wstring FromUtf8(std::string_view text)
+-    {
+-        if (text.empty())
+-        {
+-            return {};
+-        }
+-        int length = MultiByteToWideChar(CP_UTF8, 0, text.data(), static_cast<int>(text.size()), nullptr, 0);
+-        if (length <= 0)
+-        {
+-            ThrowLastError("MultiByteToWideChar");
+-        }
+-        std::wstring result(static_cast<size_t>(length), L'\0');
+-        MultiByteToWideChar(CP_UTF8, 0, text.data(), static_cast<int>(text.size()), result.data(), length);
+-        return result;
+-    }
+-
+-    bool EqualsIgnoreCase(std::wstring_view a, std::wstring_view b)
+-    {
+-        return CompareStringOrdinal(a.data(), static_cast<int>(a.size()), b.data(), static_cast<int>(b.size()), TRUE) ==
+-            CSTR_EQUAL;
+-    }
+-
+-    int CompareIgnoreCase(std::wstring_view a, std::wstring_view b)
+-    {
+-        return CompareStringOrdinal(a.data(), static_cast<int>(a.size()), b.data(), static_cast<int>(b.size()), TRUE) -
+-            CSTR_EQUAL;
+-    }
+-
+     bool StartsWithIgnoreCase(std::wstring_view text, std::wstring_view prefix)
+     {
+         return text.size() >= prefix.size() && EqualsIgnoreCase(text.substr(0, prefix.size()), prefix);
+diff --git a/base/src/windows/Base64.cpp b/base/src/windows/Base64.cpp
+new file mode 100644
+index 0000000..b2bcb36
+--- /dev/null
++++ b/base/src/windows/Base64.cpp
+@@ -0,0 +1,52 @@
++#include "xournal/base/Base64.h"
++
++#include "xournal/base/Error.h"
++#include "xournal/base/Log.h"
++
++#include <windows.h>
++#include <wincrypt.h>
++
++#include <format>
++
++namespace xournal
++{
++    std::wstring Base64Encode(std::span<std::uint8_t const> data)
++    {
++        if (data.empty())
++        {
++            return {};
++        }
++        DWORD flags = CRYPT_STRING_BASE64 | CRYPT_STRING_NOCRLF;
++        DWORD length = 0;
++        if (!CryptBinaryToStringW(data.data(), static_cast<DWORD>(data.size()), flags, nullptr, &length))
++        {
++            ThrowLastError("CryptBinaryToStringW (size)");
++        }
++        std::wstring text(length, L'\0');
++        if (!CryptBinaryToStringW(data.data(), static_cast<DWORD>(data.size()), flags, text.data(), &length))
++        {
++            ThrowLastError("CryptBinaryToStringW");
++        }
++        text.resize(length); // without the terminating zero
++        return text;
++    }
++
++    std::optional<std::vector<std::uint8_t>> Base64Decode(std::wstring_view text)
++    {
++        DWORD length = 0;
++        if (!CryptStringToBinaryW(text.data(), static_cast<DWORD>(text.size()), CRYPT_STRING_BASE64, nullptr, &length,
++                nullptr, nullptr))
++        {
++            LogError(std::format("CryptStringToBinaryW: {}", DescribeHr(HRESULT_FROM_WIN32(GetLastError()))));
++            return std::nullopt;
++        }
++        std::vector<std::uint8_t> data(length);
++        if (!CryptStringToBinaryW(text.data(), static_cast<DWORD>(text.size()), CRYPT_STRING_BASE64, data.data(), &length,
++                nullptr, nullptr))
++        {
++            ThrowLastError("CryptStringToBinaryW");
++        }
++        data.resize(length);
++        return data;
++    }
++}
+diff --git a/base/src/windows/Clock.cpp b/base/src/windows/Clock.cpp
+new file mode 100644
+index 0000000..846b7f2
+--- /dev/null
++++ b/base/src/windows/Clock.cpp
+@@ -0,0 +1,13 @@
++#include "xournal/base/Clock.h"
++
++#include <windows.h>
++
++namespace xournal
++{
++    LocalTime LocalNow()
++    {
++        SYSTEMTIME t{};
++        GetLocalTime(&t);
++        return { t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute };
++    }
++}
+diff --git a/base/src/windows/TextWindows.cpp b/base/src/windows/TextWindows.cpp
+new file mode 100644
+index 0000000..802d90f
+--- /dev/null
++++ b/base/src/windows/TextWindows.cpp
+@@ -0,0 +1,87 @@
++// Text.h's platform part on Windows: UTF-8 <-> UTF-16, ordinal case-insensitive comparison, grapheme clusters (the ICU
++// that ships with Windows).
++#include "xournal/base/Text.h"
++
++#include "xournal/base/Error.h"
++
++#include <windows.h>
++#include <icu.h>
++
++#include <format>
++#include <memory>
++
++namespace xournal
++{
++    namespace
++    {
++        struct BreakIteratorDeleter
++        {
++            void operator()(UBreakIterator* it) const { ubrk_close(it); }
++        };
++    }
++
++    std::string ToUtf8(std::wstring_view text)
++    {
++        if (text.empty())
++        {
++            return {};
++        }
++        int length = WideCharToMultiByte(CP_UTF8, 0, text.data(), static_cast<int>(text.size()), nullptr, 0, nullptr, nullptr);
++        if (length <= 0)
++        {
++            ThrowLastError("WideCharToMultiByte");
++        }
++        std::string result(static_cast<size_t>(length), '\0');
++        WideCharToMultiByte(CP_UTF8, 0, text.data(), static_cast<int>(text.size()), result.data(), length, nullptr, nullptr);
++        return result;
++    }
++
++    std::wstring FromUtf8(std::string_view text)
++    {
++        if (text.empty())
++        {
++            return {};
++        }
++        int length = MultiByteToWideChar(CP_UTF8, 0, text.data(), static_cast<int>(text.size()), nullptr, 0);
++        if (length <= 0)
++        {
++            ThrowLastError("MultiByteToWideChar");
++        }
++        std::wstring result(static_cast<size_t>(length), L'\0');
++        MultiByteToWideChar(CP_UTF8, 0, text.data(), static_cast<int>(text.size()), result.data(), length);
++        return result;
++    }
++
++    bool EqualsIgnoreCase(std::wstring_view a, std::wstring_view b)
++    {
++        return CompareStringOrdinal(a.data(), static_cast<int>(a.size()), b.data(), static_cast<int>(b.size()), TRUE) ==
++            CSTR_EQUAL;
++    }
++
++    int CompareIgnoreCase(std::wstring_view a, std::wstring_view b)
++    {
++        return CompareStringOrdinal(a.data(), static_cast<int>(a.size()), b.data(), static_cast<int>(b.size()), TRUE) -
++            CSTR_EQUAL;
++    }
++
++    size_t GraphemeCount(std::wstring_view text)
++    {
++        if (text.empty())
++        {
++            return 0;
++        }
++        UErrorCode status = U_ZERO_ERROR;
++        std::unique_ptr<UBreakIterator, BreakIteratorDeleter> it(ubrk_open(UBRK_CHARACTER, nullptr,
++            reinterpret_cast<UChar const*>(text.data()), static_cast<int32_t>(text.size()), &status));
++        if (U_FAILURE(status))
++        {
++            ThrowHr(std::format("ubrk_open (ICU error {})", static_cast<int>(status)), E_FAIL);
++        }
++        size_t count = 0;
++        for (int32_t pos = ubrk_next(it.get()); pos != UBRK_DONE; pos = ubrk_next(it.get()))
++        {
++            ++count;
++        }
++        return count;
++    }
++}
+diff --git a/io/src/DocumentFile.cpp b/io/src/DocumentFile.cpp
+index c6a223a..2040e88 100644
+--- a/io/src/DocumentFile.cpp
++++ b/io/src/DocumentFile.cpp
+@@ -28,7 +28,7 @@ namespace xournal::io::DocumentFile
+                 {
+                     continue;
+                 }
+-                path from = Paths::Full(*source), to = Paths::Full(target.native() + L"." + filename);
++                path from = Paths::Full(*source), to = Paths::Full(target.wstring() + L"." + filename);
+                 bool copied = std::any_of(copies.begin(), copies.end(), [&](auto const& c) { return Paths::Same(c.source, from); });
+                 if (Paths::Same(from, to) || copied || Paths::FileExists(to))
+                 {
+diff --git a/model/CMakeLists.txt b/model/CMakeLists.txt
+index 5b655a4..d6c48af 100644
+--- a/model/CMakeLists.txt
++++ b/model/CMakeLists.txt
+@@ -1,6 +1,6 @@
+ # model: the document in memory - XML tree, pages, strokes and their ink, pictures, texts, backgrounds and rulings,
+ # references and snapshots, todo.txt lines. Plain C++ on base; no file contents are read or written here (io does) and
+-# no UI. Windows APIs used: path and string functions, CryptStringToBinary (base64), the ICU that ships with Windows.
++# no UI, no platform API: what differs per platform (base64, clock, text) is base's.
+ add_library(XournalModel STATIC
+     src/Xml.cpp
+     src/Color.cpp
+@@ -28,4 +28,4 @@ add_library(XournalModel STATIC
+ )
+ target_include_directories(XournalModel PUBLIC include PRIVATE src)
+ target_compile_options(XournalModel PRIVATE ${XOURNAL_COMPILE_OPTIONS})
+-target_link_libraries(XournalModel PUBLIC XournalBase PRIVATE crypt32 icu)
++target_link_libraries(XournalModel PUBLIC XournalBase)
+diff --git a/model/src/DocumentNames.cpp b/model/src/DocumentNames.cpp
+index e39a85f..c2e92ac 100644
+--- a/model/src/DocumentNames.cpp
++++ b/model/src/DocumentNames.cpp
+@@ -1,6 +1,6 @@
+ #include "xournal/model/DocumentNames.h"
+ 
+-#include <windows.h>
++#include "xournal/base/Clock.h"
+ 
+ #include <format>
+ 
+@@ -8,9 +8,8 @@ namespace xournal
+ {
+     DateTime DateTime::Now()
+     {
+-        SYSTEMTIME t{};
+-        GetLocalTime(&t);
+-        return { t.wYear, t.wMonth, t.wDay, t.wHour, t.wMinute };
++        LocalTime t = LocalNow();
++        return { t.year, t.month, t.day, t.hour, t.minute };
+     }
+ 
+     namespace DocumentNames
+@@ -25,11 +24,11 @@ namespace xournal
+         {
+             if (file)
+             {
+-                return file->stem().native();
++                return file->stem().wstring();
+             }
+             if (pdf)
+             {
+-                return pdf->stem().native();
++                return pdf->stem().wstring();
+             }
+             return DefaultName(created);
+         }
+diff --git a/model/src/ReferenceResolution.cpp b/model/src/ReferenceResolution.cpp
+index d5a3920..c80e23d 100644
+--- a/model/src/ReferenceResolution.cpp
++++ b/model/src/ReferenceResolution.cpp
+@@ -11,7 +11,7 @@ namespace xournal::References
+     {
+         if (domain == L"attach")
+         {
+-            return Paths::Full(target.native() + L"." + filename);
++            return Paths::Full(target.wstring() + L"." + filename);
+         }
+         return Paths::Full(Paths::DirectoryOf(target) / filename);
+     }
+@@ -28,8 +28,8 @@ namespace xournal::References
+         {
+             path withoutExtension = referenceBase;
+             withoutExtension.replace_extension();
+-            candidates.push_back(withoutExtension.native() + L".xopp." + filename);
+-            candidates.push_back(referenceBase.native() + L"." + filename);
++            candidates.push_back(withoutExtension.wstring() + L".xopp." + filename);
++            candidates.push_back(referenceBase.wstring() + L"." + filename);
+         }
+         else
+         {
+diff --git a/model/src/ReferenceWriting.cpp b/model/src/ReferenceWriting.cpp
+index bbeb8c3..b75f294 100644
+--- a/model/src/ReferenceWriting.cpp
++++ b/model/src/ReferenceWriting.cpp
+@@ -47,7 +47,7 @@ namespace xournal::References
+             }
+             if (domain == L"attach")
+             {
+-                return IsOwnAttachment(target.native() + L"." + *filename, doc.PdfPath(), copies);
++                return IsOwnAttachment(target.wstring() + L"." + *filename, doc.PdfPath(), copies);
+             }
+             return Paths::Same(Paths::DirectoryOf(target) / *filename, *doc.PdfPath());
+         }
+diff --git a/model/src/XoppDocument.cpp b/model/src/XoppDocument.cpp
+index ace771f..edfce3f 100644
+--- a/model/src/XoppDocument.cpp
++++ b/model/src/XoppDocument.cpp
+@@ -6,8 +6,6 @@
+ #include "xournal/base/Text.h"
+ #include "xournal/model/XoppFormat.h"
+ 
+-#include <windows.h>
+-
+ #include <algorithm>
+ #include <set>
+ 
+@@ -27,13 +25,7 @@ namespace xournal
+ 
+         std::filesystem::path TempFolder()
+         {
+-            wchar_t buffer[MAX_PATH + 1];
+-            DWORD length = GetTempPathW(MAX_PATH + 1, buffer);
+-            if (length == 0)
+-            {
+-                ThrowLastError("GetTempPath");
+-            }
+-            return std::wstring(buffer, length);
++            return std::filesystem::temp_directory_path(); // GetTempPath on Windows, TMPDIR elsewhere; throws on failure
+         }
+ 
+         // A MrWriter document (<MrWriter version>, read by upstream with the same structure) becomes a Xournal++ one, as
+@@ -134,7 +126,7 @@ namespace xournal
+         for (auto const& candidate : candidates)
+         {
+             bool known = std::any_of(files.begin(), files.end(),
+-                [&](path const& f) { return EqualsIgnoreCase(f.native(), candidate.native()); });
++                [&](path const& f) { return Paths::Same(f, candidate); });
+             if (!known)
+             {
+                 files.push_back(candidate);
+@@ -145,20 +137,8 @@ namespace xournal
+ 
+     bool XoppDocument::Uses(path const& item) const
+     {
+-        std::wstring folder = Paths::Full(item).native();
+-        while (folder.size() > 3 && (folder.back() == L'\\' || folder.back() == L'/'))
+-        {
+-            folder.pop_back();
+-        }
+-        for (auto const& file : Files())
+-        {
+-            std::wstring full = Paths::Full(file).native();
+-            if (EqualsIgnoreCase(full, folder) || StartsWithIgnoreCase(full, folder + L"\\"))
+-            {
+-                return true;
+-            }
+-        }
+-        return false;
++        auto files = Files();
++        return std::any_of(files.begin(), files.end(), [&](path const& file) { return Paths::IsAtOrBelow(file, item); });
+     }
+ 
+     std::wstring XoppDocument::SuggestedName() const
+diff --git a/model/src/XoppImage.cpp b/model/src/XoppImage.cpp
+index 0c9e3a3..5dd4246 100644
+--- a/model/src/XoppImage.cpp
++++ b/model/src/XoppImage.cpp
+@@ -1,13 +1,11 @@
+ #include "xournal/model/XoppImage.h"
+ 
++#include "xournal/base/Base64.h"
+ #include "xournal/base/Error.h"
+ #include "xournal/base/Log.h"
+ #include "xournal/base/Text.h"
+ #include "xournal/model/XoppFormat.h"
+ 
+-#include <windows.h>
+-#include <wincrypt.h>
+-
+ #include <algorithm>
+ #include <format>
+ #include <optional>
+@@ -37,23 +35,7 @@ namespace xournal::XoppImage
+ 
+         std::wstring ToBase64(std::span<std::uint8_t const> data)
+         {
+-            if (data.empty())
+-            {
+-                return {};
+-            }
+-            DWORD flags = CRYPT_STRING_BASE64 | CRYPT_STRING_NOCRLF;
+-            DWORD length = 0;
+-            if (!CryptBinaryToStringW(data.data(), static_cast<DWORD>(data.size()), flags, nullptr, &length))
+-            {
+-                ThrowLastError("CryptBinaryToStringW (size)");
+-            }
+-            std::wstring text(length, L'\0');
+-            if (!CryptBinaryToStringW(data.data(), static_cast<DWORD>(data.size()), flags, text.data(), &length))
+-            {
+-                ThrowLastError("CryptBinaryToStringW");
+-            }
+-            text.resize(length); // without the terminating zero
+-            return text;
++            return data.empty() ? std::wstring() : Base64Encode(data);
+         }
+ 
+         void SetLegacyBounds(XmlElement& e, Rect bounds)
+@@ -168,21 +150,13 @@ namespace xournal::XoppImage
+         {
+             return {};
+         }
+-        DWORD length = 0;
+-        if (!CryptStringToBinaryW(text.c_str(), static_cast<DWORD>(text.size()), CRYPT_STRING_BASE64, nullptr, &length,
+-                nullptr, nullptr))
++        auto data = Base64Decode(text);
++        if (!data)
+         {
+-            LogError(std::format("picture data is not base64 ({}): shown empty", DescribeHr(HRESULT_FROM_WIN32(GetLastError()))));
++            LogError("picture data is not base64: shown empty");
+             return {};
+         }
+-        std::vector<std::uint8_t> data(length);
+-        if (!CryptStringToBinaryW(text.c_str(), static_cast<DWORD>(text.size()), CRYPT_STRING_BASE64, data.data(), &length,
+-                nullptr, nullptr))
+-        {
+-            ThrowLastError("CryptStringToBinaryW");
+-        }
+-        data.resize(length);
+-        return data;
++        return std::move(*data);
+     }
+ 
+     bool IsPdf(std::span<std::uint8_t const> data)
+diff --git a/model/src/XoppText.cpp b/model/src/XoppText.cpp
+index e96c3c9..2dadb08 100644
+--- a/model/src/XoppText.cpp
++++ b/model/src/XoppText.cpp
+@@ -4,8 +4,6 @@
+ #include "xournal/base/Text.h"
+ #include "xournal/model/XoppFormat.h"
+ 
+-#include <icu.h>
+-
+ #include <array>
+ #include <cmath>
+ #include <format>
+@@ -52,10 +50,6 @@ namespace xournal
+             return c == L'\n' || c == L'\r' || c == L'\u0085' || c == L' ' || c == L' ';
+         }
+ 
+-        struct BreakIteratorDeleter
+-        {
+-            void operator()(UBreakIterator* it) const { ubrk_close(it); }
+-        };
+     }
+ 
+     bool XoppText::IsText(XmlElement const& e) { return e.Name() == L"text" || e.Name() == L"link"; }
+@@ -229,22 +223,6 @@ namespace xournal
+ 
+     size_t XoppText::CharacterCount(std::wstring_view text)
+     {
+-        if (text.empty())
+-        {
+-            return 0;
+-        }
+-        UErrorCode status = U_ZERO_ERROR;
+-        std::unique_ptr<UBreakIterator, BreakIteratorDeleter> it(ubrk_open(UBRK_CHARACTER, nullptr,
+-            reinterpret_cast<UChar const*>(text.data()), static_cast<int32_t>(text.size()), &status));
+-        if (U_FAILURE(status))
+-        {
+-            ThrowHr(std::format("ubrk_open (ICU error {})", static_cast<int>(status)), E_FAIL);
+-        }
+-        size_t count = 0;
+-        for (int32_t pos = ubrk_next(it.get()); pos != UBRK_DONE; pos = ubrk_next(it.get()))
+-        {
+-            ++count;
+-        }
+-        return count;
++        return GraphemeCount(text);
+     }
+ }
+diff --git a/tests/ExampleTests.cpp b/tests/ExampleTests.cpp
+index 7b0bf73..e8c9edc 100644
+--- a/tests/ExampleTests.cpp
++++ b/tests/ExampleTests.cpp
+@@ -40,10 +40,10 @@ namespace xournal::tests
+     {
+         std::filesystem::path example = std::filesystem::path(XOURNAL_EXAMPLES_DIR) / GetParam();
+         TempFolder temp;
+-        auto file = temp / example.filename().native();
++        auto file = temp / example.filename().wstring();
+         std::filesystem::copy_file(example, file);
+         std::filesystem::copy_file(example.parent_path() / example.filename().replace_extension(L".pdf"),
+-            temp / example.filename().replace_extension(L".pdf").native());
++            temp / example.filename().replace_extension(L".pdf").wstring());
+ 
+         auto before = io::DocumentFile::ReadXml(file);
+         auto doc = io::DocumentFile::Load(file);
+diff --git a/tests/FileFormatTests.cpp b/tests/FileFormatTests.cpp
+index b750e85..a25f469 100644
+--- a/tests/FileFormatTests.cpp
++++ b/tests/FileFormatTests.cpp
+@@ -23,7 +23,9 @@ namespace xournal::tests
+         auto doc = Load(path);
+ 
+         EXPECT_TRUE(doc->Uses(path));
++#ifdef _WIN32
+         EXPECT_TRUE(doc->Uses(dir / L"LECTURE.pdf")); // Windows ignores letter case
++#endif // Apple's file systems on iOS compare names exactly
+         EXPECT_TRUE(doc->Uses(dir.Path()));           // a folder holding it
+         EXPECT_FALSE(doc->Uses(dir / L"a.xopp.bak")); // a name that only begins like it
+         EXPECT_FALSE(doc->Uses(dir / L"other.pdf"));
+@@ -73,7 +75,7 @@ namespace xournal::tests
+         {
+             EXPECT_TRUE(Normalized(*pagesBefore[i])->DeepEquals(*Normalized(*pagesAfter[i]))) << "page " << i + 1;
+         }
+-        EXPECT_FALSE(std::filesystem::exists(path.native() + L"~"));
++        EXPECT_FALSE(std::filesystem::exists(path.wstring() + L"~"));
+     }
+ 
+     TEST(FileFormat, SavingKeepsAttributesOfOtherPrograms)
+diff --git a/tests/ReferenceTests.cpp b/tests/ReferenceTests.cpp
+index 4b38254..f3a5b2c 100644
+--- a/tests/ReferenceTests.cpp
++++ b/tests/ReferenceTests.cpp
+@@ -104,7 +104,7 @@ namespace xournal::tests
+         TempFolder dir;
+         auto path = WriteFile(dir / L"a.xopp",
+             Replaced(Sample, "domain=\"absolute\" filename=\"lecture.pdf\"", "domain=\"attach\" filename=\"bg.pdf\""));
+-        WriteFile(path.native() + L".bg.pdf", "", false);
++        WriteFile(path.wstring() + L".bg.pdf", "", false);
+         auto doc = Load(path);
+         Save(*doc, path);
+         EXPECT_EQ(L"bg.pdf", PdfFilename(path));
+@@ -112,28 +112,28 @@ namespace xournal::tests
+         auto copy = dir / L"copy.xopp";
+         Write(*TakeSnapshot(*doc, copy), copy);
+         EXPECT_EQ(L"a.xopp.bg.pdf", PdfFilename(copy));
+-        EXPECT_EQ(path.native() + L".bg.pdf", Load(copy)->PdfPath()->native());
++        EXPECT_EQ(path.wstring() + L".bg.pdf", Load(copy)->PdfPath()->wstring());
+ 
+         // Save As, as upstream: the attachment goes along and the new file keeps "attach".
+         auto other = dir / L"other.xopp";
+         SaveAs(*doc, other);
+-        EXPECT_TRUE(std::filesystem::exists(other.native() + L".bg.pdf"));
++        EXPECT_TRUE(std::filesystem::exists(other.wstring() + L".bg.pdf"));
+         EXPECT_EQ(L"bg.pdf", PdfFilename(other));
+-        EXPECT_EQ(other.native() + L".bg.pdf", doc->PdfPath()->native());
++        EXPECT_EQ(other.wstring() + L".bg.pdf", doc->PdfPath()->wstring());
+ 
+         // Another file of that name is never overwritten, nor taken for the attachment: the PDF is named by its path.
+         auto third = dir / L"third.xopp";
+-        WriteFile(third.native() + L".bg.pdf", "someone else's", false);
++        WriteFile(third.wstring() + L".bg.pdf", "someone else's", false);
+         SaveAs(*doc, third);
+-        EXPECT_EQ("someone else's", ReadText(third.native() + L".bg.pdf"));
++        EXPECT_EQ("someone else's", ReadText(third.wstring() + L".bg.pdf"));
+         EXPECT_EQ(L"other.xopp.bg.pdf", PdfFilename(third));
+         auto fourth = dir / L"fourth.xopp";
+         SaveAs(*doc, fourth); // the document now names its PDF by path (as the file says): nothing attached appears
+-        EXPECT_FALSE(std::filesystem::exists(fourth.native() + L".bg.pdf"));
++        EXPECT_FALSE(std::filesystem::exists(fourth.wstring() + L".bg.pdf"));
+         // Ctrl+S at a renamed place copies nothing along.
+         auto renamed = dir / L"renamed.xopp";
+         Save(*doc, renamed);
+-        EXPECT_FALSE(std::filesystem::exists(renamed.native() + L".bg.pdf"));
++        EXPECT_FALSE(std::filesystem::exists(renamed.wstring() + L".bg.pdf"));
+     }
+ 
+     TEST(References, PictureBackgroundsStillNameTheirFilesAfterSaveAsAndInsertedPages)
+@@ -145,11 +145,11 @@ namespace xournal::tests
+ <page width="100" height="100"><background type="pixmap" domain="absolute" filename="pics/p.png"/><layer/></page>
+ <page width="100" height="100"><background type="pixmap" domain="clone" filename="0"/><layer/></page>
+ </xournal>)");
+-        WriteBytes(path.native() + L".bg_1.png", "\x01");
++        WriteBytes(path.wstring() + L".bg_1.png", "\x01");
+         std::filesystem::create_directories(dir / L"pics");
+         WriteBytes(dir / L"pics" / L"p.png", "\x01");
+         auto doc = Load(path);
+-        EXPECT_EQ(path.native() + L".bg_1.png", doc->Pages()[2]->BackgroundImagePath()->native());
++        EXPECT_EQ(path.wstring() + L".bg_1.png", doc->Pages()[2]->BackgroundImagePath()->wstring());
+ 
+         // Saved where it was: written back as it was.
+         auto same = Backgrounds(*TakeSnapshot(*doc, path));
+@@ -170,7 +170,7 @@ namespace xournal::tests
+         std::filesystem::create_directories(dir / L"sub");
+         auto saved = dir / L"sub" / L"d.xopp";
+         SaveAs(*doc, saved);
+-        EXPECT_TRUE(std::filesystem::exists(saved.native() + L".bg_1.png"));
++        EXPECT_TRUE(std::filesystem::exists(saved.wstring() + L".bg_1.png"));
+         auto savedBackground = ReadXml(saved)->Elements(L"page")[1]->Element(L"background");
+         EXPECT_EQ(L"attach", savedBackground->AttributeOr(L"domain", L""));
+         EXPECT_EQ(L"bg_1.png", savedBackground->AttributeOr(L"filename", L""));
+diff --git a/tests/TestSupport.cpp b/tests/TestSupport.cpp
+index e7590ca..52b9770 100644
+--- a/tests/TestSupport.cpp
++++ b/tests/TestSupport.cpp
+@@ -6,8 +6,8 @@
+ #include "xournal/io/XmlText.h"
+ #include "xournal/model/Strokes.h"
+ 
+-#include <windows.h>
+-#include <objbase.h>
++#include <format>
++#include <random>
+ 
+ #include <gtest/gtest.h>
+ 
+@@ -64,13 +64,13 @@ namespace xournal::tests
+ 
+     TempFolder::TempFolder()
+     {
+-        GUID guid{};
+-        if (FAILED(CoCreateGuid(&guid)))
++        // a random name (128 bits from the system's random source): the shared tests run on Windows and Apple's platforms
++        std::random_device random;
++        std::wstring text;
++        for (int i = 0; i < 4; ++i)
+         {
+-            throw std::runtime_error("CoCreateGuid failed");
++            text += std::format(L"{:08x}", random());
+         }
+-        wchar_t text[64];
+-        StringFromGUID2(guid, text, 64);
+         path = std::filesystem::temp_directory_path() / (std::wstring(L"xs-native-tests-") + text);
+         std::filesystem::create_directories(path);
+     }
