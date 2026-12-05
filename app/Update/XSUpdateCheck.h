@@ -1,5 +1,6 @@
 // XSUpdateCheck - asks the development portal (its URL is Info.plist's DevPortalURL, set at build time) whether a
-// newer build is published: GET <portal>api/apps/<bundle id> (the portal's docs/api.md). Purely optional: without the
+// newer build is published: GET <portal>api/apps/<bundle id>?installed=<its build> (the portal's docs/api.md; installed
+// tells the portal which build this device runs). Purely optional: without the
 // key, without a network, with the portal unreachable or answering anything but a different build, nothing happens -
 // no message, no delay (it runs in the background, at most every 30 minutes, when the app comes to the front).
 #import <Foundation/Foundation.h>

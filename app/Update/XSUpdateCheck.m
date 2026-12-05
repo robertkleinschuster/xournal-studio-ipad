@@ -43,7 +43,9 @@ static NSDate *gLast;
     if (![portal isKindOfClass:NSString.class] || !portal.length || !bundle || !mine) return;
     if (gLast && -[gLast timeIntervalSinceNow] < kEvery) return;
     gLast = [NSDate date];
-    NSURL *url = [NSURL URLWithString:[NSString stringWithFormat:@"%@api/apps/%@", portal, bundle]];
+    // ?installed=: this device's build, which the portal records per device (its catalog shows who runs what)
+    NSString *installed = [mine stringByAddingPercentEncodingWithAllowedCharacters:NSCharacterSet.alphanumericCharacterSet];
+    NSURL *url = [NSURL URLWithString:[NSString stringWithFormat:@"%@api/apps/%@?installed=%@", portal, bundle, installed ?: @""]];
     if (!url) return;
     NSURLSessionConfiguration *config = [NSURLSessionConfiguration ephemeralSessionConfiguration];
     config.timeoutIntervalForRequest = kTimeout;
