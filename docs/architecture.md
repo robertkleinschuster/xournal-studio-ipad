@@ -1,7 +1,7 @@
 # Architecture
 
 Xournal Studio for iPad is a native UIKit app (Objective-C and Objective-C++, ARC, layout in code) on top of the
-shared C++ core of Xournal Studio for Windows ([core-sharing.md](core-sharing.md)). It is one universal app (bundle id
+its own C++ core (`core/`, which started as Xournal Studio for Windows' core: [core-origin.md](core-origin.md)). It is one universal app (bundle id
 `tools.robs.xournalstudio`, iPhone and iPad); the target device is an iPad (10th generation: A14, 4 GB, 2360 x 1640 at
 60 Hz) with an Apple Pencil (1st generation: pressure and tilt; USB-C: no pressure).
 
@@ -18,8 +18,7 @@ app/Editor     the editor: scroll view of pages, tiled page views, the live ink 
 app/Render     XSPageRenderer: Core Graphics drawing of a page's render list (shared by editor and thumbnails)
 app/Document   XSDocument (open .xopp, ink stores, undo, autosave), XSInkStore (the core's InkView), XSRenderList
 app/Update     the optional update check against the portal and its banner
-platform/      the shared core's platform layer for Apple (base, io)
-build/core     the shared core (submodule + core-patches), compiled into the app
+core/          the C++ core: base (errors, log, text, paths), model (the .xopp document), io (gzip, files, XML)
 ```
 
 Dependencies point downwards only: Library and Editor use Document and Render; Document uses the core; nothing in the
@@ -27,7 +26,7 @@ core knows UIKit. Files stay small (one job each, a few hundred lines at most).
 
 ## Ink: lossless by construction
 
-- The **document is the truth**: the .xopp XML tree of the shared core, which keeps every element, attribute,
+- The **document is the truth**: the .xopp XML tree of the core, which keeps every element, attribute,
   comment and whitespace it read. The app never re-encodes what it did not change.
 - A page's strokes that can be ink live in an `XSInkStore` (the core's `InkView`, as InkPages is on Windows);
   saving writes them back through the core's `PageInk`, which keeps each unchanged stroke's original element.

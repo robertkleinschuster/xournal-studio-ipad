@@ -2,10 +2,10 @@
 
 A pen-first note app for iPad (and a viewer on iPhone) that reads and writes [Xournal++](https://xournalpp.github.io/)
 `.xopp` files - the iPad sibling of [Xournal Studio for Windows](https://github.com/robertkleinschuster/xournal-studio-windows),
-sharing its C++ core instead of re-implementing it.
+built on a C++ core that started as the Windows app's and is now this app's own.
 
-- **Lossless .xopp:** the Windows app's document model (an XML tree that keeps everything it read) is compiled for iOS
-  unchanged ([docs/core-sharing.md](docs/core-sharing.md)); strokes keep their pressure widths, tools, layers, colors.
+- **Lossless .xopp:** a document model that keeps everything it read (an XML tree), tested with a byte-exact round
+  trip ([docs/core-origin.md](docs/core-origin.md)); strokes keep their pressure widths, tools, layers, colors.
 - **Apple Pencil first:** every Pencil sample, predicted touches, pressure where the Pencil has it, tiled rendering
   for low latency and bounded memory ([docs/architecture.md](docs/architecture.md)).
 - **The app is the file management:** its own library of folders and notes - new, rename in place, duplicate, move,
@@ -19,4 +19,4 @@ German user interface; code, comments and docs in English.
 
 ## License
 
-GPL-2.0-or-later, as Xournal++ and the shared core.
+GPL-2.0-or-later (`LICENSE`), as Xournal++.

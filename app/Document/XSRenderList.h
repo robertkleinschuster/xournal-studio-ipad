@@ -1,4 +1,4 @@
-// XSRenderList - what one page draws, as an immutable snapshot of the model: built on the main thread from the shared
+// XSRenderList - what one page draws, as an immutable snapshot of the model: built on the main thread from the
 // core's types (StrokeShape, RulingLines, XoppText, picture placements), read by the tile renderer on any thread. A
 // change of the page makes a new list; a tile being drawn keeps the one it started with.
 #pragma once

@@ -1,4 +1,4 @@
-// XSDocument - one open .xopp: the shared core's XoppDocument, its pages' ink layers (XSInkStore), undo, and saving.
+// XSDocument - one open .xopp: the core's XoppDocument, its pages' ink layers (XSInkStore), undo, and saving.
 //
 // Saving is automatic and crash-safe: a change schedules a save 2 s later (and leaving the document, the app going to
 // the background save at once); the snapshot is taken on the main thread (it reads the ink), written on a serial queue

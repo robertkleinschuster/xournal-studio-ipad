@@ -4,8 +4,7 @@ Everything on the device - no item depends on the Mac or the tailnet.
 
 ## Milestone 1 (this one)
 
-- Shared core (model, io) from the Windows repo, compiled for iOS; its unit tests run on the Mac against the Apple
-  platform layer (`tools/core-test`).
+- The C++ core (`core/`: model, io, base) with its unit tests and the .xopp round-trip tests (`tools/core-test`).
 - Library: the app's own file management ([library.md](library.md)).
 - Editor: pages with PDF backgrounds, rulings, pictures, texts; Apple Pencil ink (pen, highlighter, whole-stroke
   eraser), pressure when the Pencil has it; undo/redo; append a page; tiled rendering; autosave.
@@ -17,8 +16,8 @@ Everything on the device - no item depends on the Mac or the tailnet.
 The library is already laid out as the Windows app's workspace. Next:
 - libgit2 cross-compiled for iOS arm64 with the same toolchain; HTTPS through Apple's Security framework
   (libgit2's `USE_HTTPS=SecureTransport`) - no OpenSSL; SSH not needed for GitHub over HTTPS.
-- The Windows repo's `services/git` (`GitSync`, `SyncStatus`, `Discard`) reused through the shared core; only
-  `GitCredentials` gets an iOS implementation (Keychain).
+- A git service in `core/` on libgit2 with the semantics of the Windows app's `services/git` (`GitSync`,
+  `SyncStatus`, `Discard`), written here; credentials in the Keychain.
 - The same semantics as Windows: what is committed when, rebase or fast-forward, conflicts aborted and shown.
 - Sync status per item in the library (synced / pending / conflict); sync when a note is opened and closed and in the
   background (`BGTaskScheduler`; `beginBackgroundTask` for the final push) - never blocking the editor.

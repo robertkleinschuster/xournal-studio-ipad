@@ -1,4 +1,4 @@
-// XSInkStore - a page's ink layer on iPad: the shared core's InkView (xournal/model/Ink.h), as InkPages is on Windows.
+// XSInkStore - a page's ink layer on iPad: the core's InkView (xournal/model/Ink.h).
 // The page's strokes that can be ink live here while the document is open; PageInk writes them back into the XML when
 // a snapshot is taken (save), keeping every unchanged stroke's original element - so nothing of the file is lost.
 //

@@ -1,4 +1,4 @@
-// The test runner's main (the Windows repo links gtest_main; here it is one line of our own).
+// The test runner's main.
 #include <gtest/gtest.h>
 
 int main(int argc, char** argv)

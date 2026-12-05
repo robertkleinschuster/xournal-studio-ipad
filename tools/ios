@@ -21,7 +21,7 @@ PORTAL_JSON="$HOME/.config/dev-portal/portal.json"
 BUNDLE_ID=tools.robs.xournalstudio
 CLANG=/opt/local/bin/clang-mp-22
 LLD=/opt/local/bin/ld64.lld-mp-22
-MIN_IOS=26.0   # the shared core parses numbers with std::from_chars (double): in the system libc++ since iOS 26
+MIN_IOS=26.0   # the core parses numbers with std::from_chars (double): in the system libc++ since iOS 26
 APP=XournalStudio
 JOBS=${XS_JOBS:-4}
 
@@ -34,7 +34,7 @@ plist_get() { python3 -I -c 'import plistlib,sys; d=plistlib.loads(sys.stdin.buf
 # --- compiling: one object per source, only when it or a header changed, JOBS at a time ---
 TARGET=(--no-default-config -target "arm64-apple-ios$MIN_IOS" -isysroot "$SDK")
 COMMON=(-O2 -g -Wall -Wextra -Wno-unused-parameter -fno-common
-        -I build/core/base/include -I build/core/model/include -I build/core/io/include -I platform/base
+        -I core/base/include -I core/model/include -I core/io/include
         -I "$SDK/usr/include/libxml2")
 for d in $(find app -type d); do COMMON+=(-I "$d"); done
 CXXFLAGS=(-std=c++20 -nostdinc++ -isystem "$SDK/usr/include/c++/v1")
@@ -57,9 +57,8 @@ export CLANG
 compile_all() {
   local obj="$OUT/obj" newest list=() src o
   mkdir -p "$obj"
-  newest=$(find build/core platform app -name '*.h' -print0 | xargs -0 stat -f '%m' | sort -n | tail -1)
-  while read -r f; do case "$f" in ''|\#*) ;; *) list+=("build/core/$f") ;; esac; done < core.sources
-  while IFS= read -r f; do list+=("$f"); done < <(find platform app \( -name '*.cpp' -o -name '*.mm' -o -name '*.m' \) | sort)
+  newest=$(find core app -name '*.h' -print0 | xargs -0 stat -f '%m' | sort -n | tail -1)
+  while IFS= read -r f; do list+=("$f"); done < <(find core app \( -name '*.cpp' -o -name '*.mm' -o -name '*.m' \) | sort)
   OBJS=()
   local todo=()
   for src in "${list[@]}"; do
@@ -87,7 +86,6 @@ icons() { # res/icon.svg as the PNGs iOS asks for (CFBundleIcons; no asset catal
 
 build() {
   need "$SDK" "the iOS SDK"; need "$PEM" "signing key + certificate"; need "$PROFILE" "tools/ios profile"
-  tools/prepare-core
   local appid team bundle
   appid=$(profile_plist | plist_get "['Entitlements']['application-identifier']")
   team=$(profile_plist | plist_get "['TeamIdentifier'][0]")

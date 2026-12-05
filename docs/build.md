@@ -10,14 +10,13 @@ Built on a Mac that stays on OS X 10.9, the same way as Sofa's iOS app:
 | Distribute | the development portal (`devportal publish`), over the tailnet, to the devices in the profile |
 
 ```sh
-git submodule update --init external/xournal-studio-windows   # the shared core (not its own submodules)
-tools/core-test                  # the shared core + Apple platform layer, the Windows repo's unit tests, on the Mac
+tools/core-test                  # the core and its tests (incl. the .xopp round trip), on the Mac
 tools/ios profile                # once: App ID tools.robs.xournalstudio + "Xournal Studio Development" profile
 tools/ios build                  # build/ios/XournalStudio.ipa
 tools/ios publish "Neu: …"       # build + devportal publish (notes shown in the portal and the app's banner)
 ```
 
-- Deployment target **iOS 26**: the shared core parses numbers with `std::from_chars` for `double`, which Apple's libc++
+- Deployment target **iOS 26**: the core parses numbers with `std::from_chars` for `double`, which Apple's libc++
   has in the system only since iOS 26 (the SDK marks it so). The target iPad (10th generation) runs iPadOS 26 and 27.
 - Secrets live outside the repo (it is public): the signing key and certificate (`XS_SIGNING_PEM`, default
   `~/.config/sofa-ios/dev-key.pem`), the profile (`XS_PROFILE`, default

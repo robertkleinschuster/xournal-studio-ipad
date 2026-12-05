@@ -1,5 +1,5 @@
 // XSPageRenderer - draws a page's render list with Core Graphics: paper and ruling, the background PDF page, pictures,
-// strokes (the shared core's StrokeShape parts: fills, dots, polylines with per-segment widths, dashes, caps) and
+// strokes (the core's StrokeShape parts: fills, dots, polylines with per-segment widths, dashes, caps) and
 // texts (Core Text). Thread-safe: it reads only the immutable list and the PDF (Core Graphics' PDF objects may be
 // drawn from several threads).
 //
