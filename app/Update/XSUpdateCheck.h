@@ -11,6 +11,11 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, readonly) NSString *version, *build;
 @property (nonatomic, readonly, nullable) NSString *notes;
 @property (nonatomic, readonly) NSURL *install;   // <page>/install: Safari follows its redirect to iOS's installer
+/// Opens the install page in Safari whatever the default browser: x-safari-https://<host><path> (iOS 17+; Firefox or
+/// Chrome would open the https page and not hand the redirect to iOS's installer), else the https page itself.
+- (void)openInstall;
+/// x-safari-https://<host>[:port]<path> for an https URL without user, query or fragment; nil otherwise.
++ (nullable NSURL *)safariURLFor:(nullable NSURL *)https;
 @end
 
 /// Posted on the main thread with the update as the object.

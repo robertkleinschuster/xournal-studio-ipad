@@ -13,6 +13,23 @@ static const NSTimeInterval kTimeout = 10;
 @property (nonatomic, readwrite) NSURL *install;
 @end
 @implementation XSUpdate
+
++ (NSURL *)safariURLFor:(NSURL *)https {
+    if (![https.scheme isEqualToString:@"https"] || !https.host.length || https.user || https.query || https.fragment) return nil;
+    NSString *s = https.absoluteString;
+    if (![s hasPrefix:@"https://"] || [s rangeOfString:@"?"].location != NSNotFound || [s rangeOfString:@"#"].location != NSNotFound) return nil;
+    return [NSURL URLWithString:[@"x-safari-https://" stringByAppendingString:[s substringFromIndex:8]]];
+}
+
+- (void)openInstall {
+    NSURL *page = self.install, *safari = [XSUpdate safariURLFor:page];
+    void (^plain)(void) = ^{ [UIApplication.sharedApplication openURL:page options:@{} completionHandler:nil]; };
+    if (!safari) { plain(); return; }
+    [UIApplication.sharedApplication openURL:safari options:@{} completionHandler:^(BOOL ok) {
+        NSLog(@"xournal: update: %@ %@", ok ? @"opened" : @"could not open", safari);
+        if (!ok) plain();   // older iOS: the https page
+    }];
+}
 @end
 
 static XSUpdate *gAvailable;

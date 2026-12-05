@@ -22,7 +22,7 @@
         _notes.numberOfLines = 3;
         UIButton *install = [UIButton buttonWithConfiguration:[UIButtonConfiguration filledButtonConfiguration] primaryAction:
             [UIAction actionWithTitle:@"Installieren" image:nil identifier:nil handler:^(UIAction *a) {
-                if (self->_update) [UIApplication.sharedApplication openURL:self->_update.install options:@{} completionHandler:nil];
+                [self->_update openInstall];
             }]];
         UIButton *later = [UIButton buttonWithConfiguration:[UIButtonConfiguration plainButtonConfiguration] primaryAction:
             [UIAction actionWithTitle:@"Später" image:nil identifier:nil handler:^(UIAction *a) {
