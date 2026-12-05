@@ -9,7 +9,7 @@ NS_ASSUME_NONNULL_BEGIN
 @interface XSUpdate : NSObject
 @property (nonatomic, readonly) NSString *version, *build;
 @property (nonatomic, readonly, nullable) NSString *notes;
-@property (nonatomic, readonly) NSURL *install;   // itms-services link: iOS asks, then installs over the app
+@property (nonatomic, readonly) NSURL *install;   // <page>/install: Safari follows its redirect to iOS's installer
 @end
 
 /// Posted on the main thread with the update as the object.

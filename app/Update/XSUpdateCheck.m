@@ -57,12 +57,14 @@ static NSDate *gLast;
         if (error || ((NSHTTPURLResponse *)response).statusCode != 200 || !data) return;
         NSDictionary *j = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
         if (![j isKindOfClass:NSDictionary.class]) return;
-        NSString *build = j[@"build"], *version = j[@"version"], *install = j[@"install"];
+        NSString *build = j[@"build"], *version = j[@"version"], *page = j[@"page"];
         id notes = j[@"notes"];
-        if (![build isKindOfClass:NSString.class] || ![version isKindOfClass:NSString.class] || ![install isKindOfClass:NSString.class]) return;
+        if (![build isKindOfClass:NSString.class] || ![version isKindOfClass:NSString.class] || ![page isKindOfClass:NSString.class]) return;
         if (![j[@"bundle"] isEqual:bundle] || [self compareBuild:build with:mine] == NSOrderedSame) return;
-        NSURL *link = [NSURL URLWithString:install];
-        if (!link || ![link.scheme isEqualToString:@"itms-services"]) return;
+        // <page>/install redirects to the itms-services link: opened in Safari, iOS installs at once
+        // (an app opening the itms-services link itself leaves the install pending while it stays in front)
+        NSURL *link = [NSURL URLWithString:[page stringByAppendingString:@"/install"]];
+        if (!link || ![link.scheme isEqualToString:@"https"]) return;
         XSUpdate *u = [XSUpdate new];
         u.version = version;
         u.build = build;

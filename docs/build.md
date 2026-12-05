@@ -24,6 +24,8 @@ tools/ios publish "Neu: …"       # build + devportal publish (notes shown in t
   `~/.config/dev-portal/profiles/xournalstudio-dev.mobileprovision`).
 - The update check's URL comes from `~/.config/dev-portal/portal.json` into `Info.plist`'s `DevPortalURL` at build
   time; without the file the app is built without an update check. The build number is the commit count.
+  "Aktualisieren" opens the portal's `<page>/install` (Safari follows its redirect to the installer; an app opening
+  the itms-services link itself leaves the install pending).
 - No asset catalog (no `actool` without Xcode): the icon is plain PNGs rendered from `res/icon.svg`.
 - A new device: register it at the portal (its page explains how), then `tools/ios publish` again - only a build signed
   with the renewed profile runs on it.
