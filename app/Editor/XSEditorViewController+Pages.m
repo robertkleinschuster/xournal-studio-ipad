@@ -17,12 +17,10 @@ static const CGFloat kSidebarWidth = 210;
         _navigator = [[XSPageNavigator alloc] initWithDocument:self.document];
         _navigator.delegate = self;
     }
-    _navigator.editable = [self editable];
+    _navigator.editable = [self fullEditor];
     _navigator.currentPage = self.currentPage;
     return _navigator;
 }
-
-- (BOOL)regular { return self.traitCollection.horizontalSizeClass != UIUserInterfaceSizeClassCompact; }
 
 - (CGFloat)sidebarWidth { return _sidebarShown && !_fullScreen && [self regular] ? kSidebarWidth : 0; }
 

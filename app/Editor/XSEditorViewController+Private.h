@@ -1,5 +1,6 @@
-// What the editor's files share: the main file (layout, tools), +Input (the Pencil, gestures, keyboard, Pencil double
-// tap), +Pages (page navigator, go to page, full screen), +Pictures (pictures onto a page: Photos, Files, paste, drag
+// What the editor's files share: the main file (layout, tools), +Modes (size classes: the full editor, the compact
+// viewer and its light editing; the palettes), +Input (the Pencil and writing fingers, palm rejection, gestures, hover,
+// keyboard, Pencil double tap), +Pages (page navigator, go to page, full screen), +Pictures (pictures onto a page: Photos, Files, paste, drag
 // and drop) and +Commands (the bars, export).
 #import "XSEditorViewController.h"
 
@@ -7,11 +8,12 @@
 #import "XSEditorTool.h"
 #import "XSToolSettings.h"
 
-@class XSDebugOverlay, XSPageView, XSToolPalette, XSPageNavigator, XSPicturePicker;
+@class XSDebugOverlay, XSHoverIndicator, XSPageView, XSToolPalette, XSPageNavigator, XSPicturePicker;
 
 NS_ASSUME_NONNULL_BEGIN
 
-/// The scroll view's content: routes Apple Pencil touches to the editor (fingers belong to the scroll view).
+/// The scroll view's content: routes Apple Pencil touches to the editor, and fingers when they write (XSInputPolicy);
+/// otherwise fingers belong to the scroll view.
 @interface XSDocumentView : UIView
 @property (nonatomic, weak) XSEditorViewController *editor;
 @end
@@ -21,11 +23,17 @@ NS_ASSUME_NONNULL_BEGIN
     UIScrollView *_scroll;
     XSDocumentView *_content;
     UIView *_overlay;              // above the pages, not zoomed: the tools' chrome (XSEditorHost.overlayView)
-    XSToolPalette *_palette;
+    XSToolPalette *_palette;         // regular width
+    XSToolPalette *_compactPalette;  // compact width while editing (+Modes)
+    BOOL _compactEditing;            // compact width: light editing instead of the viewer
+    NSLayoutConstraint *_labelAtBottom, *_labelAbovePalette;
     XSToolSettings *_settings;
     NSMutableDictionary<NSNumber *, id<XSEditorTool>> *_tools;   // made when first used
     XSDebugOverlay *_debugOverlay;
-    __weak UITouch *_pencilTouch;  // the Pencil touch routed to the tool (one at a time)
+    __weak UITouch *_writingTouch; // the touch routed to the tool (one at a time): the Pencil, or a writing finger
+    BOOL _scrollHeld;              // the scroll view's gestures are off while the Pencil writes (a resting palm)
+    XSHoverIndicator *_hover;      // where the hovering Pencil would write (Pencil hover: M2 iPads and later)
+    UILabel *_hud;                 // a short confirmation in the middle (undo by two fingers, finger drawing)
     UILabel *_pageLabel;
     NSMutableDictionary<NSNumber *, XSPageView *> *_pageViews;
     NSArray<NSValue *> *_frames;   // each page's frame in the content, zoom 1
@@ -40,14 +48,12 @@ NS_ASSUME_NONNULL_BEGIN
     UIButton *_exitFullScreen;
     XSPicturePicker *_picturePicker; // while a picture is being chosen (+Pictures)
 }
-/// Writing is offered in regular width; compact width is the viewer.
-- (BOOL)editable;
 /// Lays the pages out again (pages inserted, removed, moved; the width changed).
 - (void)relayout;
 - (void)updateUndo;
 /// The page's frame in the scroll view's content at the current zoom.
 - (CGRect)frameOfPage:(NSInteger)index;
-/// The current tool (nil in compact width: the viewer).
+/// The current tool (nil in the viewer).
 @property (nonatomic, readonly, nullable) id<XSEditorTool> tool;
 /// Finishes what every tool has open (a text being written, a selection, a drag): before undo, sync, leaving, layout.
 - (void)finishTool;
@@ -59,13 +65,35 @@ NS_ASSUME_NONNULL_BEGIN
 - (nullable XSPageView *)pageAtContentPoint:(CGPoint)point;
 @end
 
+@interface XSEditorViewController (Modes)
+/// Regular width: the full editor (every tool, page editing, pictures, paste).
+- (BOOL)regular;
+- (BOOL)fullEditor;
+/// Writing is possible: regular width, or compact width while editing.
+- (BOOL)editable;
+/// One finger writes now (XSInputPolicy in regular width; always while editing in compact width).
+- (BOOL)fingerWrites;
+- (void)installPalettes;
+- (void)applySizeClass;
+- (void)setCompactEditing:(BOOL)on;
+- (void)toggleCompactEditing;
+- (CGFloat)paletteInset;
+/// The navigation controller's content swipe back: off while writing is possible (on again when leaving).
+- (void)updateContentPop;
+@end
+
 @interface XSEditorViewController (Input) <UIPencilInteractionDelegate, UIGestureRecognizerDelegate>
 - (void)installInput;
-- (void)pencilBegan:(UITouch *)touch event:(UIEvent *)event;
-- (void)pencilMoved:(UITouch *)touch event:(UIEvent *)event;
-- (void)pencilEnded:(UITouch *)touch event:(UIEvent *)event cancelled:(BOOL)cancelled;
-/// Forgets the Pencil touch in progress (the tool was finished under it).
+/// A touch on the pages (from XSDocumentView): the Pencil always writes, a finger when it writes (fingerWrites).
+- (void)touchBegan:(UITouch *)touch event:(UIEvent *)event;
+- (void)touchMoved:(UITouch *)touch event:(UIEvent *)event;
+- (void)touchEnded:(UITouch *)touch event:(UIEvent *)event cancelled:(BOOL)cancelled;
+/// Forgets the touch in progress (the tool was finished under it).
 - (void)resetPencil;
+/// Fingers scroll or write after the rule changed (XSInputPolicy, the mode).
+- (void)applyInputPolicy;
+/// A short confirmation in the middle of the screen (also announced to VoiceOver).
+- (void)showHUD:(NSString *)text;
 @end
 
 @interface XSEditorViewController (Pages)

@@ -3,6 +3,7 @@
 // a sync ran into a conflict.
 #import "XSLibraryViewController+Private.h"
 
+#import "XSDiscardFlow.h"
 #import "XSSyncCenter.h"
 #import "XSSyncSetupViewController.h"
 #import "XSSyncSheetViewController.h"
@@ -84,6 +85,7 @@ static NSString *PathOf(NSURL *url) { return url.URLByStandardizingPath.path; }
         }
         [children addObject:[UIAction actionWithTitle:@"Details …" image:[UIImage systemImageNamed:@"info.circle"] identifier:nil
             handler:^(UIAction *a) { [weakSelf presentViewController:[XSSyncSheetViewController sheetFor:root] animated:YES completion:nil]; }]];
+        if (state.changedFiles) [children addObject:[self discardActionFor:[NSURL fileURLWithPath:root] name:title all:YES]];
         [out addObject:[UIMenu menuWithTitle:[title stringByAppendingString:counts] image:nil identifier:nil
                                      options:UIMenuOptionsDisplayInline children:children]];
     }
@@ -123,20 +125,38 @@ static NSString *PathOf(NSURL *url) { return url.URLByStandardizingPath.path; }
     [self presentViewController:form animated:YES completion:nil];
 }
 
+// "Änderungen verwerfen …" (XSDiscardFlow): the Windows explorer's command, for a file, a folder or a whole workspace.
+- (UIAction *)discardActionFor:(NSURL *)url name:(NSString *)name all:(BOOL)all {
+    __weak XSLibraryViewController *weakSelf = self;
+    UIAction *a = [UIAction actionWithTitle:all ? @"Alle Änderungen verwerfen …" : @"Änderungen verwerfen …"
+                                      image:[UIImage systemImageNamed:@"arrow.uturn.backward.circle"] identifier:nil
+                                    handler:^(UIAction *x) {
+        XSLibraryViewController *s = weakSelf;
+        if (s) [XSDiscardFlow discard:url name:name from:s];
+    }];
+    a.attributes = UIMenuElementAttributesDestructive;
+    return a;
+}
+
 - (NSArray<UIMenuElement *> *)syncMenuElementsFor:(XSItem *)item {
-    if (item.kind != XSItemFolder) return @[];
     __weak XSLibraryViewController *weakSelf = self;
     XSSyncCenter *center = XSSyncCenter.shared;
     NSString *path = PathOf(item.url);
+    // anything in a workspace that is not synchronised yet: its changes since the last sync can be discarded
+    BOOL pending = [center workspaceOf:item.url] && [center stateOf:item.url] != XSSyncItemSynced;
+    UIAction *discard = pending ? [self discardActionFor:item.url name:item.name all:NO] : nil;
+    if (item.kind != XSItemFolder) return discard ? @[discard] : @[];
     if ([center.workspaces containsObject:path]) {
-        return @[
+        NSMutableArray *actions = [@[
             [UIAction actionWithTitle:@"Jetzt synchronisieren" image:[UIImage systemImageNamed:@"arrow.triangle.2.circlepath"]
                 identifier:nil handler:^(UIAction *a) { [weakSelf syncNow:path]; }],
             [UIAction actionWithTitle:@"Synchronisierung …" image:[UIImage systemImageNamed:@"icloud"] identifier:nil
                 handler:^(UIAction *a) { [weakSelf presentViewController:[XSSyncSheetViewController sheetFor:path] animated:YES completion:nil]; }],
-        ];
+        ] mutableCopy];
+        if (discard) [actions addObject:discard];
+        return actions;
     }
-    if ([center workspaceOf:item.url]) return @[];   // inside a workspace: it syncs with it
+    if ([center workspaceOf:item.url]) return discard ? @[discard] : @[];   // inside a workspace: it syncs with it
     for (NSString *root in center.workspaces) if ([root hasPrefix:[path stringByAppendingString:@"/"]]) return @[];
     return @[[UIAction actionWithTitle:@"Mit Git verbinden …" image:[UIImage systemImageNamed:@"link.icloud"] identifier:nil
         handler:^(UIAction *a) { [weakSelf setUpSync:XSSyncSetupConnect folder:item.url]; }]];

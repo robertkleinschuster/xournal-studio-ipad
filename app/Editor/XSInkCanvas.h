@@ -8,6 +8,9 @@
 // (Xournal++'s stroke without pressure). The decision is made per stroke from what the samples say, never from the
 // device model.
 //
+// Bleistift (`pencil`): each sample also keeps the Pencil's altitude and azimuth; a segment is as wide as the tilted
+// lead reaches across it (core PencilTip), drawn and written exactly so - a pen stroke with per-segment widths.
+//
 // Measured (XSMetrics): each frame's draw time and how old the newest Pencil sample is when it is drawn.
 #import <UIKit/UIKit.h>
 
@@ -21,6 +24,8 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic) CGFloat unitsPerPoint;
 /// The look new strokes get (color, Xournal width at full pressure, highlighter).
 @property (nonatomic) xournal::InkLook look;
+/// The pencil: tilt widens the segments (set before -begin:).
+@property (nonatomic) BOOL pencil;
 
 - (void)begin:(UITouch *)touch event:(UIEvent *)event;
 - (void)move:(UITouch *)touch event:(UIEvent *)event;

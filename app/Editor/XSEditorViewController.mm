@@ -26,21 +26,21 @@ static const CGFloat kGap = 18;          // between pages, points at zoom 1
 }
 @end
 
-@interface XSEditorViewController () <UIScrollViewDelegate, XSToolPaletteDelegate>
+@interface XSEditorViewController () <UIScrollViewDelegate>
 @end
 
 @implementation XSDocumentView
 - (void)touchesBegan:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event {
-    for (UITouch *t in touches) if (t.type == UITouchTypePencil) [self.editor pencilBegan:t event:event];
+    for (UITouch *t in touches) [self.editor touchBegan:t event:event];
 }
 - (void)touchesMoved:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event {
-    for (UITouch *t in touches) if (t.type == UITouchTypePencil) [self.editor pencilMoved:t event:event];
+    for (UITouch *t in touches) [self.editor touchMoved:t event:event];
 }
 - (void)touchesEnded:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event {
-    for (UITouch *t in touches) if (t.type == UITouchTypePencil) [self.editor pencilEnded:t event:event cancelled:NO];
+    for (UITouch *t in touches) [self.editor touchEnded:t event:event cancelled:NO];
 }
 - (void)touchesCancelled:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event {
-    for (UITouch *t in touches) if (t.type == UITouchTypePencil) [self.editor pencilEnded:t event:event cancelled:YES];
+    for (UITouch *t in touches) [self.editor touchEnded:t event:event cancelled:YES];
 }
 @end
 
@@ -51,7 +51,12 @@ static const CGFloat kGap = 18;          // between pages, points at zoom 1
 - (instancetype)initWithDocument:(XSDocument *)document { return [self initWithDocument:document page:-1]; }
 
 - (instancetype)initWithDocument:(XSDocument *)document page:(NSInteger)page {
+    return [self initWithDocument:document page:page editing:NO];
+}
+
+- (instancetype)initWithDocument:(XSDocument *)document page:(NSInteger)page editing:(BOOL)editing {
     if ((self = [super initWithNibName:nil bundle:nil])) {
+        _compactEditing = editing;
         _document = document;
         _pendingPage = page >= 0 && page < document.pageCount ? page : -1;
         _pageViews = [NSMutableDictionary new];
@@ -84,7 +89,9 @@ static const CGFloat kGap = 18;          // between pages, points at zoom 1
     [self.view addSubview:_overlay];
 
     _pageLabel = [UILabel new];
-    _pageLabel.font = [UIFont monospacedDigitSystemFontOfSize:13 weight:UIFontWeightSemibold];
+    _pageLabel.font = [[UIFontMetrics metricsForTextStyle:UIFontTextStyleFootnote]
+                       scaledFontForFont:[UIFont monospacedDigitSystemFontOfSize:13 weight:UIFontWeightSemibold] maximumPointSize:22];
+    _pageLabel.adjustsFontForContentSizeCategory = YES;
     _pageLabel.textColor = UIColor.secondaryLabelColor;
     _pageLabel.backgroundColor = [UIColor.systemBackgroundColor colorWithAlphaComponent:0.85];
     _pageLabel.textAlignment = NSTextAlignmentCenter;
@@ -93,20 +100,13 @@ static const CGFloat kGap = 18;          // between pages, points at zoom 1
     _pageLabel.translatesAutoresizingMaskIntoConstraints = NO;
     [self.view addSubview:_pageLabel];
 
-    _palette = [[XSToolPalette alloc] initWithSettings:_settings];
-    _palette.delegate = self;
-    _palette.translatesAutoresizingMaskIntoConstraints = NO;
-    [self.view addSubview:_palette];
     UILayoutGuide *safe = self.view.safeAreaLayoutGuide;
     [NSLayoutConstraint activateConstraints:@[
-        [_pageLabel.bottomAnchor constraintEqualToAnchor:safe.bottomAnchor constant:-10],
         [_pageLabel.centerXAnchor constraintEqualToAnchor:safe.centerXAnchor],
-        [_pageLabel.heightAnchor constraintEqualToConstant:24],
+        [_pageLabel.heightAnchor constraintGreaterThanOrEqualToConstant:24],
         [_pageLabel.widthAnchor constraintGreaterThanOrEqualToConstant:110],
-        [_palette.leadingAnchor constraintEqualToAnchor:safe.leadingAnchor constant:12],
-        [_palette.centerYAnchor constraintEqualToAnchor:safe.centerYAnchor],
-        [_palette.widthAnchor constraintEqualToConstant:58],
     ]];
+    [self installPalettes];
     _debugOverlay = [XSDebugOverlay new];
     _debugOverlay.translatesAutoresizingMaskIntoConstraints = NO;
     _debugOverlay.hidden = !XSDebugOverlay.enabled;
@@ -139,6 +139,11 @@ static const CGFloat kGap = 18;          // between pages, points at zoom 1
     [self updateUndo];
 }
 
+- (void)viewWillAppear:(BOOL)animated {
+    [super viewWillAppear:animated];
+    [self updateContentPop];
+}
+
 - (void)viewDidAppear:(BOOL)animated {
     [super viewDidAppear:animated];
     [self becomeFirstResponder];   // Cmd-V pastes a picture (+Pictures)
@@ -147,6 +152,7 @@ static const CGFloat kGap = 18;          // between pages, points at zoom 1
 - (void)viewWillDisappear:(BOOL)animated {
     [super viewWillDisappear:animated];
     [self finishTool];
+    self.navigationController.interactiveContentPopGestureRecognizer.enabled = YES;   // the library swipes back as usual
     BOOL closing = self.isMovingFromParentViewController;
     XSDocument *doc = _document;
     [self saveThen:^{
@@ -183,20 +189,6 @@ static const CGFloat kGap = 18;          // between pages, points at zoom 1
     if (_debugOverlay.hidden == on) _debugOverlay.hidden = !on;
 }
 
-#pragma mark - Size classes
-
-/// Writing is offered in regular width; compact width is the viewer.
-- (BOOL)editable { return self.traitCollection.horizontalSizeClass != UIUserInterfaceSizeClassCompact; }
-
-- (void)applySizeClass {
-    BOOL edit = [self editable];
-    _palette.hidden = !edit;
-    if (!edit) [self finishTool];
-    [self configureBars];
-    [self layoutSidebar];
-    [self.view setNeedsLayout];
-}
-
 #pragma mark - Tools
 
 - (id<XSEditorTool>)tool {
@@ -206,7 +198,10 @@ static const CGFloat kGap = 18;          // between pages, points at zoom 1
     if (!tool) {
         Class cls = kind == XSToolEraser ? XSEraserTool.class : kind == XSToolLasso ? XSLassoTool.class
                   : kind == XSToolShape ? XSShapeTool.class : kind == XSToolText ? XSTextTool.class : XSInkTool.class;
-        if (kind == XSToolHighlighter) tool = _tools[@(XSToolPen)];   // pen and highlighter share one (the settings differ)
+        // pen, pencil and highlighter share one (the settings differ)
+        if (kind == XSToolPen || kind == XSToolHighlighter || kind == XSToolPencil) {
+            tool = _tools[@(XSToolPen)] ?: _tools[@(XSToolHighlighter)] ?: _tools[@(XSToolPencil)];
+        }
         if (!tool) tool = [(id<XSEditorTool>)[cls alloc] initWithHost:self];
         _tools[@(kind)] = tool;
     }
@@ -223,14 +218,7 @@ static const CGFloat kGap = 18;          // between pages, points at zoom 1
     if (tool != _settings.tool) [self finishTool];
     _settings.tool = tool;
     [_palette refresh];
-}
-
-- (void)paletteChanged:(XSToolPalette *)palette {
-    id<XSEditorTool> current = self.tool;
-    for (id<XSEditorTool> t in _tools.allValues) {
-        if (t != current) [t finish];
-    }
-    if ([current respondsToSelector:@selector(settingsChanged)]) [current settingsChanged];
+    [_compactPalette refresh];
 }
 
 #pragma mark - XSEditorHost
@@ -257,6 +245,13 @@ static const CGFloat kGap = 18;          // between pages, points at zoom 1
     CGRect frame = self.view.bounds;
     frame.size.width -= [self sidebarWidth];
     if (!CGRectEqualToRect(_scroll.frame, frame)) _scroll.frame = frame;
+    CGFloat bottom = [self paletteInset];   // the last page scrolls above the compact palette
+    if (_scroll.contentInset.bottom != bottom) {
+        UIEdgeInsets inset = _scroll.contentInset;
+        inset.bottom = bottom;
+        _scroll.contentInset = inset;
+        _scroll.verticalScrollIndicatorInsets = inset;
+    }
     CGFloat width = _scroll.bounds.size.width - _scroll.adjustedContentInset.left - _scroll.adjustedContentInset.right;
     if (width <= 0 || width == _laidOutWidth) return;
     NSInteger keep = _pendingPage >= 0 ? _pendingPage : _currentPage;
@@ -296,7 +291,7 @@ static const CGFloat kGap = 18;          // between pages, points at zoom 1
 - (void)layoutPages:(CGFloat)width {
     CGFloat maxWidth = 1;
     for (NSInteger i = 0; i < _document.pageCount; i++) maxWidth = MAX(maxWidth, [_document sizeOfPage:i].width);
-    CGFloat side = [self editable] ? 82 : 8;
+    CGFloat side = [self regular] ? 82 : 8;   // room for the palette at the side (never changes with editing: no jumps)
     _unit = MAX(0.1, (width - 2 * side) / maxWidth);
     CGFloat zoom = _scroll.zoomScale;
     _scroll.zoomScale = 1;
@@ -385,8 +380,10 @@ static const CGFloat kGap = 18;          // between pages, points at zoom 1
 - (void)documentChanged:(NSNotification *)n { [self updateUndo]; }
 
 - (void)updateUndo {
-    _undo.enabled = _document.undoManager.canUndo;
-    _redo.enabled = _document.undoManager.canRedo;
+    BOOL canUndo = _document.undoManager.canUndo, canRedo = _document.undoManager.canRedo;
+    _undo.enabled = canUndo;
+    _redo.enabled = canRedo;
+    [_compactPalette setCanUndo:canUndo canRedo:canRedo];
 }
 
 // Whatever a tool has open is finished first (it may add a step: a text being written is undone as a whole).

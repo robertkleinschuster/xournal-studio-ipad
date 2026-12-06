@@ -20,11 +20,13 @@ directly on a plain folder tree in the app's container - fast, and the same ever
 |---|---|
 | Browse | a grid of thumbnails (first page, cached on disk by path + size + date), names and dates; folders first; sorted by name (as Finder and File Explorer: "2" before "10") or by date |
 | Root | "Alle" (the folder), "Zuletzt" (recently opened), "Favoriten" (pinned) |
+| Quick note | "Schnellnotiz": the round button at the bottom corner (and the app icon's quick action) - a new note in the folder shown, opened ready to write (on the iPhone too) |
 | New | "Neue Notiz" in the folder shown - named like Xournal++ (`2026-12-05-Notiz-19-30`), never a save dialog, autosaved; "Neuer Ordner", named right away in place |
 | Rename | in place, in the cell (the name field replaces the label) |
 | Duplicate | "Name - Kopie" next to it |
 | Move | "Verschieben nach…" (the app's own folder list), or drag and drop onto a folder |
 | Select several | "Auswählen": move or delete them together |
+| Discard | in a synchronised folder: "Änderungen verwerfen …" - back to the last sync, the current versions into the trash ([git-sync.md](git-sync.md)) |
 | Delete | into the app's own trash (outside the library, never synced), with "Widerrufen" |
 | Search | the whole library: names (title) and contents - typed texts, PDF text, handwriting - case and accents ignored; a content hit opens the note at its page ([documents.md](documents.md)) |
 | Import | the share sheet ("In Xournal Studio öffnen") and other apps' files: the app asks for the target folder in its own picker and copies the file there; drag and drop from other apps into a folder; "+" -> "PDF oder Notiz importieren…" into the folder shown |

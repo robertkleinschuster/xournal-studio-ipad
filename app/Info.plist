@@ -55,6 +55,18 @@
 			<key>LSHandlerRank</key><string>Alternate</string>
 			<key>LSItemContentTypes</key><array><string>com.adobe.pdf</string></array></dict>
 	</array>
+	<!-- background sync (XSBackgroundSync): BGTaskScheduler's identifiers and the modes they need; no entitlement -->
+	<key>BGTaskSchedulerPermittedIdentifiers</key>
+	<array><string>tools.robs.xournalstudio.sync</string><string>tools.robs.xournalstudio.sync-processing</string></array>
+	<key>UIBackgroundModes</key>
+	<array><string>fetch</string><string>processing</string></array>
+	<!-- the home screen's quick action (XSSceneDelegate) -->
+	<key>UIApplicationShortcutItems</key>
+	<array><dict>
+		<key>UIApplicationShortcutItemType</key><string>tools.robs.xournalstudio.quicknote</string>
+		<key>UIApplicationShortcutItemTitle</key><string>Schnellnotiz</string>
+		<key>UIApplicationShortcutItemIconSymbolName</key><string>square.and.pencil</string>
+	</dict></array>
 	__PORTAL_ENTRY__
 	<key>UIApplicationSceneManifest</key>
 	<dict>

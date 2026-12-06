@@ -1,5 +1,6 @@
 #import "XSSyncCenter.h"
 
+#import "XSBackgroundSync.h"
 #import "XSDocument.h"
 #import "XSLibrary.h"
 
@@ -26,6 +27,7 @@ static BOOL IsAtOrBelow(NSString *path, NSString *folder) {
     NSMutableDictionary<NSString *, NSError *> *_errors;
     NSMutableDictionary<NSString *, NSDate *> *_lastSync;
     NSMutableDictionary<NSString *, NSNumber *> *_failures;   // failures in a row (the retry delay)
+    NSMutableDictionary<NSString *, NSDate *> *_nextRetry;    // not before then after a failure (background runs too)
     NSMutableDictionary<NSString *, NSNumber *> *_retryGeneration;
     NSMutableDictionary<NSString *, NSMutableArray *> *_waiting;   // completions of the running sync of a workspace
     NSMutableDictionary<NSString *, NSMutableArray *> *_queued;    // completions of the run after it
@@ -50,6 +52,7 @@ static BOOL IsAtOrBelow(NSString *path, NSString *folder) {
         _errors = [NSMutableDictionary new];
         _lastSync = [NSMutableDictionary new];
         _failures = [NSMutableDictionary new];
+        _nextRetry = [NSMutableDictionary new];
         _retryGeneration = [NSMutableDictionary new];
         _waiting = [NSMutableDictionary new];
         _queued = [NSMutableDictionary new];
@@ -78,12 +81,15 @@ static BOOL IsAtOrBelow(NSString *path, NSString *folder) {
         [weakSelf networkChanged:nw_path_get_status(path) == nw_path_status_satisfied];
     });
     nw_path_monitor_start(_monitor);
-    [self discoverThen:^{ [weakSelf syncAll]; }];
+    // launched in the background for a background task: that task syncs (with its rules), not the launch
+    BOOL background = UIApplication.sharedApplication.applicationState == UIApplicationStateBackground;
+    [self discoverThen:^{ if (!background) [weakSelf syncAll]; }];
 }
 
 - (void)foreground { [self syncAll]; }
 
 - (void)background {
+    [XSBackgroundSync schedule];
     // The final push: the system gives the app time to finish; whatever is not done waits for the next trigger.
     __block UIBackgroundTaskIdentifier task = UIBackgroundTaskInvalid;
     task = [UIApplication.sharedApplication beginBackgroundTaskWithName:@"git sync" expirationHandler:^{
@@ -169,6 +175,31 @@ static BOOL IsAtOrBelow(NSString *path, NSString *folder) {
     }
 }
 
+- (void)syncInBackground:(void (^)(BOOL))completion {
+    __weak XSSyncCenter *weakSelf = self;
+    [self discoverThen:^{
+        XSSyncCenter *s = weakSelf;
+        if (!s || !s->_online) { completion(s != nil); return; }   // offline: the network's return in front syncs
+        for (XSDocument *d in s->_documents) {
+            if (d.hasUnsavedChanges) { completion(YES); return; }   // the editor's edits first: never in between
+        }
+        NSDate *now = [NSDate date];
+        __block BOOL ok = YES;
+        dispatch_group_t all = dispatch_group_create();
+        for (NSString *root in s->_workspaces) {
+            NSInteger code = s->_errors[root] ? s->_errors[root].code : -1;
+            if (code == XSSyncFailureSignIn || code == XSSyncFailureConflict) continue;   // waits for the user
+            NSDate *retry = s->_nextRetry[root];
+            if (retry && [retry compare:now] == NSOrderedDescending) continue;           // the backoff is not over
+            dispatch_group_enter(all);
+            void (^done)(NSError *) = ^(NSError *e) { if (e) ok = NO; dispatch_group_leave(all); };
+            if ([s->_syncing containsObject:root]) [s->_waiting[root] addObject:[done copy]];   // joins the running one
+            else [s run:root manual:NO work:nil completion:done];
+        }
+        dispatch_group_notify(all, dispatch_get_main_queue(), ^{ completion(ok); });
+    }];
+}
+
 - (void)syncNow:(NSString *)root completion:(void (^)(NSError *))completion {
     [self run:root manual:YES work:nil completion:completion];
 }
@@ -211,6 +242,74 @@ static BOOL IsAtOrBelow(NSString *path, NSString *folder) {
             if (!ok) { completion(error); return; }
             [self->_errors removeObjectForKey:root];
             [self syncNow:root completion:completion];
+        });
+    });
+}
+
+#pragma mark - Discarding
+
+static NSError *DiscardError(NSString *text, NSError *_Nullable cause) {
+    NSMutableDictionary *info = [@{NSLocalizedDescriptionKey: text} mutableCopy];
+    if (cause) info[NSUnderlyingErrorKey] = cause;
+    if (cause.userInfo[NSDebugDescriptionErrorKey]) info[NSDebugDescriptionErrorKey] = cause.userInfo[NSDebugDescriptionErrorKey];
+    return [NSError errorWithDomain:XSSyncErrorDomain code:XSSyncFailureOther userInfo:info];
+}
+
+- (void)planDiscard:(NSURL *)item completion:(void (^)(XSDiscardPlan *, NSError *))completion {
+    NSString *root = [self workspaceOf:item], *path = PathOf(item);
+    if (!root) { completion(nil, DiscardError(@"Nicht in einem synchronisierten Ordner.", nil)); return; }
+    dispatch_async(_queue, ^{
+        NSError *error = nil;
+        XSDiscardPlan *plan = [XSGitBridge planDiscard:path in:root error:&error];
+        dispatch_async(dispatch_get_main_queue(), ^{
+            completion(plan, plan ? nil : DiscardError(@"Die Änderungen konnten nicht ermittelt werden.", error));
+        });
+    });
+}
+
+- (XSDocument *)openDocumentIn:(XSDiscardPlan *)plan {
+    NSMutableSet *paths = [NSMutableSet setWithArray:plan.restore];
+    [paths addObjectsFromArray:plan.remove];
+    for (XSDocument *d in _documents) if ([paths containsObject:PathOf(d.url)]) return d;
+    return nil;
+}
+
+- (void)discard:(XSDiscardPlan *)plan completion:(void (^)(id, NSError *))completion {
+    NSString *root = plan.root;
+    NSError *last = _errors[root];
+    BOOL remoteKnown = !last || (last.code != XSSyncFailureOffline && last.code != XSSyncFailureOther);
+    dispatch_async(_queue, ^{   // one block on the git queue: no sync runs in between
+        NSError *error = nil;
+        id token = nil;
+        XSDiscardPlan *now = [XSGitBridge planDiscard:plan.item in:root error:&error];
+        if (!now || ![now isEqualToPlan:plan]) {
+            error = DiscardError(@"Der Ordner hat sich inzwischen geändert (synchronisiert). Bitte noch einmal versuchen.", error);
+        } else {
+            NSMutableArray *copies = [NSMutableArray new], *files = [NSMutableArray new];
+            for (NSString *p in plan.overwritten) [copies addObject:[NSURL fileURLWithPath:p]];
+            for (NSString *p in plan.remove) [files addObject:[NSURL fileURLWithPath:p]];
+            NSError *trashError = nil;
+            token = copies.count || files.count ? [XSLibrary.shared keepCopiesOf:copies andTrash:files error:&trashError] : nil;
+            if ((copies.count || files.count) && !token) {
+                error = DiscardError(@"Die bisherigen Fassungen konnten nicht in den Papierkorb gelegt werden; nichts wurde verworfen.", trashError);
+            } else if (![XSGitBridge discard:plan error:&error]) {
+                if (token) [XSLibrary.shared undoTrash:token];   // nothing lost: the files are as they were
+                token = nil;
+                error = DiscardError(@"Die Änderungen konnten nicht verworfen werden.", error);
+            }
+        }
+        NSError *stateError = nil;
+        XSWorkspaceState *state = [XSGitBridge stateOf:root remoteKnown:remoteKnown error:&stateError];
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (state) {
+                NSMutableDictionary *states = [self->_states mutableCopy];
+                states[root] = state;
+                self->_states = states;
+            }
+            [NSNotificationCenter.defaultCenter postNotificationName:XSLibraryDidChange object:nil];
+            [NSNotificationCenter.defaultCenter postNotificationName:XSSyncDidChange object:self];
+            if (error) NSLog(@"discard %@: %@ (%@)", root.lastPathComponent, error.localizedDescription, error.userInfo[NSDebugDescriptionErrorKey]);
+            completion(error ? nil : (token ?: [NSNull null]), error);
         });
     });
 }
@@ -305,11 +404,13 @@ static BOOL IsAtOrBelow(NSString *path, NSString *folder) {
 - (void)planRetry:(NSString *)root error:(NSError *)error {
     if (!error || error.code == XSSyncFailureSignIn || error.code == XSSyncFailureConflict) {
         [_failures removeObjectForKey:root];
+        [_nextRetry removeObjectForKey:root];
         return;
     }
     NSInteger n = _failures[root].integerValue + 1;
     _failures[root] = @(n);
     NSTimeInterval delay = MIN(kFirstRetry * pow(2, (double)(n - 1)), kLongestRetry);
+    _nextRetry[root] = [NSDate dateWithTimeIntervalSinceNow:delay];
     NSInteger generation = _retryGeneration[root].integerValue;
     __weak XSSyncCenter *weakSelf = self;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{

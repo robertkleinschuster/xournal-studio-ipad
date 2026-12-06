@@ -54,6 +54,10 @@ extern NSString *const XSSyncHandledKey;
 - (void)syncNow:(NSString *)root completion:(nullable void (^)(NSError *_Nullable error))completion;
 /// Every workspace (the automatic triggers).
 - (void)syncAll;
+/// A background run (XSBackgroundSync): the workspaces found again, then those that may sync without the user - not
+/// while an open note has unsaved edits, not offline, not before a workspace's retry delay is over, not one waiting for
+/// a sign-in or a conflict answer. `completion` (main thread): YES when everything it ran succeeded or nothing was due.
+- (void)syncInBackground:(void (^)(BOOL ok))completion;
 /// Answers the conflicts of a workspace (a sync with a resolution).
 - (void)resolve:(NSString *)root with:(XSResolution)resolution completion:(nullable void (^)(NSError *_Nullable error))completion;
 /// Sets up a workspace (clone into an empty folder or connect a folder with notes) and stores the sign-in first.
@@ -61,6 +65,17 @@ extern NSString *const XSSyncHandledKey;
           email:(NSString *)email completion:(void (^)(NSError *_Nullable error))completion;
 /// New credentials for a workspace's server, then a sync.
 - (void)updateSignIn:(NSString *)root user:(NSString *)user token:(NSString *)token completion:(void (^)(NSError *_Nullable error))completion;
+
+/// "Änderungen verwerfen" (docs/git-sync.md): what discarding the changes of a file or folder (or a whole workspace)
+/// since the last commit - the last sync - would do; nil plan with an error, or an empty plan (nothing to discard).
+- (void)planDiscard:(NSURL *)item completion:(void (^)(XSDiscardPlan *_Nullable plan, NSError *_Nullable error))completion;
+/// Carries a plan the user confirmed out, on the git queue between syncs: if the workspace changed since (a sync ran),
+/// nothing happens and the error says so. The current versions of overwritten files are kept as copies in the
+/// trash, new files go there; then git restores the rest. `token` undoes it (XSLibrary undoTrash; NSNull when nothing
+/// went to the trash, nil with an error).
+- (void)discard:(XSDiscardPlan *)plan completion:(void (^)(id _Nullable token, NSError *_Nullable error))completion;
+/// An open note of a workspace that a discard would change (the editor discards its own note itself).
+- (nullable XSDocument *)openDocumentIn:(XSDiscardPlan *)plan;
 
 /// The editor's note: held during syncs of its workspace.
 - (void)documentOpened:(XSDocument *)document;

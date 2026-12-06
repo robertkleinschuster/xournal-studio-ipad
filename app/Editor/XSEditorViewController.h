@@ -2,8 +2,8 @@
 // the Apple Pencil writes), the tool palette, undo/redo, the page indicator. Only the pages in sight have views.
 // The page navigator, full screen, pictures and export live in its categories (XSEditorViewController+Private.h).
 //
-// Size classes decide what it offers: regular width (iPad) writes; compact width (iPhone, narrow split view) is the
-// viewer - the same view without the palette, ready for light editing later (XSEditorViewController.editable).
+// Size classes decide what it offers (+Modes): regular width (iPad) is the full editor; compact width (iPhone, narrow
+// Split View, Slide Over) is the viewer, with light editing ("Bearbeiten": pen, highlighter, eraser by finger).
 #import <UIKit/UIKit.h>
 
 @class XSDocument;
@@ -14,6 +14,8 @@ NS_ASSUME_NONNULL_BEGIN
 - (instancetype)initWithDocument:(XSDocument *)document;
 /// Opens the document at a page (a search hit).
 - (instancetype)initWithDocument:(XSDocument *)document page:(NSInteger)page;
+/// `editing`: in compact width it opens with light editing instead of the viewer (a quick note).
+- (instancetype)initWithDocument:(XSDocument *)document page:(NSInteger)page editing:(BOOL)editing;
 @property (nonatomic, readonly) XSDocument *document;
 /// The page most in sight.
 @property (nonatomic, readonly) NSInteger currentPage;

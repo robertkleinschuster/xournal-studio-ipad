@@ -2,7 +2,7 @@
 
 const NSInteger XSToolSizeSteps = 3;
 static NSString *const kDefaultsKey = @"XSToolSettings";
-enum { kTools = XSToolText + 1 };
+enum { kTools = XSToolPencil + 1 };
 
 // Xournal++'s pen widths (fine, medium, thick) and highlighter widths; eraser radii around the Windows app's default
 // (4); text sizes around Xournal++'s default (12).
@@ -13,6 +13,7 @@ static const double kSizes[kTools][3] = {
     {0, 0, 0},            // lasso
     {0.85, 1.41, 2.26},   // shapes
     {12, 16, 24},         // text
+    {0.85, 1.41, 2.26},   // pencil: the lead upright at full pressure (tilted it shades up to four times as wide)
 };
 
 static UIColor *RGB(int v) {
@@ -21,7 +22,7 @@ static UIColor *RGB(int v) {
 
 @implementation XSToolSettings {
     NSInteger _colors[kTools], _sizes[kTools];
-    NSArray<UIColor *> *_penColors, *_highlighterColors;
+    NSArray<UIColor *> *_penColors, *_highlighterColors, *_pencilColors;
 }
 
 + (instancetype)load {
@@ -45,6 +46,7 @@ static UIColor *RGB(int v) {
 - (instancetype)init {
     if ((self = [super init])) {
         _penColors = @[RGB(0x000000), RGB(0x3333cc), RGB(0xff0000), RGB(0x008000), RGB(0xff8000), RGB(0x808080)];
+        _pencilColors = @[RGB(0x2b2b2b), RGB(0x5a5a5a), RGB(0x8c8c8c), RGB(0x2f4fa8), RGB(0xb83232), RGB(0x2e7d32)];
         _highlighterColors = @[RGB(0xffff00), RGB(0x00ff00), RGB(0x00c0ff), RGB(0xff55ff), RGB(0xff8000), RGB(0xff0000)];
         for (NSInteger t = 0; t < kTools; t++) _sizes[t] = 1;
         _sizes[XSToolText] = 0;
@@ -82,6 +84,16 @@ static UIColor *RGB(int v) {
     switch (tool) {
         case XSToolHighlighter: return _highlighterColors;
         case XSToolPen: case XSToolShape: case XSToolText: return _penColors;
+        case XSToolPencil: return _pencilColors;
+        default: return @[];
+    }
+}
+
+- (NSArray<NSString *> *)colorNamesFor:(XSTool)tool {
+    switch (tool) {
+        case XSToolHighlighter: return @[@"Gelb", @"Grün", @"Hellblau", @"Pink", @"Orange", @"Rot"];
+        case XSToolPen: case XSToolShape: case XSToolText: return @[@"Schwarz", @"Blau", @"Rot", @"Grün", @"Orange", @"Grau"];
+        case XSToolPencil: return @[@"Graphit dunkel", @"Graphit", @"Graphit hell", @"Blau", @"Rot", @"Grün"];
         default: return @[];
     }
 }

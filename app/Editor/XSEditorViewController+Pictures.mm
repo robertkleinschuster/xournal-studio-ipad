@@ -57,7 +57,7 @@
 }
 
 - (void)place:(NSArray<XSPicture *> *)pictures onPage:(NSInteger)page at:(CGPoint)center {
-    if (!pictures.count || ![self editable] || page < 0 || page >= self.document.pageCount) return;
+    if (!pictures.count || ![self fullEditor] || page < 0 || page >= self.document.pageCount) return;
     CGSize size = [self.document sizeOfPage:page];
     CGFloat step = 0;
     for (XSPicture *p in pictures) {   // several: each a little lower and to the right, so all can be seen
@@ -73,7 +73,7 @@
 
 // Cmd-V and the responder chain's paste (XSEditorViewController+Input) come here when the clipboard holds pictures.
 - (void)pastePictures {
-    if (![self editable]) return;
+    if (![self fullEditor]) return;
     __weak XSEditorViewController *weakSelf = self;
     NSInteger page = self.currentPage;
     CGPoint center = [self visibleCenterOfPage:page];
@@ -95,7 +95,7 @@
 @implementation XSEditorViewController (PictureDrop)
 
 - (BOOL)dropInteraction:(UIDropInteraction *)interaction canHandleSession:(id<UIDropSession>)session {
-    return [self editable] && [session hasItemsConformingToTypeIdentifiers:@[UTTypeImage.identifier]];
+    return [self fullEditor] && [session hasItemsConformingToTypeIdentifiers:@[UTTypeImage.identifier]];
 }
 
 - (UIDropProposal *)dropInteraction:(UIDropInteraction *)interaction sessionDidUpdate:(id<UIDropSession>)session {

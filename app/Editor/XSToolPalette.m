@@ -1,106 +1,200 @@
 #import "XSToolPalette.h"
 
-// symbol, label, hint (VoiceOver) per tool, in XSTool order
-static NSArray<NSArray<NSString *> *> *Tools(void) {
-    return @[
-        @[@"pencil.tip", @"Stift", @"Nochmal tippen: Optionen"],
-        @[@"highlighter", @"Textmarker", @"Nochmal tippen: Optionen"],
-        @[@"eraser", @"Radierer", @"Nochmal tippen: genau oder ganze Striche"],
-        @[@"lasso", @"Lasso", @"Umkreisen wählt aus; ziehen verschiebt, die Ecken skalieren"],
-        @[@"line.diagonal", @"Formen", @"Nochmal tippen: Linie, Pfeil, Rechteck, Ellipse"],
-        @[@"textformat", @"Text", @"Auf die Seite tippen und schreiben; nochmal tippen: Schrift"],
-    ];
+#import "XSInputPolicy.h"
+
+// symbol, name, hint (VoiceOver) of a tool
+static NSArray<NSString *> *ToolInfo(XSTool tool) {
+    switch (tool) {
+        case XSToolPen: return @[@"pencil.tip", @"Stift", @"Nochmal tippen: Optionen"];
+        case XSToolPencil: return @[@"pencil", @"Bleistift", @"Schräg gehalten schattiert er breiter; nochmal tippen: Optionen"];
+        case XSToolHighlighter: return @[@"highlighter", @"Textmarker", @"Nochmal tippen: Optionen"];
+        case XSToolEraser: return @[@"eraser", @"Radierer", @"Nochmal tippen: genau oder ganze Striche"];
+        case XSToolLasso: return @[@"lasso", @"Lasso", @"Umkreisen wählt aus; ziehen verschiebt, die Ecken skalieren"];
+        case XSToolShape: return @[@"line.diagonal", @"Formen", @"Nochmal tippen: Linie, Pfeil, Rechteck, Ellipse"];
+        case XSToolText: return @[@"textformat", @"Text", @"Auf die Seite tippen und schreiben; nochmal tippen: Schrift"];
+    }
+    return @[@"questionmark", @"", @""];
 }
 
 static NSString *ShapeSymbol(XSShape shape) {
     return @[@"line.diagonal", @"arrow.up.right", @"rectangle", @"circle"][(NSUInteger)shape];
 }
 
+static NSString *const kSizeNames[] = {@"Fein", @"Mittel", @"Dick"};
+
 @implementation XSToolPalette {
-    NSArray<UIButton *> *_toolButtons, *_colorButtons, *_sizeButtons;
+    UIScrollView *_scroll;
+    UIStackView *_stack;
+    NSDictionary<NSNumber *, UIButton *> *_toolButtons;   // by XSTool
+    NSArray<UIButton *> *_colorButtons, *_sizeButtons;
     NSArray<UIView *> *_separators;
+    UIButton *_finger;                                  // regular: "Mit dem Finger zeichnen"
+    UIButton *_colorWell, *_undo, *_redo;               // compact
 }
 
-- (instancetype)initWithSettings:(XSToolSettings *)settings {
+- (instancetype)initWithSettings:(XSToolSettings *)settings compact:(BOOL)compact {
     if ((self = [super initWithFrame:CGRectZero])) {
         _settings = settings;
-        UIVisualEffectView *blur = [[UIVisualEffectView alloc] initWithEffect:[UIBlurEffect effectWithStyle:UIBlurEffectStyleSystemMaterial]];
-        blur.translatesAutoresizingMaskIntoConstraints = NO;
-        blur.layer.cornerRadius = 22;
-        blur.clipsToBounds = YES;
-        [self addSubview:blur];
-        [NSLayoutConstraint activateConstraints:@[
-            [blur.topAnchor constraintEqualToAnchor:self.topAnchor], [blur.bottomAnchor constraintEqualToAnchor:self.bottomAnchor],
-            [blur.leadingAnchor constraintEqualToAnchor:self.leadingAnchor], [blur.trailingAnchor constraintEqualToAnchor:self.trailingAnchor],
-        ]];
-        self.layer.shadowOpacity = 0.15;
-        self.layer.shadowRadius = 10;
-        self.layer.shadowOffset = CGSizeMake(0, 3);
-
-        UIStackView *stack = [UIStackView new];
-        stack.axis = UILayoutConstraintAxisVertical;
-        stack.alignment = UIStackViewAlignmentCenter;
-        stack.spacing = 6;
-        stack.translatesAutoresizingMaskIntoConstraints = NO;
-        [blur.contentView addSubview:stack];
-        [NSLayoutConstraint activateConstraints:@[
-            [stack.topAnchor constraintEqualToAnchor:blur.contentView.topAnchor constant:10],
-            [stack.bottomAnchor constraintEqualToAnchor:blur.contentView.bottomAnchor constant:-10],
-            [stack.centerXAnchor constraintEqualToAnchor:blur.contentView.centerXAnchor],
-        ]];
-
-        NSMutableArray *buttons = [NSMutableArray new];
-        NSArray *tools = Tools();
-        for (NSUInteger i = 0; i < tools.count; i++) {
-            UIButton *b = [self symbolButton:tools[i][0] label:tools[i][1]];
-            b.accessibilityHint = tools[i][2];
-            b.tag = (NSInteger)i;
-            [stack addArrangedSubview:b];
-            [buttons addObject:b];
-        }
-        _toolButtons = buttons;
-        UIView *first = [self separator], *second = [self separator];
-        _separators = @[first, second];
-        [stack addArrangedSubview:first];
-        buttons = [NSMutableArray new];
-        for (NSUInteger i = 0; i < 6; i++) {
-            UIButton *b = [UIButton buttonWithType:UIButtonTypeCustom];
-            b.tag = (NSInteger)i;
-            b.layer.cornerRadius = 13;
-            b.layer.borderColor = UIColor.labelColor.CGColor;
-            [b.widthAnchor constraintEqualToConstant:26].active = YES;
-            [b.heightAnchor constraintEqualToConstant:26].active = YES;
-            [b addTarget:self action:@selector(colorTapped:) forControlEvents:UIControlEventTouchUpInside];
-            [stack addArrangedSubview:b];
-            [buttons addObject:b];
-        }
-        _colorButtons = buttons;
-        [stack addArrangedSubview:second];
-        buttons = [NSMutableArray new];
-        for (NSUInteger i = 0; i < (NSUInteger)XSToolSizeSteps; i++) {
-            UIButton *b = [UIButton buttonWithType:UIButtonTypeCustom];
-            b.tag = (NSInteger)i;
-            [b.widthAnchor constraintEqualToConstant:34].active = YES;
-            [b.heightAnchor constraintEqualToConstant:30].active = YES;
-            b.layer.cornerRadius = 8;
-            [b addTarget:self action:@selector(sizeTapped:) forControlEvents:UIControlEventTouchUpInside];
-            [stack addArrangedSubview:b];
-            [buttons addObject:b];
-        }
-        _sizeButtons = buttons;
+        _compact = compact;
+        _tools = compact ? @[@(XSToolPen), @(XSToolHighlighter), @(XSToolEraser)]
+                         : @[@(XSToolPen), @(XSToolPencil), @(XSToolHighlighter), @(XSToolEraser), @(XSToolLasso),
+                             @(XSToolShape), @(XSToolText)];
+        [self buildFrame];
+        [self buildTools];
+        if (compact) [self buildCompactControls];
+        else [self buildRegularControls];
+        [self addInteraction:[UILargeContentViewerInteraction new]];   // big symbols for long presses at large text sizes
+        // layer colors are fixed values: drawn again when the appearance (light / dark) changes
+        [self registerForTraitChanges:@[UITraitUserInterfaceStyle.class] withAction:@selector(refresh)];
         [self refresh];
     }
     return self;
 }
 
-- (UIButton *)symbolButton:(NSString *)symbol label:(NSString *)label {
+#pragma mark - Building
+
+// A blurred, rounded bar whose content scrolls when the window is too short (or narrow) for it.
+- (void)buildFrame {
+    UIVisualEffectView *blur = [[UIVisualEffectView alloc] initWithEffect:[UIBlurEffect effectWithStyle:UIBlurEffectStyleSystemMaterial]];
+    blur.translatesAutoresizingMaskIntoConstraints = NO;
+    blur.layer.cornerRadius = 22;
+    blur.clipsToBounds = YES;
+    [self addSubview:blur];
+    self.layer.shadowOpacity = 0.15;
+    self.layer.shadowRadius = 10;
+    self.layer.shadowOffset = CGSizeMake(0, 3);
+
+    _scroll = [UIScrollView new];
+    _scroll.translatesAutoresizingMaskIntoConstraints = NO;
+    _scroll.showsVerticalScrollIndicator = _scroll.showsHorizontalScrollIndicator = NO;
+    _scroll.alwaysBounceVertical = _scroll.alwaysBounceHorizontal = NO;
+    [blur.contentView addSubview:_scroll];
+
+    _stack = [UIStackView new];
+    _stack.axis = _compact ? UILayoutConstraintAxisHorizontal : UILayoutConstraintAxisVertical;
+    _stack.alignment = UIStackViewAlignmentCenter;
+    _stack.spacing = _compact ? 4 : 6;
+    _stack.translatesAutoresizingMaskIntoConstraints = NO;
+    [_scroll addSubview:_stack];
+
+    UILayoutGuide *content = _scroll.contentLayoutGuide, *frame = _scroll.frameLayoutGuide;
+    CGFloat inset = 10;
+    NSMutableArray *c = [@[
+        [blur.topAnchor constraintEqualToAnchor:self.topAnchor], [blur.bottomAnchor constraintEqualToAnchor:self.bottomAnchor],
+        [blur.leadingAnchor constraintEqualToAnchor:self.leadingAnchor], [blur.trailingAnchor constraintEqualToAnchor:self.trailingAnchor],
+        [_scroll.topAnchor constraintEqualToAnchor:blur.contentView.topAnchor],
+        [_scroll.bottomAnchor constraintEqualToAnchor:blur.contentView.bottomAnchor],
+        [_scroll.leadingAnchor constraintEqualToAnchor:blur.contentView.leadingAnchor],
+        [_scroll.trailingAnchor constraintEqualToAnchor:blur.contentView.trailingAnchor],
+        [_stack.topAnchor constraintEqualToAnchor:content.topAnchor constant:_compact ? 6 : inset],
+        [_stack.bottomAnchor constraintEqualToAnchor:content.bottomAnchor constant:_compact ? -6 : -inset],
+        [_stack.leadingAnchor constraintEqualToAnchor:content.leadingAnchor constant:inset],
+        [_stack.trailingAnchor constraintEqualToAnchor:content.trailingAnchor constant:-inset],
+    ] mutableCopy];
+    // the bar is as long as its content, unless the window is shorter (the editor caps it): then it scrolls
+    NSLayoutConstraint *length;
+    if (_compact) {
+        [c addObject:[frame.heightAnchor constraintEqualToAnchor:content.heightAnchor]];
+        length = [frame.widthAnchor constraintEqualToAnchor:content.widthAnchor];
+    } else {
+        [c addObject:[frame.widthAnchor constraintEqualToAnchor:content.widthAnchor]];
+        length = [frame.heightAnchor constraintEqualToAnchor:content.heightAnchor];
+    }
+    length.priority = UILayoutPriorityDefaultHigh;
+    [c addObject:length];
+    [NSLayoutConstraint activateConstraints:c];
+}
+
+- (void)buildTools {
+    NSMutableDictionary *buttons = [NSMutableDictionary new];
+    for (NSNumber *t in _tools) {
+        NSArray *info = ToolInfo((XSTool)t.integerValue);
+        UIButton *b = [self symbolButton:info[0] label:info[1] action:@selector(toolTapped:)];
+        b.accessibilityHint = info[2];
+        b.tag = t.integerValue;
+        [_stack addArrangedSubview:b];
+        buttons[t] = b;
+    }
+    _toolButtons = buttons;
+}
+
+- (void)buildRegularControls {
+    UIView *first = [self separator], *second = [self separator], *third = [self separator];
+    _separators = @[first, second];
+    [_stack addArrangedSubview:first];
+    NSMutableArray *buttons = [NSMutableArray new];
+    for (NSUInteger i = 0; i < 6; i++) {
+        UIButton *b = [UIButton buttonWithType:UIButtonTypeCustom];
+        b.tag = (NSInteger)i;
+        b.layer.cornerRadius = 13;
+        b.showsLargeContentViewer = YES;
+        [b.widthAnchor constraintEqualToConstant:26].active = YES;
+        [b.heightAnchor constraintEqualToConstant:26].active = YES;
+        [b addTarget:self action:@selector(colorTapped:) forControlEvents:UIControlEventTouchUpInside];
+        [_stack addArrangedSubview:b];
+        [buttons addObject:b];
+    }
+    _colorButtons = buttons;
+    [_stack addArrangedSubview:second];
+    buttons = [NSMutableArray new];
+    for (NSUInteger i = 0; i < (NSUInteger)XSToolSizeSteps; i++) {
+        UIButton *b = [UIButton buttonWithType:UIButtonTypeCustom];
+        b.tag = (NSInteger)i;
+        b.showsLargeContentViewer = YES;
+        [b.widthAnchor constraintEqualToConstant:34].active = YES;
+        [b.heightAnchor constraintEqualToConstant:30].active = YES;
+        b.layer.cornerRadius = 8;
+        [b addTarget:self action:@selector(sizeTapped:) forControlEvents:UIControlEventTouchUpInside];
+        [_stack addArrangedSubview:b];
+        [buttons addObject:b];
+    }
+    _sizeButtons = buttons;
+    [_stack addArrangedSubview:third];
+    _finger = [self symbolButton:@"hand.draw" label:@"Mit dem Finger zeichnen" action:@selector(fingerTapped:)];
+    [_stack addArrangedSubview:_finger];
+}
+
+- (void)buildCompactControls {
+    UIView *first = [self verticalSeparator], *second = [self verticalSeparator];
+    _separators = @[first];
+    [_stack addArrangedSubview:first];
+    _colorWell = [UIButton buttonWithType:UIButtonTypeCustom];
+    _colorWell.accessibilityLabel = @"Farbe und Stärke";
+    _colorWell.showsLargeContentViewer = YES;
+    _colorWell.largeContentTitle = @"Farbe und Stärke";
+    _colorWell.showsMenuAsPrimaryAction = YES;
+    _colorWell.layer.cornerRadius = 15;
+    _colorWell.layer.borderWidth = 2;
+    _colorWell.layer.borderColor = UIColor.systemBackgroundColor.CGColor;
+    [_colorWell.widthAnchor constraintEqualToConstant:30].active = YES;
+    [_colorWell.heightAnchor constraintEqualToConstant:30].active = YES;
+    UIView *well = [UIView new];   // 44 pt to tap
+    well.translatesAutoresizingMaskIntoConstraints = NO;
+    [well.widthAnchor constraintEqualToConstant:44].active = YES;
+    [well.heightAnchor constraintEqualToConstant:40].active = YES;
+    _colorWell.translatesAutoresizingMaskIntoConstraints = NO;
+    [well addSubview:_colorWell];
+    [_colorWell.centerXAnchor constraintEqualToAnchor:well.centerXAnchor].active = YES;
+    [_colorWell.centerYAnchor constraintEqualToAnchor:well.centerYAnchor].active = YES;
+    [_stack addArrangedSubview:well];
+    [_stack addArrangedSubview:second];
+    _undo = [self symbolButton:@"arrow.uturn.backward" label:@"Rückgängig" action:@selector(undoTapped)];
+    _redo = [self symbolButton:@"arrow.uturn.forward" label:@"Wiederholen" action:@selector(redoTapped)];
+    [_stack addArrangedSubview:_undo];
+    [_stack addArrangedSubview:_redo];
+}
+
+- (UIButton *)symbolButton:(NSString *)symbol label:(NSString *)label action:(SEL)action {
     UIButton *b = [UIButton buttonWithType:UIButtonTypeSystem];
     [b setImage:[self symbol:symbol] forState:UIControlStateNormal];
     b.accessibilityLabel = label;
+    b.showsLargeContentViewer = YES;
+    b.largeContentTitle = label;
     b.layer.cornerRadius = 10;
+    b.pointerInteractionEnabled = YES;
     [b.widthAnchor constraintEqualToConstant:44].active = YES;
     [b.heightAnchor constraintEqualToConstant:40].active = YES;
-    [b addTarget:self action:@selector(toolTapped:) forControlEvents:UIControlEventTouchUpInside];
+    [b addTarget:self action:action forControlEvents:UIControlEventTouchUpInside];
     return b;
 }
 
@@ -117,30 +211,47 @@ static NSString *ShapeSymbol(XSShape shape) {
     return v;
 }
 
+- (UIView *)verticalSeparator {
+    UIView *v = [UIView new];
+    v.backgroundColor = UIColor.separatorColor;
+    [v.widthAnchor constraintEqualToConstant:1].active = YES;
+    [v.heightAnchor constraintEqualToConstant:24].active = YES;
+    return v;
+}
+
 #pragma mark - Showing the settings
 
 - (void)refresh {
     XSToolSettings *s = _settings;
     XSTool tool = s.tool;
-    for (UIButton *b in _toolButtons) {
+    [_toolButtons enumerateKeysAndObjectsUsingBlock:^(NSNumber *key, UIButton *b, BOOL *stop) {
         BOOL on = b.tag == tool;
         b.backgroundColor = on ? [UIColor.tintColor colorWithAlphaComponent:0.18] : UIColor.clearColor;
         b.accessibilityTraits = on ? UIAccessibilityTraitSelected | UIAccessibilityTraitButton : UIAccessibilityTraitButton;
         b.menu = [self menuFor:(XSTool)b.tag];
         b.showsMenuAsPrimaryAction = on && b.menu != nil;   // the current tool, tapped again: its options
-    }
-    [_toolButtons[XSToolShape] setImage:[self symbol:ShapeSymbol(s.shape)] forState:UIControlStateNormal];
-    [_toolButtons[XSToolEraser] setImage:[self symbol:s.wholeStrokeEraser ? @"eraser.line.dashed" : @"eraser"]
-                                forState:UIControlStateNormal];
+    }];
+    [_toolButtons[@(XSToolShape)] setImage:[self symbol:ShapeSymbol(s.shape)] forState:UIControlStateNormal];
+    [_toolButtons[@(XSToolEraser)] setImage:[self symbol:s.wholeStrokeEraser ? @"eraser.line.dashed" : @"eraser"]
+                                   forState:UIControlStateNormal];
+    if (_compact) [self refreshCompact];
+    else [self refreshRegular];
+}
 
+- (void)refreshRegular {
+    XSToolSettings *s = _settings;
+    XSTool tool = s.tool;
     NSArray<UIColor *> *colors = [s colorsFor:tool];
+    NSArray<NSString *> *names = [s colorNamesFor:tool];
     NSInteger color = [s colorIndexFor:tool];
     for (UIButton *b in _colorButtons) {
         b.hidden = colors.count == 0;
         if (b.hidden) continue;
         b.backgroundColor = colors[(NSUInteger)b.tag];
+        b.layer.borderColor = [UIColor.labelColor resolvedColorWithTraitCollection:self.traitCollection].CGColor;
         b.layer.borderWidth = b.tag == color ? 3 : 0;
-        b.accessibilityLabel = @[@"Farbe 1", @"Farbe 2", @"Farbe 3", @"Farbe 4", @"Farbe 5", @"Farbe 6"][(NSUInteger)b.tag];
+        b.accessibilityLabel = names[(NSUInteger)b.tag];
+        b.largeContentTitle = names[(NSUInteger)b.tag];
         b.accessibilityTraits = b.tag == color ? UIAccessibilityTraitSelected | UIAccessibilityTraitButton : UIAccessibilityTraitButton;
     }
     _separators[0].hidden = colors.count == 0;
@@ -154,6 +265,25 @@ static NSString *ShapeSymbol(XSShape shape) {
         b.backgroundColor = b.tag == size ? [UIColor.tintColor colorWithAlphaComponent:0.18] : UIColor.clearColor;
         b.accessibilityTraits = b.tag == size ? UIAccessibilityTraitSelected | UIAccessibilityTraitButton : UIAccessibilityTraitButton;
     }
+    BOOL finger = XSInputPolicy.shared.fingerWrites;
+    _finger.backgroundColor = finger ? [UIColor.tintColor colorWithAlphaComponent:0.18] : UIColor.clearColor;
+    _finger.accessibilityTraits = finger ? UIAccessibilityTraitSelected | UIAccessibilityTraitButton : UIAccessibilityTraitButton;
+    _finger.accessibilityValue = finger ? @"Ein" : @"Aus";
+    _finger.accessibilityHint = finger ? @"Ein Finger schreibt, zwei Finger scrollen und zoomen"
+                                       : @"Nur der Apple Pencil schreibt, Finger scrollen und zoomen";
+}
+
+- (void)refreshCompact {
+    XSToolSettings *s = _settings;
+    XSTool tool = s.tool;
+    NSArray<UIColor *> *colors = [s colorsFor:tool];
+    _colorWell.backgroundColor = colors.count ? [s colorFor:tool] : UIColor.clearColor;
+    _colorWell.layer.borderColor = [(colors.count ? UIColor.systemBackgroundColor : UIColor.labelColor)
+                                    resolvedColorWithTraitCollection:self.traitCollection].CGColor;
+    NSString *color = colors.count ? [s colorNamesFor:tool][(NSUInteger)[s colorIndexFor:tool]] : nil;
+    NSString *size = kSizeNames[[s sizeIndexFor:tool]];
+    _colorWell.accessibilityValue = color ? [NSString stringWithFormat:@"%@, %@", color, size] : size;
+    _colorWell.menu = [self colorAndSizeMenu];
 }
 
 // A size button: a dot of growing size (the eraser: a ring), the text tool: a growing "A".
@@ -161,7 +291,8 @@ static NSString *ShapeSymbol(XSShape shape) {
     for (UIView *v in b.subviews.copy) if (v.tag == 99) [v removeFromSuperview];
     b.accessibilityLabel = tool == XSToolText
         ? [NSString stringWithFormat:@"Schriftgröße %g", [_settings sizeOf:tool step:step]]
-        : @[@"Fein", @"Mittel", @"Dick"][(NSUInteger)step];
+        : kSizeNames[step];
+    b.largeContentTitle = b.accessibilityLabel;
     if (tool == XSToolText) {
         UILabel *l = [[UILabel alloc] initWithFrame:CGRectMake(0, 0, 34, 30)];
         l.tag = 99;
@@ -180,27 +311,37 @@ static NSString *ShapeSymbol(XSShape shape) {
     dot.userInteractionEnabled = NO;
     if (tool == XSToolEraser) {
         dot.layer.borderWidth = 1.5;
-        dot.layer.borderColor = UIColor.labelColor.CGColor;
+        dot.layer.borderColor = [UIColor.labelColor resolvedColorWithTraitCollection:self.traitCollection].CGColor;
     } else {
         dot.backgroundColor = UIColor.labelColor;
     }
     [b addSubview:dot];
 }
 
-#pragma mark - Options menus
+- (void)setCanUndo:(BOOL)canUndo canRedo:(BOOL)canRedo {
+    _undo.enabled = canUndo;
+    _redo.enabled = canRedo;
+}
 
-- (UIAction *)option:(NSString *)title symbol:(nullable NSString *)symbol on:(BOOL)on handler:(void (^)(void))handler {
+#pragma mark - Menus
+
+- (UIAction *)option:(NSString *)title image:(nullable UIImage *)image on:(BOOL)on handler:(void (^)(void))handler {
     __weak XSToolPalette *weakSelf = self;
-    UIAction *a = [UIAction actionWithTitle:title image:symbol ? [UIImage systemImageNamed:symbol] : nil identifier:nil
+    UIAction *a = [UIAction actionWithTitle:title image:image identifier:nil
                                     handler:^(UIAction *action) { handler(); [weakSelf changed]; }];
     a.state = on ? UIMenuElementStateOn : UIMenuElementStateOff;
     return a;
+}
+
+- (UIAction *)option:(NSString *)title symbol:(nullable NSString *)symbol on:(BOOL)on handler:(void (^)(void))handler {
+    return [self option:title image:symbol ? [UIImage systemImageNamed:symbol] : nil on:on handler:handler];
 }
 
 - (nullable UIMenu *)menuFor:(XSTool)tool {
     XSToolSettings *s = _settings;
     switch (tool) {
         case XSToolPen:
+        case XSToolPencil:
         case XSToolHighlighter:
             return [UIMenu menuWithTitle:@"" children:@[
                 [self option:@"Halten begradigt den Strich" symbol:@"line.diagonal" on:s.holdToStraighten handler:^{
@@ -234,11 +375,53 @@ static NSString *ShapeSymbol(XSShape shape) {
     }
 }
 
+- (UIImage *)swatch:(UIColor *)color {
+    UIGraphicsImageRenderer *r = [[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(22, 22)];
+    UIImage *image = [r imageWithActions:^(UIGraphicsImageRendererContext *ctx) {
+        [color setFill];
+        [[UIBezierPath bezierPathWithOvalInRect:CGRectMake(1, 1, 20, 20)] fill];
+    }];
+    return [image imageWithRenderingMode:UIImageRenderingModeAlwaysOriginal];
+}
+
+// The compact bar's color and size: two inline sections.
+- (UIMenu *)colorAndSizeMenu {
+    XSToolSettings *s = _settings;
+    XSTool tool = s.tool;
+    NSArray<UIColor *> *colors = [s colorsFor:tool];
+    NSArray<NSString *> *names = [s colorNamesFor:tool];
+    NSMutableArray *colorItems = [NSMutableArray new], *sizeItems = [NSMutableArray new];
+    for (NSUInteger i = 0; i < colors.count; i++) {
+        [colorItems addObject:[self option:names[i] image:[self swatch:colors[i]] on:(NSInteger)i == [s colorIndexFor:tool]
+                                   handler:^{ [s setColorIndex:(NSInteger)i for:tool]; }]];
+    }
+    for (NSInteger k = 0; k < XSToolSizeSteps; k++) {
+        [sizeItems addObject:[self option:kSizeNames[k] symbol:nil on:k == [s sizeIndexFor:tool]
+                                  handler:^{ [s setSizeIndex:k for:tool]; }]];
+    }
+    NSMutableArray *sections = [NSMutableArray new];
+    if (colorItems.count) {
+        [sections addObject:[UIMenu menuWithTitle:@"Farbe" image:nil identifier:nil options:UIMenuOptionsDisplayInline children:colorItems]];
+    }
+    [sections addObject:[UIMenu menuWithTitle:tool == XSToolEraser ? @"Größe" : @"Stärke" image:nil identifier:nil
+                                      options:UIMenuOptionsDisplayInline children:sizeItems]];
+    return [UIMenu menuWithTitle:@"" children:sections];
+}
+
 #pragma mark - Taps
 
 - (void)toolTapped:(UIButton *)b { _settings.tool = (XSTool)b.tag; [self changed]; }
 - (void)colorTapped:(UIButton *)b { [_settings setColorIndex:b.tag for:_settings.tool]; [self changed]; }
 - (void)sizeTapped:(UIButton *)b { [_settings setSizeIndex:b.tag for:_settings.tool]; [self changed]; }
+- (void)undoTapped { [self.delegate paletteUndo:self]; }
+- (void)redoTapped { [self.delegate paletteRedo:self]; }
+
+- (void)fingerTapped:(UIButton *)b {
+    XSInputPolicy *policy = XSInputPolicy.shared;
+    policy.fingerDrawing = policy.fingerWrites ? XSFingerDrawingOff : XSFingerDrawingOn;
+    [self refresh];
+    [self.delegate paletteChangedFingerDrawing:self];
+}
 
 - (void)changed {
     [self refresh];

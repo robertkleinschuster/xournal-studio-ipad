@@ -22,8 +22,8 @@ Everything on the device - no item depends on the Mac or the tailnet.
 - Library: badges (synchronisiert / ausstehend / Konflikt), sync button and menu, details sheet; sync at launch,
   foreground, note closed, background (`beginBackgroundTask` for the final push) and "Jetzt synchronisieren"; offline
   retried with backoff and on network return.
-- Open: `BGTaskScheduler` (needs its entitlement/registration), `Discard` ("Änderungen verwerfen"), an end-to-end push
-  check against a real GitHub repository with the user's token.
+- Open then: `BGTaskScheduler` and `Discard` (both done in milestone 4), an end-to-end push check against a real
+  GitHub repository with the user's token.
 
 ## Milestone 3b: document features (done)
 
@@ -46,9 +46,23 @@ drag and drop, Cmd-V) and Vision's quality on real handwriting on the iPad; OCR 
 - Palette: six tools, each with its own last color and size, options on a second tap; Pencil double tap (2nd gen/Pro).
 - To check on the iPad: the measurements themselves, the feel of the eraser and of moving large selections.
 
+## Milestone 4: input, iPhone editing, git gaps, polish (done)
+
+- Input ([editor.md](editor.md#input-pencil-fingers-palm-rejection)): palm rejection by rules, "Mit dem Finger
+  zeichnen" (automatic until chosen), Bleistift with tilt baked into per-segment widths (`core/model/PencilTip`,
+  tested), Pencil hover where the iPad reports it, two-finger tap undo / three-finger tap redo.
+- iPhone light editing: "Bearbeiten" in compact width (pen, highlighter, eraser by finger, color/size, undo, redo),
+  "Schnellnotiz" in the library and as the app icon's quick action; the viewer stays the default.
+- Git: "Änderungen verwerfen" (the Windows app's Discard, ported with its tests; editor and library) and the
+  background sync through `BGTaskScheduler` ([git-sync.md](git-sync.md)).
+- Polish: VoiceOver names and values for the palette (color names, sizes, finger drawing on/off), the quick note,
+  large content viewer for the bars' symbols, Dynamic Type in toasts, the page label and the confirmation, dark mode
+  for the palette's layer colors, a palette that scrolls in short windows, iOS 26's content swipe-back off while writing.
+- To check on the iPad: palm rejection and the pencil's tilt feel with the Apple Pencil 1st gen, two/three-finger taps,
+  Split View and Slide Over widths, the background sync over a night (iOS decides when it runs).
+
 ## Then
 
 - Freehand shape recognition (drawn rectangles and circles become clean ones, as Xournal++'s recognizer).
-- Pencil hover and tilt-shaded pencil tool; palm rejection settings; finger drawing toggle.
-- iPhone: light editing (a finger highlighter, quick notes) by enabling the editor in compact width.
+- OCR of pictures as a fourth search source; an end-to-end push check against a real GitHub repository.
 - TestFlight/App Store packaging (needs an asset catalog, which needs `actool` - not available without Xcode).

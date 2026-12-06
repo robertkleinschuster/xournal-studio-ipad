@@ -4,13 +4,23 @@
 
 #import <QuartzCore/QuartzCore.h>
 
+#include "xournal/model/PencilTip.h"
+
 #include <vector>
 
 using namespace xournal;
 
+namespace {
+    struct Tilt {   // a Pencil sample's altitude (radians) and azimuth (page direction)
+        double altitude = M_PI_2;
+        xournal::Point azimuth;
+    };
+}
+
 @implementation XSInkCanvas {
     std::vector<InkSample> _samples;   // page units
     std::vector<InkSample> _predicted;
+    std::vector<Tilt> _tilt, _predictedTilt;   // the pencil's, one per sample
     bool _pressure;                    // some sample had force
     NSTimeInterval _newest;            // the newest real sample's time (touch timestamps: CACurrentMediaTime's clock)
 }
@@ -28,11 +38,28 @@ using namespace xournal;
 - (InkSample)sampleOf:(UITouch *)t {
     CGPoint p = [t preciseLocationInView:self];
     float pressure = 0.5f;
-    if (!_look.highlighter && t.maximumPossibleForce > 0 && t.force > 0) { // a highlighter has one width, as Xournal++'s
+    if (!_look.highlighter && t.type == UITouchTypePencil && t.maximumPossibleForce > 0 && t.force > 0) { // a highlighter has one width, as Xournal++'s
         pressure = (float)MIN(1.0, t.force / t.maximumPossibleForce);
         _pressure = true;
     }
     return {{p.x * _unitsPerPoint, p.y * _unitsPerPoint}, pressure};
+}
+
+- (Tilt)tiltOf:(UITouch *)t {
+    if (t.type != UITouchTypePencil) return {};
+    CGVector v = [t azimuthUnitVectorInView:self];
+    return {t.altitudeAngle, {v.dx, v.dy}};
+}
+
+// The pencil's samples as the core takes them (pressure only when the stroke has it, as the pen decides).
+- (std::vector<PencilSample>)pencilSamples:(std::vector<InkSample> const &)s tilt:(std::vector<Tilt> const &)tilt {
+    std::vector<PencilSample> out;
+    out.reserve(s.size());
+    for (size_t i = 0; i < s.size(); i++) {
+        Tilt t = i < tilt.size() ? tilt[i] : Tilt{};
+        out.push_back({s[i].position, _pressure ? std::optional<double>(s[i].pressure) : std::nullopt, t.altitude, t.azimuth});
+    }
+    return out;
 }
 
 // The drawn width of segment i (Windows ink's rule, shared: InkWidth), in page units.
@@ -48,7 +75,7 @@ using namespace xournal;
         CGPoint p = CGPointMake(s[i].position.x / _unitsPerPoint, s[i].position.y / _unitsPerPoint);
         r = CGRectUnion(r, CGRectMake(p.x, p.y, 0, 0));
     }
-    CGFloat m = _look.size / _unitsPerPoint * 1.75 / 2 + 2;
+    CGFloat m = _look.size / _unitsPerPoint * (_pencil ? PencilTip::MaxElongation : 1.75) / 2 + 2;
     return CGRectInset(r, -m, -m);
 }
 
@@ -60,10 +87,13 @@ using namespace xournal;
 - (void)begin:(UITouch *)touch event:(UIEvent *)event {
     _samples.clear();
     _predicted.clear();
+    _tilt.clear();
+    _predictedTilt.clear();
     _pressure = false;
     _straightened = NO;
     _newest = touch.timestamp;
     _samples.push_back([self sampleOf:touch]);
+    if (_pencil) _tilt.push_back([self tiltOf:touch]);
     [self invalidate:[self boundsFrom:0 of:_samples]];
 }
 
@@ -80,11 +110,19 @@ using namespace xournal;
     }
     CGRect dirty = [self boundsFrom:0 of:_predicted];   // the old prediction goes
     size_t from = _samples.empty() ? 0 : _samples.size() - 1;
-    for (UITouch *t in coalesced) _samples.push_back([self sampleOf:t]);
+    for (UITouch *t in coalesced) {
+        _samples.push_back([self sampleOf:t]);
+        if (_pencil) _tilt.push_back([self tiltOf:t]);
+    }
     _predicted.clear();
+    _predictedTilt.clear();
     if (!_samples.empty()) _predicted.push_back(_samples.back());
-    for (UITouch *t in [event predictedTouchesForTouch:touch]) _predicted.push_back([self sampleOf:t]);
-    if (_predicted.size() < 2) _predicted.clear();
+    if (_pencil && !_tilt.empty()) _predictedTilt.push_back(_tilt.back());
+    for (UITouch *t in [event predictedTouchesForTouch:touch]) {
+        _predicted.push_back([self sampleOf:t]);
+        if (_pencil) _predictedTilt.push_back([self tiltOf:t]);
+    }
+    if (_predicted.size() < 2) _predicted.clear(), _predictedTilt.clear();
     dirty = CGRectUnion(dirty, [self boundsFrom:from of:_samples]);
     dirty = CGRectUnion(dirty, [self boundsFrom:0 of:_predicted]);
     [self invalidate:dirty];
@@ -99,6 +137,8 @@ using namespace xournal;
     first.pressure = last.pressure = 0.5f;
     _samples = {first, last};
     _predicted.clear();
+    _tilt.clear();
+    _predictedTilt.clear();
     _pressure = false;
     _straightened = YES;
     [self invalidate:dirty];
@@ -112,7 +152,11 @@ using namespace xournal;
         _samples.back().pressure = 0.5f;
         _pressure = false;
     } else {
-        for (UITouch *t in [event coalescedTouchesForTouch:touch] ?: @[]) _samples.push_back([self sampleOf:t]);
+        for (UITouch *t in [event coalescedTouchesForTouch:touch] ?: @[]) {
+            _samples.push_back([self sampleOf:t]);
+            if (_pencil) _tilt.push_back([self tiltOf:t]);
+        }
+        if (_pencil) return PencilTip::Ink([self pencilSamples:_samples tilt:_tilt], _look.size, _look.color);
     }
     StrokeInk ink;
     ink.samples = _samples;
@@ -133,9 +177,24 @@ using namespace xournal;
     [self invalidate:all];
 }
 
-- (void)drawSamples:(std::vector<InkSample> const &)s in:(CGContextRef)ctx {
+- (void)drawSamples:(std::vector<InkSample> const &)s tilt:(std::vector<Tilt> const &)tilt in:(CGContextRef)ctx {
     if (s.empty()) return;
     CGFloat k = 1 / _unitsPerPoint;
+    if (_pencil && !_straightened) {   // each segment as wide as the tilted lead reaches across it
+        std::vector<double> widths = PencilTip::SegmentWidths([self pencilSamples:s tilt:tilt], _look.size);
+        if (s.size() == 1) {
+            double w = widths[0] * k;
+            CGContextFillEllipseInRect(ctx, CGRectMake(s[0].position.x * k - w / 2, s[0].position.y * k - w / 2, w, w));
+            return;
+        }
+        for (size_t i = 0; i + 1 < s.size(); i++) {
+            CGContextSetLineWidth(ctx, widths[i] * k);
+            CGContextMoveToPoint(ctx, s[i].position.x * k, s[i].position.y * k);
+            CGContextAddLineToPoint(ctx, s[i + 1].position.x * k, s[i + 1].position.y * k);
+            CGContextStrokePath(ctx);
+        }
+        return;
+    }
     if (s.size() == 1) {
         double w = [self widthAt:0 of:s] * k;
         CGContextFillEllipseInRect(ctx, CGRectMake(s[0].position.x * k - w / 2, s[0].position.y * k - w / 2, w, w));
@@ -167,8 +226,8 @@ using namespace xournal;
     CGContextSetLineCap(ctx, kCGLineCapRound);
     CGContextSetLineJoin(ctx, kCGLineJoinRound);
     if (_look.highlighter) CGContextBeginTransparencyLayer(ctx, nullptr); // one even tint, no darker joints
-    [self drawSamples:_samples in:ctx];
-    [self drawSamples:_predicted in:ctx];
+    [self drawSamples:_samples tilt:_tilt in:ctx];
+    [self drawSamples:_predicted tilt:_predictedTilt in:ctx];
     if (_look.highlighter) CGContextEndTransparencyLayer(ctx);
     XSIntervalEnd(measured);
     if (_newest > 0) XSMetricsRecord(XSMetricStrokeLatency, XSMillis(_newest, CACurrentMediaTime()));

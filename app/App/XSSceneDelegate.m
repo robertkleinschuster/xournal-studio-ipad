@@ -16,6 +16,21 @@
     self.window.rootViewController = nav;
     [self.window makeKeyAndVisible];
     if (options.URLContexts.count) [self open:options.URLContexts];
+    if (options.shortcutItem) [self perform:options.shortcutItem];
+}
+
+// The home screen's quick action (Info.plist UIApplicationShortcutItems): "Schnellnotiz" in the library's root.
+- (void)windowScene:(UIWindowScene *)scene performActionForShortcutItem:(UIApplicationShortcutItem *)item
+  completionHandler:(void (^)(BOOL))completion {
+    completion([self perform:item]);
+}
+
+- (BOOL)perform:(UIApplicationShortcutItem *)item {
+    if (![item.type isEqualToString:@"tools.robs.xournalstudio.quicknote"]) return NO;
+    UINavigationController *nav = (UINavigationController *)self.window.rootViewController;
+    [nav popToRootViewControllerAnimated:NO];
+    dispatch_async(dispatch_get_main_queue(), ^{ [self->_library quickNote]; });
+    return YES;
 }
 
 - (void)scene:(UIScene *)scene openURLContexts:(NSSet<UIOpenURLContext *> *)contexts { [self open:contexts]; }

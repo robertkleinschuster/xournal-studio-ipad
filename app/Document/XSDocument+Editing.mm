@@ -95,6 +95,15 @@ static Selection SelectionOf(PagePlacement const &p) {
     [self registerSwap:drag.Undo() page:index name:@"Radieren"];
 }
 
+- (void)revertErasing:(EraseDrag const &)drag onPage:(NSInteger)index {
+    if (drag.removed.empty() && drag.added.empty()) return;
+    PageEditor editor = [self editorOfPage:index];
+    PageSwap undo = drag.Undo();
+    xournal::Rect area = AreaOf(undo, [self inkOfPage:index]);
+    editor.Apply(undo);
+    [self pageChanged:index rect:XSCGRect(area) added:NO];
+}
+
 #pragma mark - Selection
 
 - (Selection)selectInLasso:(std::vector<xournal::Point> const &)lasso onPage:(NSInteger)index {

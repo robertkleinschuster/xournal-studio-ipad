@@ -93,6 +93,9 @@
     [host toolChangedDocument];
 }
 
+// Not meant to write (a finger that turned into a scroll, a palm): nothing is written.
+- (void)abandon { [self finish]; }
+
 - (void)finish {
     [_preview removeFromSuperlayer];
     _preview = nil;

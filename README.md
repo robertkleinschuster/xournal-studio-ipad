@@ -7,8 +7,10 @@ built on a C++ core that started as the Windows app's and is now this app's own.
 - **Lossless .xopp:** a document model that keeps everything it read (an XML tree), tested with a byte-exact round
   trip ([docs/core-origin.md](docs/core-origin.md)); strokes keep their pressure widths, tools, layers, colors.
 - **Apple Pencil first:** every Pencil sample, predicted touches, pressure where the Pencil has it, tiled rendering
-  for low latency and bounded memory ([docs/architecture.md](docs/architecture.md)); pen, highlighter, exact eraser,
-  lasso (move, scale, copy, paste), shapes, texts - all written as Xournal++ writes them ([docs/editor.md](docs/editor.md)).
+  for low latency and bounded memory ([docs/architecture.md](docs/architecture.md)); pen, a pencil that shades with
+  tilt, highlighter, exact eraser, lasso (move, scale, copy, paste), shapes, texts - all written as Xournal++ writes them;
+  palm rejection, finger drawing on demand, two-finger undo ([docs/editor.md](docs/editor.md)).
+- **iPhone too:** the viewer, light editing with a finger and quick notes.
 - **The app is the file management:** its own library of folders and notes - new, rename in place, duplicate, move,
   delete with undo, favorites, recents, search, thumbnails, import - with the Files app only as a bridge
   ([docs/library.md](docs/library.md)).
@@ -16,7 +18,8 @@ built on a C++ core that started as the Windows app's and is now this app's own.
   Files and the clipboard, full-text search across the library - typed text, PDF text and handwriting recognised on
   the device ([docs/documents.md](docs/documents.md)).
 - **Git sync with the Windows app:** a library folder can be a git repository (e.g. on GitHub); it syncs on its own -
-  same commits, same rebase, same conflict handling as Xournal Studio for Windows ([docs/git-sync.md](docs/git-sync.md)).
+  same commits, same rebase, same conflict handling, the same "Änderungen verwerfen" as Xournal Studio for Windows, also
+  in the background ([docs/git-sync.md](docs/git-sync.md)).
 - **Everything on the device;** installed and updated through a private development portal
   ([docs/build.md](docs/build.md)).
 

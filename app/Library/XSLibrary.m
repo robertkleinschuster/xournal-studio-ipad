@@ -21,7 +21,7 @@ static const NSUInteger kMaxRecents = 30;
 @end
 
 @interface XSTrashToken : NSObject
-@property (nonatomic) NSArray<NSArray<NSURL *> *> *moves; // [trash place, original place]
+@property (nonatomic) NSArray<NSArray *> *moves; // [trash place, original place (, @YES: a copy that replaces it)]
 @end
 @implementation XSTrashToken
 @end
@@ -298,10 +298,42 @@ static NSError *Fail(NSString *text) {
     return moves.count ? token : nil;
 }
 
+- (nullable id)keepCopiesOf:(NSArray<NSURL *> *)copies andTrash:(NSArray<NSURL *> *)files error:(NSError **)error {
+    XSTrashToken *token = [XSTrashToken new];
+    NSMutableArray *moves = [NSMutableArray new];
+    // copies first: nothing is moved away unless every current version is kept
+    for (NSURL *u in copies) {
+        NSURL *place = [self freeURLIn:_trash name:u.lastPathComponent.stringByDeletingPathExtension extension:u.pathExtension];
+        if (![self coordinateMove:u to:place copy:YES error:error]) { [self undoTrash:[self token:moves]]; return nil; }
+        [moves addObject:@[place, u, @YES]];
+    }
+    for (NSURL *u in files) {
+        NSURL *place = [self freeURLIn:_trash name:u.lastPathComponent.stringByDeletingPathExtension extension:u.pathExtension];
+        if (![self coordinateMove:u to:place copy:NO error:error]) { [self undoTrash:[self token:moves]]; return nil; }
+        [moves addObject:@[place, u]];
+    }
+    token.moves = moves;
+    [self changed];
+    return token;
+}
+
+- (XSTrashToken *)token:(NSArray *)moves {
+    XSTrashToken *t = [XSTrashToken new];
+    t.moves = moves;
+    return t;
+}
+
 - (void)undoTrash:(id)token {
-    for (NSArray<NSURL *> *m in ((XSTrashToken *)token).moves) {
-        NSURL *back = [_fm fileExistsAtPath:m[1].path]
-            ? [self freeURLIn:m[1].URLByDeletingLastPathComponent name:m[1].lastPathComponent.stringByDeletingPathExtension extension:m[1].pathExtension]
+    for (NSArray *m in ((XSTrashToken *)token).moves) {
+        if (m.count > 2) {   // a kept copy: it replaces what is at its place now
+            NSError *e = nil;
+            [_fm removeItemAtURL:m[1] error:nil];
+            if (![self coordinateMove:m[0] to:m[1] copy:NO error:&e]) NSLog(@"undo trash: %@", e);
+            continue;
+        }
+        NSURL *back = [_fm fileExistsAtPath:[m[1] path]]
+            ? [self freeURLIn:[m[1] URLByDeletingLastPathComponent] name:[m[1] lastPathComponent].stringByDeletingPathExtension
+                    extension:[m[1] pathExtension]]
             : m[1];
         NSError *e = nil;
         if (![self coordinateMove:m[0] to:back copy:NO error:&e]) NSLog(@"undo trash: %@", e);

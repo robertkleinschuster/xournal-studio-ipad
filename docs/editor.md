@@ -1,12 +1,15 @@
 # The editor's tools
 
 The palette at the left edge (regular width) holds the tools; below them the current tool's six colors and three
-sizes. **Tapping the current tool again opens its options.** Every tool keeps its own last color and size across
-launches (`XSToolSettings`, NSUserDefaults). The Apple Pencil uses the tools; fingers scroll and zoom (and place texts).
+sizes, and "Mit dem Finger zeichnen". **Tapping the current tool again opens its options.** Every tool keeps its own
+last color and size across launches (`XSToolSettings`, NSUserDefaults). The Apple Pencil uses the tools; fingers scroll
+and zoom - or write, see [Input](#input-pencil-fingers-palm-rejection). When the window is shorter than the palette
+(Split View, Stage Manager), the palette scrolls instead of being cut off.
 
 | Tool | What it does | Options (tap again) | Written as |
 |---|---|---|---|
 | Stift | ink with pressure (Pencil 1st gen) or constant width (USB-C) | "Halten begradigt den Strich" | `<stroke tool="pen">`, per-segment widths with pressure |
+| Bleistift | graphite colors; tilted, it shades wider (see below) | the same | `<stroke tool="pen">`, per-segment widths carrying pressure and tilt |
 | Textmarker | one width, translucent | the same | `<stroke tool="highlighter">` with alpha 0x7f |
 | Radierer | exact: cuts strokes at its circle; or whole strokes | "Genau (an der Kontur)" / "Ganze Striche" | pieces of the stroke (see below) |
 | Lasso | draw around things to select them, or tap one | - | moved/scaled elements in place |
@@ -16,6 +19,49 @@ launches (`XSToolSettings`, NSUserDefaults). The Apple Pencil uses the tools; fi
 Everything is undoable (one step per stroke, eraser drag, move, paste, text) and autosaved; the keyboard's
 Cmd+Z / Shift+Cmd+Z, Cmd+C / X / V and Delete work too. Undo steps name their page by its stable identity (as the page
 edits do), so they stay right after pages were inserted, moved or deleted in the navigator.
+
+## Bleistift: tilt baked into widths
+
+Xournal++ has no pencil and stores no tilt: a stroke is `pen`, `highlighter` or `eraser` with a color, a width and one
+width per segment (its `SaveHandler::visitStroke`; the pen's alpha is always written as `ff`). So the pencil writes an
+**ordinary pen stroke with pressure** whose per-segment widths carry the tilt - Xournal++, the Windows app and this app
+draw it identically, and nothing is lost on a round trip. The model (`core/model/PencilTip`, tested): the lead touches
+the paper in an ellipse - upright a circle of the tool's width (scaled by pressure exactly as the pen), tilted
+stretched along the azimuth by 1 / sin(altitude), at most 4x; each segment is as wide as that ellipse reaches across its
+direction (`w * sqrt(e^2 sin^2 t + cos^2 t)`), so drawing along the Pencil's azimuth stays thin and drawing across it
+shades wide. The stroke's size is its widest segment at full pressure; a segment narrower than the reader can hold (about
+15 % of the widest) is written at that limit. What is drawn live is what is written. The shading is width only - a
+per-segment lightness has no place in .xopp. Without force (Apple Pencil USB-C) tilt still shapes the widths; with a
+finger the pencil draws its plain width. A reopened pencil stroke is a pen stroke (Xournal++ cannot tell them apart).
+
+## Input: Pencil, fingers, palm rejection
+
+`XSInputPolicy` decides by rules, never from a touch's size:
+
+- **"Mit dem Finger zeichnen"** (the palette's hand button, regular width): the user's choice, remembered. Until it is
+  used (automatic) one finger writes only on a device where no Apple Pencil has written yet and the system's "Nur mit
+  Apple Pencil zeichnen" is off; the first Pencil touch turns finger writing off. When fingers write, two fingers
+  scroll and zoom.
+- **Palm rejection:** while the Pencil writes, the scroll view's pan and pinch are off (a resting palm neither scrolls
+  nor zooms); when the Pencil touches while a finger writes, the finger was the palm and its stroke is taken back
+  (`XSEditorTool -abandon`: nothing written, an erasing drag reverted without an undo step); a second finger takes a
+  writing finger's stroke back (it is a scroll, a zoom or a tap). iOS 26's swipe back from anywhere in the content is
+  off while writing is possible (it would turn every stroke to the right into "back"); the edge swipe stays.
+- **Two-finger tap = undo, three-finger tap = redo**, with a short confirmation naming the step ("Rückgängig: Radieren").
+  The three-finger tap waits for the three-finger long press (the measurements) to fail, the two-finger tap for the
+  three-finger tap - lifting the fingers decides, so neither delays the other noticeably.
+- **Pencil hover** (`UIHoverGestureRecognizer`, Pencil only): a ring where the Pencil would write, of the tool's width
+  and color (the eraser: its circle). Only iPads with M2 or later report hover; the **iPad 10th generation and the
+  iPhone never do**, so there it never shows - no device check, nothing runs.
+
+## iPhone and narrow windows: light editing
+
+Compact width (iPhone, narrow Split View, Slide Over) opens notes in the **viewer**. "Bearbeiten" in the bar switches
+to light editing: a palette at the bottom with Stift, Textmarker, Radierer, one button for color and size (a menu), undo
+and redo; one finger writes, two fingers scroll and zoom; "Fertig" goes back to viewing. **"Schnellnotiz"** (the round
+button in the library's corner, and the app icon's quick action) makes a new note in the folder shown and opens it
+ready to write. The pages' width depends only on the size class, so switching modes never moves them. Page editing,
+pictures and pasting stay in regular width (the full editor).
 
 ## Exact eraser
 

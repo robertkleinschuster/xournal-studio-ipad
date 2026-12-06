@@ -13,8 +13,9 @@ static const NSTimeInterval kShownFor = 5;
     bar.translatesAutoresizingMaskIntoConstraints = NO;
     UILabel *label = [UILabel new];
     label.text = text;
-    label.numberOfLines = 2;
+    label.numberOfLines = 0;   // the whole message, also at large text sizes
     label.font = [UIFont preferredFontForTextStyle:UIFontTextStyleSubheadline];
+    label.adjustsFontForContentSizeCategory = YES;
     UIStackView *row = [[UIStackView alloc] initWithArrangedSubviews:@[label]];
     row.spacing = 16;
     row.alignment = UIStackViewAlignmentCenter;
@@ -23,6 +24,9 @@ static const NSTimeInterval kShownFor = 5;
         UIButton *b = [UIButton buttonWithType:UIButtonTypeSystem];
         [b setTitle:action forState:UIControlStateNormal];
         b.titleLabel.font = [UIFont preferredFontForTextStyle:UIFontTextStyleHeadline];
+        b.titleLabel.adjustsFontForContentSizeCategory = YES;
+        [b setContentCompressionResistancePriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
+        [b setContentHuggingPriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
         __weak UIView *weakBar = bar;
         [b addAction:[UIAction actionWithHandler:^(UIAction *a) {
             handler();

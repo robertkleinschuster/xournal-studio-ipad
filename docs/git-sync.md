@@ -42,8 +42,8 @@ decides whether two clients get along is identical:
 | `.gitattributes` | none written; the repository's own are honoured by libgit2 | none written; honoured the same way. `.xopp` (gzip) and PDF contain NUL bytes, so git treats them as binary without attributes - no line-ending conversion on either side |
 | Line endings, names | `core.autocrlf` as the user's git sets it | no autocrlf (libgit2's default); notes are binary anyway. libgit2 is built with iconv, so `core.precomposeunicode` works for names with umlauts |
 
-Not ported: `Discard` ("Änderungen verwerfen" of the Windows explorer) and the background fetch timer (`RemoteFetch`):
-the iPad syncs on its triggers instead of fetching every five minutes.
+Not ported: the background fetch timer (`RemoteFetch`): the iPad syncs on its triggers (and in the background through
+`BGTaskScheduler`) instead of fetching every five minutes. `Discard` is ported: see "Änderungen verwerfen".
 
 ## Setting up (iPad additions)
 
@@ -74,15 +74,49 @@ The Windows app opens a folder git already manages. On the iPad there is no git,
 | Refused sign-in | waits for new credentials ("Anmeldung ändern …"); the library says so once, with an "Anmelden" action |
 | Conflict | waits for the user's answer; the library says so once, with a "Lösen" action |
 
-A sync asked for while one runs for the same workspace runs once more right after it. `BGTaskScheduler` (syncing
-while the app is not running) needs an entitlement and an `Info.plist` registration that development builds of this
-app do not have yet; the background task covers the push when leaving the app.
+A sync asked for while one runs for the same workspace runs once more right after it.
+
+**In the background** (`XSBackgroundSync`): an app refresh task and a processing task that needs the network
+(`BGTaskScheduler`; identifiers `tools.robs.xournalstudio.sync` and `…sync-processing` in `Info.plist`'s
+`BGTaskSchedulerPermittedIdentifiers`, `UIBackgroundModes` `fetch` and `processing`). Neither needs an entitlement - the
+development profile carries none for them and none is asked for; background modes are `Info.plist` keys. Both are
+registered at launch and asked for again (earliest in 15 minutes) whenever the app goes to the background with
+workspaces; iOS decides when they run. A run finds the workspaces again and syncs only what may sync without the user:
+never while an open note has unsaved edits, never offline, never before a workspace's retry delay after a failure is
+over (the same 30 s ... 15 min backoff), never a workspace waiting for a sign-in or a conflict answer. Launched by iOS for
+such a task, the app does not also run its launch sync.
 
 **Open notes.** Before a sync the open note of that workspace is saved, and its saves wait while the sync runs (the
 Windows app's `DeferSave`). If the pull changed the note: nothing written meanwhile - it is opened again from the file
 ("Auf einem anderen Gerät geändert – neu geladen."); written meanwhile - the Windows app's question
 (`ResolvePulledDocument`): "Meine als Kopie speichern" (default), "Neu laden (meine verwerfen)", "Meine behalten"
 (the pulled version stays in the history).
+
+## Änderungen verwerfen
+
+The Windows explorer's "Änderungen verwerfen", the same semantics (`GitSync::PlanDiscard` / `Discard`, ported from the
+Windows app's `services/git/src/Discard.cpp` with its tests, on the iPad's case-sensitive names): for a file, a folder
+with everything in it, or a whole workspace, every change since the last commit goes - files of the last commit get its
+content back (deleted ones come back), files that are new since go to the app's trash, a rename (in the index) restores
+the old name and removes the new one, files only in the index are taken out of it. The current versions of the files
+that are overwritten are kept as copies in the trash first, so "Widerrufen" brings them back (the copies are put back
+over the restored files, the new files back in place; a deleted file that came back stays).
+
+On the iPad the app commits at every sync (launch, foreground, closing a note, background), so "the last commit" is the
+last sync - exactly what the Windows app means, where only syncing commits. The changes to discard are therefore those
+since then: typically the note being written.
+
+- **In the editor:** "Mehr" -> "Änderungen verwerfen …" (only in a synchronised folder). The note is saved and held
+  while the question is open; after "Verwerfen" it is opened again from the restored file (a note that was new is gone
+  and the editor closes).
+- **In the library:** a pending item's context menu (note or folder) and a workspace's sync menu ("Alle Änderungen
+  verwerfen …"). A note open in the editor is not discarded from the library.
+- The question lists what happens, as the Windows dialog does: "Bekommen den Stand der letzten Synchronisierung zurück:
+  …", "Die jetzige Fassung kommt in den Papierkorb.", "Neu seit der letzten Synchronisierung – kommen in den Papierkorb:
+  …" (at most eight names per list, "… und n weitere").
+- It runs as one step on the git queue, between syncs: the plan is made again there and must equal the one the user
+  confirmed - if a sync committed in between, nothing happens ("Der Ordner hat sich inzwischen geändert"). Copies and
+  trash first, git last; if git fails, the files are put back. Nothing is lost on any path.
 
 ## Status in the library
 
@@ -147,7 +181,8 @@ release tarball (SHA-256 `1a4fbe75…75e7`, fetched once into `build/deps`) with
 ## Tests
 
 `tools/core-test` runs the git tests against local bare repositories (file:// remotes), two "devices" per test:
-setting up (clone, connect, empty remote, a server whose `HEAD` names no branch, refusals), commit and push with the
+"Änderungen verwerfen" (a file, a folder and nothing beside it, the whole workspace, deleted files, staged files,
+renames; case-sensitive names), setting up (clone, connect, empty remote, a server whose `HEAD` names no branch, refusals), commit and push with the
 Windows message, pending states (uncommitted, unpushed, incoming after a fetch), fast-forward pull, rebase without merge
 commits, pull only, deletions, offline (a refused connection), conflicts (aborted, shown only where they are, the three
 resolutions, deletion against change), credential target names, the status texts.

@@ -48,6 +48,10 @@ extern NSNotificationName const XSLibraryDidChange;
 /// Moves items into the trash; a token for undoTrash.
 - (nullable id)trash:(NSArray<XSItem *> *)items error:(NSError **)error;
 - (void)undoTrash:(id)token;
+/// "Änderungen verwerfen": copies of `copies` (the current versions of files about to be overwritten) and the files
+/// `files` (about to be removed) go into the trash; a token for undoTrash (which puts the copies back over whatever is
+/// at their places then, and the files back). All or nothing. Any thread.
+- (nullable id)keepCopiesOf:(NSArray<NSURL *> *)copies andTrash:(NSArray<NSURL *> *)files error:(NSError **)error;
 /// Copies a file from outside (share sheet, import, drag and drop) into folder; a PDF also gets its note.
 /// Returns the note to open (or the copied file).
 - (nullable NSURL *)import:(NSURL *)source into:(NSURL *)folder error:(NSError **)error;

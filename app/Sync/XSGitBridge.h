@@ -50,6 +50,21 @@ extern NSString *const XSConflictPathsKey;
 @property (nonatomic, readonly) BOOL committed, pushed;
 @end
 
+/// What "Änderungen verwerfen" would do for a file or folder (core GitSync::PlanDiscard; full paths).
+@interface XSDiscardPlan : NSObject
+@property (nonatomic, readonly) NSString *root, *item;
+/// Back to the last commit (the last sync): modified files get its content, deleted ones come back.
+@property (nonatomic, readonly) NSArray<NSString *> *restore;
+/// Of those, the files on disk now (their current versions are kept as copies in the trash).
+@property (nonatomic, readonly) NSArray<NSString *> *overwritten;
+/// New since the last commit: into the trash.
+@property (nonatomic, readonly) NSArray<NSString *> *remove;
+/// Only in git's index: taken out of it.
+@property (nonatomic, readonly) NSArray<NSString *> *unstage;
+@property (nonatomic, readonly) BOOL empty;
+- (BOOL)isEqualToPlan:(XSDiscardPlan *)other;
+@end
+
 @interface XSGitBridge : NSObject
 
 /// Folders with a repository below root (root included), not looking into hidden folders or repositories.
@@ -69,6 +84,11 @@ extern NSString *const XSConflictPathsKey;
 + (BOOL)storeSignInFor:(NSString *)url user:(NSString *)user token:(NSString *)token error:(NSError **)error;
 /// The user name stored for the URL's host (nil: none).
 + (nullable NSString *)signInUserFor:(NSString *)url;
+
+/// GitSync::PlanDiscard for `item` (a file or folder in the workspace, or its root).
++ (nullable XSDiscardPlan *)planDiscard:(NSString *)item in:(NSString *)root error:(NSError **)error;
+/// GitSync::Discard: the git part of a plan (the files to trash and copy are the caller's, done before).
++ (BOOL)discard:(XSDiscardPlan *)plan error:(NSError **)error;
 
 + (nullable NSString *)remoteURLOf:(NSString *)root;
 /// user.name and user.email of the workspace: @[name, email], nil when unset.

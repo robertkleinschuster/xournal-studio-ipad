@@ -1,6 +1,7 @@
 #import "XSEditorViewController+Sync.h"
 #import "XSEditorViewController+Private.h"
 
+#import "XSDiscardFlow.h"
 #import "XSDocument.h"
 #import "XSLibrary.h"
 #import "XSSyncCenter.h"
@@ -55,8 +56,65 @@
                              copy.URLByDeletingPathExtension.lastPathComponent]];
 }
 
+#pragma mark - Discarding the note's changes
+
+- (UIMenuElement *)discardMenuElement {
+    __weak XSEditorViewController *weakSelf = self;
+    return [UIDeferredMenuElement elementWithUncachedProvider:^(void (^completion)(NSArray<UIMenuElement *> *)) {
+        XSEditorViewController *s = weakSelf;
+        BOOL synced = s && [XSSyncCenter.shared workspaceOf:s.document.url] != nil;
+        UIAction *a = [UIAction actionWithTitle:@"Änderungen verwerfen …" image:[UIImage systemImageNamed:@"arrow.uturn.backward.circle"]
+                                     identifier:nil handler:^(UIAction *x) { [weakSelf discardChanges]; }];
+        if (synced) a.attributes = UIMenuElementAttributesDestructive;
+        else {
+            a.attributes = UIMenuElementAttributesDisabled;
+            a.subtitle = @"Nur in einem synchronisierten Ordner";
+        }
+        completion(@[a]);
+    }];
+}
+
+// As the Windows app: the note's state of the last sync (commit) comes back; what it is now goes to the trash as a
+// copy; the note is opened again. While asking, the note is saved and held (no save, no sync writes in between).
+- (void)discardChanges {
+    [self finishTool];
+    XSDocument *doc = self.document;
+    __weak XSEditorViewController *weakSelf = self;
+    [doc holdForSync:^{
+        [XSSyncCenter.shared planDiscard:doc.url completion:^(XSDiscardPlan *plan, NSError *error) {
+            XSEditorViewController *s = weakSelf;
+            if (!s || !plan || plan.empty) {
+                [doc releaseSyncHold];
+                if (s) [XSToast show:plan ? @"Diese Notiz hat keine Änderungen seit der letzten Synchronisierung."
+                                         : error.localizedDescription in:s.view action:nil handler:nil];
+                return;
+            }
+            UIAlertController *ask = [XSDiscardFlow questionFor:plan name:s.title openNote:YES confirmed:^{
+                [XSSyncCenter.shared discard:plan completion:^(id token, NSError *failed) {
+                    XSEditorViewController *now = weakSelf;
+                    if (failed || !now) {
+                        [doc releaseSyncHold];   // nothing changed: the note stays as it is
+                        if (now) [XSToast show:failed.localizedDescription in:now.view action:nil handler:nil];
+                        return;
+                    }
+                    BOOL isNew = [plan.remove containsObject:doc.url.URLByStandardizingPath.path];
+                    NSString *text = isNew ? @"Verworfen: die neue Notiz liegt im Papierkorb."
+                                           : @"Verworfen: Stand der letzten Synchronisierung (alte Fassung im Papierkorb).";
+                    [now reopenWithMessage:text ifGone:text];
+                }];
+            } cancelled:^{ [doc releaseSyncHold]; }];
+            [s presentViewController:ask animated:YES completion:nil];
+        }];
+    }];
+}
+
 // The note again from its file, in this editor's place.
 - (void)reopenWithMessage:(NSString *)message {
+    [self reopenWithMessage:message ifGone:@"Die Notiz wurde auf einem anderen Gerät gelöscht oder umbenannt."];
+}
+
+// `gone`: said when the file is not there any more (the editor closes).
+- (void)reopenWithMessage:(NSString *)message ifGone:(NSString *)gone {
     XSDocument *old = self.document;
     [old abandonChangesForSync];
     UINavigationController *nav = self.navigationController;
@@ -64,14 +122,13 @@
     XSDocument *fresh = [NSFileManager.defaultManager fileExistsAtPath:old.url.path] ? [XSDocument openURL:old.url error:&error] : nil;
     if (!fresh) {
         [nav popViewControllerAnimated:YES];
-        [XSToast show:error ? error.localizedDescription : @"Die Notiz wurde auf einem anderen Gerät gelöscht oder umbenannt."
-                   in:nav.view action:nil handler:nil];
+        [XSToast show:error ? error.localizedDescription : gone in:nav.view action:nil handler:nil];
         return;
     }
     NSMutableArray *controllers = [nav.viewControllers mutableCopy];
     NSUInteger index = [controllers indexOfObject:self];
     if (index == NSNotFound) return;
-    controllers[index] = [[XSEditorViewController alloc] initWithDocument:fresh];
+    controllers[index] = [[XSEditorViewController alloc] initWithDocument:fresh page:self.currentPage editing:_compactEditing];
     [nav setViewControllers:controllers animated:NO];
     [XSToast show:message in:nav.view action:nil handler:nil];
 }

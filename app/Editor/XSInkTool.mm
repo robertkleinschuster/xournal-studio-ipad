@@ -44,6 +44,7 @@ static const CGFloat kStillDistance = 3;   // screen points the Pencil may wande
     look.highlighter = tool == XSToolHighlighter;
     look.ignorePressure = false;
     _canvas.look = look;
+    _canvas.pencil = tool == XSToolPencil;
     _canvas.layer.zPosition = XSToolLayerZ;
     [page addSubview:_canvas];
     [_canvas begin:touch event:event];
@@ -93,6 +94,9 @@ static const CGFloat kStillDistance = 3;   // screen points the Pencil may wande
     }
     [self finish];
 }
+
+// Not meant to write (a finger that turned into a scroll, a palm): nothing is written.
+- (void)abandon { [self finish]; }
 
 - (void)finish {
     [_hold invalidate];

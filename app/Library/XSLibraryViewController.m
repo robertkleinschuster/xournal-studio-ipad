@@ -19,6 +19,7 @@ static NSString *const kSortKey = @"sort";
     XSSearchResultsViewController *_results;
     UIBarButtonItem *_select, *_moveSelected, *_trashSelected;
     XSUpdateBanner *_banner;
+    UIButton *_quickNote;   // floating at the bottom corner: within the thumb's reach on the iPhone
 }
 
 - (instancetype)initWithFolder:(NSURL *)folder {
@@ -109,6 +110,7 @@ static NSString *const kSortKey = @"sort";
         _banner = [XSUpdateBanner new];
         [_banner attachTo:self.view below:self.view.safeAreaLayoutGuide.topAnchor scrollView:_grid];
     }
+    [self installQuickNoteButton];
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(reload) name:XSLibraryDidChange object:nil];
     [self observeSync];
     [self reload];
@@ -117,6 +119,47 @@ static NSString *const kSortKey = @"sort";
 - (void)viewWillAppear:(BOOL)animated {
     [super viewWillAppear:animated];
     [self reload];   // thumbnails and dates of a note just edited
+}
+
+// A round button at the bottom trailing corner, above the grid (and its last row: the grid gets room below).
+- (void)installQuickNoteButton {
+    UIButtonConfiguration *c = [UIButtonConfiguration filledButtonConfiguration];
+    c.image = [UIImage systemImageNamed:@"square.and.pencil"
+                      withConfiguration:[UIImageSymbolConfiguration configurationWithTextStyle:UIFontTextStyleTitle2]];
+    c.cornerStyle = UIButtonConfigurationCornerStyleCapsule;
+    c.contentInsets = NSDirectionalEdgeInsetsMake(16, 16, 16, 16);
+    _quickNote = [UIButton buttonWithConfiguration:c primaryAction:nil];
+    [_quickNote addTarget:self action:@selector(quickNote) forControlEvents:UIControlEventTouchUpInside];
+    _quickNote.accessibilityLabel = @"Schnellnotiz";
+    _quickNote.accessibilityHint = @"Legt eine neue Notiz an und öffnet sie zum Schreiben";
+    _quickNote.showsLargeContentViewer = YES;
+    _quickNote.largeContentTitle = @"Schnellnotiz";
+    [_quickNote addInteraction:[UILargeContentViewerInteraction new]];
+    _quickNote.pointerInteractionEnabled = YES;
+    _quickNote.layer.shadowOpacity = 0.2;
+    _quickNote.layer.shadowRadius = 8;
+    _quickNote.layer.shadowOffset = CGSizeMake(0, 3);
+    _quickNote.translatesAutoresizingMaskIntoConstraints = NO;
+    [self.view addSubview:_quickNote];
+    UILayoutGuide *safe = self.view.safeAreaLayoutGuide;
+    [NSLayoutConstraint activateConstraints:@[
+        [_quickNote.trailingAnchor constraintEqualToAnchor:safe.trailingAnchor constant:-20],
+        [_quickNote.bottomAnchor constraintEqualToAnchor:safe.bottomAnchor constant:-16],
+    ]];
+    UIEdgeInsets inset = _grid.contentInset;
+    inset.bottom = 88;
+    _grid.contentInset = inset;
+}
+
+- (void)quickNote {
+    if (_grid.editing) [self toggleSelecting];
+    NSError *error = nil;
+    NSURL *url = [XSLibrary.shared newNoteIn:_folder error:&error];
+    if (!url) { [self showError:error]; return; }
+    XSDocument *doc = [XSDocument openURL:url error:&error];
+    if (!doc) { [self showError:error]; return; }
+    [XSLibrary.shared noteOpened:url];
+    [self.navigationController pushViewController:[[XSEditorViewController alloc] initWithDocument:doc page:-1 editing:YES] animated:YES];
 }
 
 #pragma mark - Data
@@ -151,7 +194,7 @@ static NSString *const kSortKey = @"sort";
     c.text = self.query.length ? @"Nichts gefunden" : self.scope == XSScopeFavorites ? @"Keine Favoriten"
            : self.scope == XSScopeRecents ? @"Noch nichts geöffnet" : @"Noch leer";
     c.secondaryText = self.query.length || self.scope != XSScopeFolder ? nil
-        : @"Mit + legst du eine Notiz oder einen Ordner an oder holst eine PDF herein.";
+        : @"Tippe auf den Stift unten für eine Schnellnotiz – oder lege mit + eine Notiz oder einen Ordner an oder hole eine PDF herein.";
     _grid.backgroundView = [[UIContentUnavailableView alloc] initWithConfiguration:c];
 }
 
@@ -225,6 +268,7 @@ static NSString *const kSortKey = @"sort";
     _grid.editing = on;
     _select.title = on ? @"Fertig" : @"Auswählen";
     _select.style = on ? UIBarButtonItemStyleProminent : UIBarButtonItemStylePlain;
+    _quickNote.hidden = on;   // the selection's toolbar takes the bottom
     [self.navigationController setToolbarHidden:!on animated:YES];
     for (XSItemCell *c in _grid.visibleCells) [c setSelected:c.selected];
     [self updateSelectionBar];

@@ -87,6 +87,14 @@
     [self finish];   // what was erased stays erased (also when cancelled), as one undo step
 }
 
+// Not meant to erase (a finger that turned into a scroll): the strokes come back, no undo step.
+- (void)abandon {
+    NSInteger index = _page ? _page.currentIndex : NSNotFound;
+    if (index != NSNotFound) [_host.document revertErasing:_drag onPage:index];
+    _drag = {};
+    [self finish];
+}
+
 - (void)finish {
     NSInteger index = _page ? _page.currentIndex : NSNotFound;
     if (index != NSNotFound) {

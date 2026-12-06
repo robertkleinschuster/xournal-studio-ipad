@@ -28,6 +28,8 @@
 - (void)eraseAlong:(std::vector<xournal::Point> const &)centers radius:(double)radius wholeStrokes:(BOOL)whole
             onPage:(NSInteger)index drag:(xournal::EraseDrag &)drag;
 - (void)endErasing:(xournal::EraseDrag const &)drag onPage:(NSInteger)index;
+/// Takes a drag's erasing back without an undo step (the touch was not meant to erase).
+- (void)revertErasing:(xournal::EraseDrag const &)drag onPage:(NSInteger)index;
 
 /// The lasso's selection (Xournal++'s rule: wholly inside) and its area (page units).
 - (xournal::Selection)selectInLasso:(std::vector<xournal::Point> const &)lasso onPage:(NSInteger)index;

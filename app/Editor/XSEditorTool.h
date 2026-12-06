@@ -1,5 +1,6 @@
 // The editor's tools (XSInkTool, XSEraserTool, XSShapeTool, XSLassoTool, XSTextTool) and what the editor gives them
-// (XSEditorHost). The editor routes the Apple Pencil to the current tool (fingers scroll and zoom); a tool works on one
+// (XSEditorHost). The editor routes the Apple Pencil to the current tool - and a finger when fingers write
+// (XSInputPolicy), through the same calls ("pencil" in their names is the writing touch); a tool works on one
 // page at a time, in that page's coordinates (page units = Xournal points; XSPageView.unit points each at zoom 1).
 #import <UIKit/UIKit.h>
 
@@ -38,6 +39,9 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)fingerTapAt:(CGPoint)point onPage:(XSPageView *)page;
 /// The palette changed the tool's color, size or options.
 - (void)settingsChanged;
+/// The touch was not meant to write (a finger that turned into a scroll or a gesture, a palm when the Pencil came):
+/// whatever it did is taken back and nothing is recorded. Tools without it get -pencilEnded:...cancelled:YES.
+- (void)abandon;
 @end
 
 /// The z position of a tool's layers in a page view: above its tiles, also those made later.

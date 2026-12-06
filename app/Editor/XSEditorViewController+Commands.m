@@ -1,7 +1,9 @@
 // The editor's bars: undo/redo, "+" (append a page, pictures), the page navigator, export/share, full screen. Regular
-// width writes; compact width (iPhone) views - it keeps the navigator (to go to a page), export and full screen.
+// width: the full editor; compact width (iPhone): the navigator (to go to a page), export, full screen and "Bearbeiten" /
+// "Fertig" for light editing (+Modes).
 #import "XSEditorViewController+Private.h"
 
+#import "XSEditorViewController+Sync.h"
 #import "XSExportSheet.h"
 
 @implementation XSEditorViewController (Commands)
@@ -18,10 +20,25 @@
     UIBarButtonItem *share = [self item:@"square.and.arrow.up" title:@"Teilen und exportieren" action:@selector(shareNote:)];
     UIBarButtonItem *pages = [self item:@"rectangle.portrait.on.rectangle.portrait" title:@"Seitenübersicht" action:@selector(showNavigator)];
     UIBarButtonItem *full = [self item:@"arrow.up.left.and.arrow.down.right" title:@"Vollbild" action:@selector(toggleFullScreen)];
+    UIBarButtonItem *more = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"ellipsis.circle"]
+                                                              menu:[UIMenu menuWithChildren:@[[self discardMenuElement]]]];
+    more.title = @"Mehr";
+    more.accessibilityLabel = @"Mehr";
     self.navigationItem.leftItemsSupplementBackButton = YES;
     self.navigationItem.leftBarButtonItems = @[full];
-    if (![self editable]) {
-        self.navigationItem.rightBarButtonItems = @[share, pages];
+    if (![self fullEditor]) {
+        // compact width: the viewer, or light editing (its palette has undo and redo)
+        UIBarButtonItem *edit;
+        if (_compactEditing) {
+            edit = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemDone target:self
+                                                                 action:@selector(toggleCompactEditing)];
+            edit.accessibilityLabel = @"Fertig";
+            edit.accessibilityHint = @"Beendet das Bearbeiten";
+        } else {
+            edit = [self item:@"pencil.tip.crop.circle" title:@"Bearbeiten" action:@selector(toggleCompactEditing)];
+            edit.accessibilityHint = @"Stift, Textmarker und Radierer mit dem Finger";
+        }
+        self.navigationItem.rightBarButtonItems = @[edit, share, pages, more];
         return;
     }
     __weak XSEditorViewController *weakSelf = self;
@@ -31,7 +48,7 @@
     UIBarButtonItem *plus = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"plus"] menu:add];
     plus.title = @"Einfügen";
     plus.accessibilityLabel = @"Einfügen";
-    self.navigationItem.rightBarButtonItems = @[share, pages, plus, _redo, _undo];
+    self.navigationItem.rightBarButtonItems = @[more, share, pages, plus, _redo, _undo];
 }
 
 - (void)appendPage {

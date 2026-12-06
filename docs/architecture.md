@@ -57,6 +57,8 @@ core knows UIKit. Files stay small (one job each, a few hundred lines at most).
 
 - **Samples:** every coalesced touch (the Pencil's 240 Hz) is kept; predicted touches are drawn ahead and replaced by
   the real ones. `preciseLocationInView`.
+- **Tilt** (the pencil tool): altitude and azimuth of every sample shape the segment widths, which is how they are
+  stored - Xournal++ has no tilt (`core/model/PencilTip`, [editor.md](editor.md#bleistift-tilt-baked-into-widths)).
 - **Pressure** when the samples carry force (Pencil 1st gen): per-segment widths, as Xournal++. Without force (Pencil
   USB-C): the tool's constant width - a regular Xournal++ stroke without pressure. Decided per stroke from the samples,
   never from a device model. The highlighter always has one width (as in Xournal++).
@@ -85,6 +87,15 @@ half-written note. Writes are coordinated with `NSFileCoordinator` (the Files ap
 
 ## iPhone and narrow windows
 
-Size classes, not device checks: regular width writes (palette, undo, pages); compact width (iPhone, narrow Split View)
-is the viewer - the same editor without the palette and with the Pencil not writing. Light editing on the iPhone later
-is a matter of enabling `editable` for compact width with a finger tool; nothing has to be restructured.
+Size classes, not device checks (`XSEditorViewController+Modes`): regular width is the full editor (palette, undo,
+pages, pictures); compact width (iPhone, narrow Split View, Slide Over) opens the viewer, and "Bearbeiten" turns on
+light editing - a bottom palette (pen, highlighter, eraser, color/size, undo, redo) written with one finger. A quick
+note opens in it directly. The pages' width depends only on the size class, so changing modes moves nothing; a
+rotation or a Split View resize lays the pages out once, keeping the page in sight ([editor.md](editor.md)).
+
+## Input
+
+The Apple Pencil always writes; fingers write by `XSInputPolicy`'s rules (the user's switch, else automatic: not once a
+Pencil has written on the device). Palm rejection is by rules too: scrolling is off while the Pencil writes, a writing
+finger's stroke is taken back when the Pencil or a second finger comes. Two- and three-finger taps undo and redo; Pencil
+hover shows where the Pencil would write on iPads that report hover ([editor.md](editor.md#input-pencil-fingers-palm-rejection)).

@@ -102,6 +102,40 @@ static NSError *ErrorFrom(std::exception const &e, NSString *root) {
 }
 @end
 
+@implementation XSDiscardPlan {
+    @package
+    git::DiscardPlan _plan;
+}
+
+static NSArray<NSString *> *Paths(std::vector<std::filesystem::path> const &list) {
+    NSMutableArray *out = [NSMutableArray new];
+    for (auto const &p : list) [out addObject:Str(p.string())];
+    return out;
+}
+
+- (instancetype)initWithPlan:(git::DiscardPlan)plan root:(NSString *)root item:(NSString *)item {
+    if ((self = [super init])) {
+        _plan = std::move(plan);
+        _root = root;
+        _item = item;
+        _restore = Paths(_plan.restore);
+        _overwritten = Paths(_plan.overwritten);
+        _remove = Paths(_plan.remove);
+        _unstage = Paths(_plan.unstage);
+    }
+    return self;
+}
+
+- (BOOL)empty { return _plan.Empty(); }
+
+- (BOOL)isEqualToPlan:(XSDiscardPlan *)o {
+    auto same = [](NSArray *a, NSArray *b) { return [[NSSet setWithArray:a] isEqualToSet:[NSSet setWithArray:b]] && a.count == b.count; };
+    return [_root isEqualToString:o.root] && same(_restore, o.restore) && same(_overwritten, o.overwritten) &&
+           same(_remove, o.remove) && same(_unstage, o.unstage);
+}
+
+@end
+
 @implementation XSGitBridge
 
 + (NSArray<NSString *> *)workspacesIn:(NSString *)root {
@@ -173,6 +207,25 @@ static NSError *ErrorFrom(std::exception const &e, NSString *root) {
         return Str(git::GitCredentials::Get(Utf8(url), "").userName);
     } catch (std::exception const &) {
         return nil;   // none stored (or the URL is not one): the form starts empty
+    }
+}
+
++ (XSDiscardPlan *)planDiscard:(NSString *)item in:(NSString *)root error:(NSError **)error {
+    try {
+        return [[XSDiscardPlan alloc] initWithPlan:git::GitSync::PlanDiscard(Utf8(root), Utf8(item)) root:root item:item];
+    } catch (std::exception const &e) {
+        if (error) *error = ErrorFrom(e, root);
+        return nil;
+    }
+}
+
++ (BOOL)discard:(XSDiscardPlan *)plan error:(NSError **)error {
+    try {
+        git::GitSync::Discard(Utf8(plan.root), plan->_plan);
+        return YES;
+    } catch (std::exception const &e) {
+        if (error) *error = ErrorFrom(e, plan.root);
+        return NO;
     }
 }
 

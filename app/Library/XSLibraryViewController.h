@@ -13,6 +13,9 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)openURL:(NSURL *)url;
 /// Opens a note at a page (a search hit; -1: where it starts).
 - (void)openURL:(NSURL *)url page:(NSInteger)page;
+/// "Schnellnotiz": a new note in the folder shown, opened ready to write (also on the iPhone, where notes otherwise
+/// open in the viewer). The home screen's quick action does the same in the library's root.
+- (void)quickNote;
 /// A file from outside (share sheet, Files): asks for the folder in the app's own picker, copies it there, opens it.
 - (void)importFromOutside:(NSArray<NSURL *> *)urls;
 @end
