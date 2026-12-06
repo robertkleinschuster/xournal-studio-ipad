@@ -256,17 +256,28 @@ namespace xournal
         return { s, PageSwap{ s.strokes, {}, items, {} } };
     }
 
-    std::optional<PageSwap> PageEditor::ReplaceStroke(StrokeId id, StrokeInk with)
+    std::optional<PageSwap> PageEditor::ReplaceStroke(StrokeId id, StrokeInk with) { return ReplaceStrokes({ id }, std::move(with)); }
+
+    std::optional<PageSwap> PageEditor::ReplaceStrokes(std::vector<StrokeId> const& ids, StrokeInk with)
     {
-        if (!ink.Contains(id) || with.samples.empty()) return std::nullopt;
-        RemovedStroke old = RemoveStroke(id);
+        if (ids.empty() || with.samples.empty()) return std::nullopt;
+        for (size_t i = 0; i < ids.size(); ++i)
+        {
+            if (!ink.Contains(ids[i]) || std::find(ids.begin(), ids.begin() + static_cast<std::ptrdiff_t>(i), ids[i]) != ids.begin() + static_cast<std::ptrdiff_t>(i))
+            {
+                return std::nullopt;
+            }
+        }
+        std::vector<RemovedStroke> old;
+        for (StrokeId id : ids) old.push_back(RemoveStroke(id));
         auto added = ink.AddNew(std::move(with));
         if (!added)
         {
-            ink.Restore(old.id, std::move(old.entry), old.index);
+            // back in reverse: each place was taken after the strokes removed before it were gone
+            for (auto it = old.rbegin(); it != old.rend(); ++it) ink.Restore(it->id, std::move(it->entry), it->index);
             return std::nullopt;
         }
-        return PageSwap{ { *added }, { std::move(old) }, {}, {} };
+        return PageSwap{ { *added }, std::move(old), {}, {} };
     }
 
     PageSwap PageEditor::AddItem(XmlElementPtr item)

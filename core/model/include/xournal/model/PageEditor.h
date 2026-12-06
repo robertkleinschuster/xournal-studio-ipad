@@ -111,6 +111,10 @@ namespace xournal
         /// Replaces a stroke by a new one on top (a drawn stroke by its recognized shape); returns the swap that puts the
         /// old one back in its place (and takes the new one away), or nothing when either is not possible.
         std::optional<PageSwap> ReplaceStroke(StrokeId id, StrokeInk with);
+        /// Replaces several strokes by one new one on top (consecutive strokes joined into one recognized shape); the
+        /// swap puts them all back, each in its place, and takes the new one away - one step. Nothing when a stroke is
+        /// missing or named twice, or the new one draws nothing (then nothing changed).
+        std::optional<PageSwap> ReplaceStrokes(std::vector<StrokeId> const& ids, StrokeInk with);
 
         /// A new text (XoppText::Create's element) on the top layer; returns the swap that removes it.
         PageSwap AddItem(XmlElementPtr item);

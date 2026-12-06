@@ -269,6 +269,63 @@ namespace xournal::tests
         EXPECT_EQ(L"0 60 40 60", e.Strokes().back()->Value());
     }
 
+    TEST(PageEditor, AJoinedShapeReplacesSeveralStrokesAndOneUndoBringsThemBack)
+    {
+        Editing e;
+        auto line = [](Point a, Point b)
+        {
+            StrokeInk ink;
+            ink.samples = { { a, 0.5f }, { b, 0.5f } };
+            ink.look.size = 2;
+            ink.look.ignorePressure = true;
+            return ink;
+        };
+        auto top = e.ink.AddNew(line({ 20, 20 }, { 120, 20 }));
+        auto right = e.ink.AddNew(line({ 120, 20 }, { 120, 80 }));
+        auto other = e.ink.AddNew(line({ 0, 120 }, { 50, 120 })); // drawn in between: stays where it is
+        auto bottom = e.ink.AddNew(line({ 120, 80 }, { 20, 80 }));
+        StrokeInk drawn;
+        drawn.samples = { { { 20, 81 }, 0.4f }, { { 21, 50 }, 0.6f }, { { 20, 21 }, 0.7f } };
+        drawn.look.size = 2;
+        drawn.look.ignorePressure = false;
+        auto left = e.ink.AddNew(drawn);
+        ASSERT_TRUE(top && right && other && bottom && left);
+        auto order = e.ink.Order();
+        auto before = e.Snapshot();
+
+        StrokeInk box;
+        for (Point p : std::vector<Point>{ { 20, 20 }, { 120, 20 }, { 120, 80 }, { 20, 80 }, { 20, 20 } }) box.samples.push_back({ p, 0.5f });
+        box.look.size = 2;
+        box.look.ignorePressure = true;
+        auto editor = e.Editor();
+        // a stroke of the file joins too: its element comes back exactly
+        auto undo = editor.ReplaceStrokes({ e.fileStrokes[0], *top, *right, *bottom, *left }, box);
+        ASSERT_TRUE(undo);
+        for (StrokeId id : { e.fileStrokes[0], *top, *right, *bottom, *left }) EXPECT_FALSE(e.ink.Contains(id));
+        EXPECT_TRUE(e.ink.Contains(*other));
+        EXPECT_EQ(order.size() - 4, e.ink.Order().size());
+        EXPECT_EQ(L"20 20 120 20 120 80 20 80 20 20", e.Strokes().back()->Value());
+        auto after = e.Snapshot();
+
+        // one step back: every stroke as it was, each in its place; forward again: the shape
+        auto redo = editor.Apply(*undo);
+        EXPECT_EQ(order, e.ink.Order());
+        EXPECT_EQ(drawn, e.ink.Get(*left).ink);
+        ExpectSame(before, e.Snapshot());
+        auto again = editor.Apply(redo);
+        ExpectSame(after, e.Snapshot());
+        editor.Apply(again);
+        ExpectSame(before, e.Snapshot());
+
+        // a missing or twice named stroke, or a shape that draws nothing: nothing happens
+        EXPECT_FALSE(editor.ReplaceStrokes({ *top, 9999 }, box));
+        EXPECT_FALSE(editor.ReplaceStrokes({ *top, *right, *top }, box));
+        EXPECT_FALSE(editor.ReplaceStrokes({ *top }, StrokeInk{}));
+        EXPECT_FALSE(editor.ReplaceStrokes({}, box));
+        EXPECT_EQ(order, e.ink.Order());
+        ExpectSame(before, e.Snapshot());
+    }
+
     TEST(PageEditor, TextsAreAddedEditedAndRemoved)
     {
         Editing e(R"(<page width="200" height="200"><background type="solid" color="#ffffffff" style="plain"/><layer/></page>)");

@@ -33,8 +33,8 @@
 //     to the page's within `slantTolerance`.
 //
 // The values are upstream's (ShapeRecognizerConfig.h) except the ellipse's, `minSize` and `maxSides` (4, so that an
-// arrow can be drawn in one stroke: shaft, a leg there and back, the other leg). Recognition is of one stroke at a time
-// (upstream also joins the pieces of consecutive strokes).
+// arrow can be drawn in one stroke: shaft, a leg there and back, the other leg). This is one stroke at a time;
+// ShapeQueue.h joins consecutive strokes into one shape (as upstream does) on the same rules.
 
 #include "xournal/model/Geometry.h"
 
@@ -69,6 +69,7 @@ namespace xournal
         double ellipseMinDet = 0.36;
         double ellipseMinTurn = 0.9;
         double ellipseMaxScore = 0.10;
+        double joinMinSize = 10;        // page points (about 3.5 mm): the last stroke of a multi-stroke shape (ShapeQueue.h)
     };
 
     enum class RecognizedKind { Line, Arrow, Rectangle, Triangle, Quadrilateral, Circle, Ellipse };
