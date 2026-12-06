@@ -1,4 +1,5 @@
-// Full-text search: matching, what a page gives the index, the index's caching and its stored form.
+// Full-text search: matching, what a page gives the index (texts, handwriting and pictures' keys), the index's caching
+// and its stored form.
 
 #include "TestSupport.h"
 
@@ -76,6 +77,31 @@ namespace xournal::tests
         EXPECT_EQ(-1, entry.pages[0].pdfPage);
     }
 
+    TEST(PageText, ThePicturesKeyFollowsWhatThePicturesShowNotWhereTheyAre)
+    {
+        auto with = [](std::string images) {
+            return std::string(R"(<?xml version="1.0" standalone="no"?>
+<xournal creator="t" fileversion="4">
+<page width="500" height="700"><background type="solid" color="#ffffffff" style="plain"/><layer>)") + images +
+                   "</layer></page></xournal>";
+        };
+        TempFolder temp;
+        auto load = [&](std::string const& xml) { return io::DocumentFile::Load(WriteFile(temp / L"p.xopp", xml, false)); };
+        auto one = load(with(R"(<image left="10" top="10" right="60" bottom="40">iVBORw0KGgo=</image>)"));
+        auto key = PictureKey(*one->Pages()[0]);
+        EXPECT_NE(0u, key);
+        EXPECT_EQ(0u, InkKey(*one->Pages()[0]));
+        // moved and scaled: the same picture, the same key
+        EXPECT_EQ(key, PictureKey(*load(with(R"(<image left="100" top="200" right="300" bottom="320">iVBORw0KGgo=</image>)"))->Pages()[0]));
+        // other data, another picture beside it: another key
+        EXPECT_NE(key, PictureKey(*load(with(R"(<image left="10" top="10" right="60" bottom="40">/9j/4AAQ</image>)"))->Pages()[0]));
+        EXPECT_NE(key, PictureKey(*load(with(R"(<image left="10" top="10" right="60" bottom="40">iVBORw0KGgo=</image><image left="1" top="1" right="6" bottom="4">/9j/4AAQ</image>)"))->Pages()[0]));
+        // a typed formula (<teximage>) and a page without pictures: nothing to read
+        EXPECT_EQ(0u, PictureKey(*load(with(R"(<teximage text="x^2" left="1" top="1" right="6" bottom="4">JVBERi0=</teximage>)"))->Pages()[0]));
+        EXPECT_EQ(0u, PictureKey(*load(with(""))->Pages()[0]));
+        EXPECT_EQ(key, IndexNote(*one, { 1, 2 }, {}).pages[0].pictures);
+    }
+
     namespace
     {
         IndexedNote NoteWith(std::vector<IndexedPage> pages, std::string pdf = {}, FileStamp stamp = { 10, 20 })
@@ -90,7 +116,7 @@ namespace xournal::tests
         index.Update("a.xopp", NoteWith({ { L"Knotenregel", 0, 0 }, { L"", 1, 77 } }, "skript"));
         index.Update("b.xopp", NoteWith({ { L"nichts", -1, 0 } }));
         index.StorePdfText("skript", { L"Kapitel 1: Ohmsches Gesetz", L"Kapitel 2: Kirchhoffsche Regeln" });
-        index.StoreHandwriting(77, L"Notiz zur Knotenregel");
+        index.StoreRecognized(Source::Handwriting, 77, L"Notiz zur Knotenregel");
 
         auto hits = index.Find(L"knotenregel");
         ASSERT_EQ(2u, hits.size());
@@ -124,20 +150,48 @@ namespace xournal::tests
         SearchIndex index;
         index.Update("a.xopp", NoteWith({ { L"", -1, 5 }, { L"", -1, 6 }, { L"", -1, 0 } }));
         index.Update("b.xopp", NoteWith({ { L"", -1, 5 } })); // the same page in a copy
-        auto tasks = index.InkToRecognize();
+        auto tasks = index.ToRecognize();
         ASSERT_EQ(2u, tasks.size());
-        EXPECT_EQ(5u, tasks[0].ink);
-        EXPECT_EQ(6u, tasks[1].ink);
-        EXPECT_EQ(1u, index.InkToRecognize(1).size());
-        index.StoreHandwriting(5, L"Spule");
-        index.StoreHandwriting(6, L""); // nothing legible: done all the same
-        EXPECT_EQ(0u, index.InkPending());
+        EXPECT_EQ(5u, tasks[0].key);
+        EXPECT_EQ(Source::Handwriting, tasks[0].source);
+        EXPECT_EQ(6u, tasks[1].key);
+        EXPECT_EQ(1u, index.ToRecognize(1).size());
+        index.StoreRecognized(Source::Handwriting, 5, L"Spule");
+        index.StoreRecognized(Source::Handwriting, 6, L""); // nothing legible: done all the same
+        EXPECT_EQ(0u, index.RecognitionPending());
 
         // renamed: the new name's pages have the same keys - nothing to recognise again
         index.Remove("a.xopp");
         index.Update("c.xopp", NoteWith({ { L"", -1, 5 }, { L"", -1, 6 } }));
-        EXPECT_EQ(0u, index.InkPending());
+        EXPECT_EQ(0u, index.RecognitionPending());
         EXPECT_EQ(2u, index.Find(L"spule").size());
+    }
+
+    TEST(SearchIndex, PicturesAreAFourthSourceRecognisedOncePerKey)
+    {
+        SearchIndex index;
+        // page 0: handwriting and a picture; page 1: the same picture again (a copy of the page)
+        index.Update("a.xopp", NoteWith({ { L"", -1, 5, 8 }, { L"", -1, 0, 8 } }));
+        auto tasks = index.ToRecognize();
+        ASSERT_EQ(2u, tasks.size());
+        EXPECT_EQ(Source::Handwriting, tasks[0].source); // a page's handwriting before its pictures
+        EXPECT_EQ(Source::Picture, tasks[1].source);
+        EXPECT_EQ(0, tasks[1].page);
+        EXPECT_EQ(8u, tasks[1].key);
+        index.StoreRecognized(Source::Picture, 8, L"Schaltplan R1 = 100 Ohm");
+        EXPECT_FALSE(index.HasRecognized(Source::Handwriting, 8)); // the sources' keys are apart
+        EXPECT_EQ(1u, index.RecognitionPending());
+
+        auto hits = index.Find(L"schaltplan");
+        ASSERT_EQ(2u, hits.size()); // both pages show the picture
+        EXPECT_EQ(Source::Picture, hits[0].source);
+        EXPECT_EQ(0, hits[0].page);
+        EXPECT_EQ(1, hits[1].page);
+
+        index.Update("a.xopp", NoteWith({ { L"", -1, 5, 0 } })); // the picture was deleted
+        index.Prune();
+        EXPECT_FALSE(index.HasRecognized(Source::Picture, 8));
+        EXPECT_TRUE(index.Find(L"schaltplan").empty());
     }
 
     TEST(SearchIndex, PdfTextIsExtractedOncePerPdfAndPruningKeepsOnlyWhatNotesUse)
@@ -149,29 +203,34 @@ namespace xournal::tests
         EXPECT_EQ((std::vector<std::string>{ "p1", "p2" }), index.PdfsWithoutText());
         index.StorePdfText("p1", { L"eins" });
         EXPECT_EQ((std::vector<std::string>{ "p2" }), index.PdfsWithoutText());
-        index.StoreHandwriting(9, L"neun");
+        index.StoreRecognized(Source::Handwriting, 9, L"neun");
         index.StorePdfText("p2", { L"zwei" });
 
         index.Keep({ "b.xopp" }); // a.xopp and c.xopp left the library
         index.Prune();
         EXPECT_EQ((std::vector<std::string>{ "b.xopp" }), index.Notes());
         EXPECT_TRUE(index.Find(L"zwei").empty());
-        EXPECT_FALSE(index.HasHandwriting(9));
+        EXPECT_FALSE(index.HasRecognized(Source::Handwriting, 9));
         EXPECT_EQ(1u, index.Find(L"eins").size());
     }
 
     TEST(SearchIndex, TheStoredIndexReadsBackAndADamagedOneIsBuiltAgain)
     {
         SearchIndex index;
-        index.Update("ordner/ä.xopp", NoteWith({ { L"Größe", 2, 0 }, { L"", -1, 42 } }, "pdf", { 123, -5 }));
+        index.Update("ordner/ä.xopp", NoteWith({ { L"Größe", 2, 0 }, { L"", -1, 42, 43 } }, "pdf", { 123, -5 }));
         index.StorePdfText("pdf", { L"", L"", L"Widerstand" });
-        index.StoreHandwriting(42, L"Spannung");
+        index.StoreRecognized(Source::Handwriting, 42, L"Spannung");
+        index.StoreRecognized(Source::Handwriting, 7, L"Strom"); // more than one: written in a stable order
+        index.StoreRecognized(Source::Picture, 43, L"Fotografie");
         auto data = index.Serialize();
         auto back = SearchIndex::Deserialize(data);
         EXPECT_TRUE(back.IsCurrent("ordner/ä.xopp", { 123, -5 }));
         EXPECT_EQ(1u, back.Find(L"grosse").size());
         EXPECT_EQ(1u, back.Find(L"widerstand").size());
         EXPECT_EQ(1u, back.Find(L"spannung").size());
+        ASSERT_EQ(1u, back.Find(L"fotografie").size());
+        EXPECT_EQ(Source::Picture, back.Find(L"fotografie")[0].source);
+        EXPECT_TRUE(back.HasRecognized(Source::Handwriting, 7));
         EXPECT_EQ(data, back.Serialize());
 
         EXPECT_TRUE(SearchIndex::Deserialize(data.substr(0, data.size() - 3)).Notes().empty());

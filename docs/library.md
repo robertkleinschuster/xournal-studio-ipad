@@ -28,7 +28,7 @@ directly on a plain folder tree in the app's container - fast, and the same ever
 | Select several | "Auswählen": move or delete them together |
 | Discard | in a synchronised folder: "Änderungen verwerfen …" - back to the last sync, the current versions into the trash ([git-sync.md](git-sync.md)) |
 | Delete | into the app's own trash (outside the library, never synced), with "Widerrufen" |
-| Search | the whole library: names (title) and contents - typed texts, PDF text, handwriting - case and accents ignored; a content hit opens the note at its page ([documents.md](documents.md)) |
+| Search | the whole library: names (title) and contents - typed texts, PDF text, handwriting, text in pictures - case and accents ignored; a content hit opens the note at its page ([documents.md](documents.md)) |
 | Import | the share sheet ("In Xournal Studio öffnen") and other apps' files: the app asks for the target folder in its own picker and copies the file there; drag and drop from other apps into a folder; "+" -> "PDF oder Notiz importieren…" into the folder shown |
 | Pictures | "+" -> "Bild als neue Notiz" (Fotos, Dateien, Zwischenablage), or pictures dropped from another app: a note of the picture |
 | Export | a note's menu -> "Teilen und exportieren …" (PDF or .xopp; share sheet, Files, a library folder) |

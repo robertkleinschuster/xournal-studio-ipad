@@ -1,10 +1,10 @@
 #import "XSHandwriting.h"
 
+#import "XSTextRecognition.h"
+
 #include "XSPageRenderer.h"
 
 #include "xournal/model/Strokes.h"
-
-#import <Vision/Vision.h>
 
 static const CGFloat kPixelsPerUnit = 2;    // a 5 mm letter is ~28 px high: well inside what Vision reads
 static const CGFloat kMaxPixels = 4096;
@@ -41,28 +41,11 @@ static const CGFloat kMaxPixels = 4096;
 }
 
 + (nullable NSString *)textOfPage:(xournal::XoppPage const &)page {
-    @autoreleasepool {
-        CGImageRef image = [self copyInkOf:page];
-        if (!image) return @"";
-        VNRecognizeTextRequest *request = [VNRecognizeTextRequest new];
-        request.recognitionLevel = VNRequestTextRecognitionLevelAccurate;
-        request.recognitionLanguages = @[@"de-DE", @"en-US"];
-        request.usesLanguageCorrection = YES;
-        VNImageRequestHandler *handler = [[VNImageRequestHandler alloc] initWithCGImage:image options:@{}];
-        NSError *error = nil;
-        BOOL ok = [handler performRequests:@[request] error:&error];
-        CGImageRelease(image);
-        if (!ok) {
-            NSLog(@"handwriting: %@", error);
-            return nil;
-        }
-        NSMutableArray *lines = [NSMutableArray new];
-        for (VNRecognizedTextObservation *o in request.results) {
-            NSString *s = [o topCandidates:1].firstObject.string;
-            if (s.length) [lines addObject:s];
-        }
-        return [lines componentsJoinedByString:@"\n"];
-    }
+    CGImageRef image = [self copyInkOf:page];
+    if (!image) return @"";
+    NSString *text = XSRecognizeText(image);
+    CGImageRelease(image);
+    return text;
 }
 
 @end

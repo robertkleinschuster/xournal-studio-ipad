@@ -1,4 +1,4 @@
-// XSHandwriting - reads a page's handwriting on the device (Vision, VNRecognizeTextRequest, German and English): the
+// XSHandwriting - reads a page's handwriting on the device (XSTextRecognition: Vision, German and English): the
 // written strokes (not highlighters) are drawn black on white - shapes, not colors, are read - and recognised.
 // Synchronous: call it on a background queue (XSSearchIndexer runs one page at a time at background priority).
 // Objective-C++ only.

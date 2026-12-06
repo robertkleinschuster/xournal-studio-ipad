@@ -10,7 +10,7 @@ namespace xournal::search
     namespace
     {
         constexpr char Magic[4] = { 'X', 'S', 'S', 'I' };
-        constexpr std::uint32_t FormatVersion = 1;
+        constexpr std::uint32_t FormatVersion = 2; // 2: pictures' keys and texts
 
         struct Writer
         {
@@ -77,6 +77,7 @@ namespace xournal::search
         {
             n.pdfPages.push_back(p.pdfPage);
             n.ink.push_back(p.ink);
+            n.pictures.push_back(p.pictures);
             n.texts.push_back(Make(p.text));
         }
         notes[note] = std::move(n);
@@ -113,25 +114,30 @@ namespace xournal::search
         for (auto const& p : pages) texts.push_back(Make(p));
     }
 
-    std::vector<InkTask> SearchIndex::InkToRecognize(size_t limit) const
+    std::vector<RecognitionTask> SearchIndex::ToRecognize(size_t limit) const
     {
-        std::vector<InkTask> tasks;
-        std::set<std::uint64_t> seen;
+        std::vector<RecognitionTask> tasks;
+        std::set<std::pair<Source, std::uint64_t>> seen;
+        auto add = [&](std::string const& note, size_t page, Source source, std::uint64_t key) {
+            if (tasks.size() >= limit || key == 0 || Of(source).count(key) || !seen.insert({ source, key }).second) return;
+            tasks.push_back({ note, static_cast<int>(page), source, key });
+        };
         for (auto const& [id, n] : notes)
         {
             for (size_t p = 0; p < n.ink.size() && tasks.size() < limit; ++p)
             {
-                auto key = n.ink[p];
-                if (key == 0 || handwriting.count(key) || !seen.insert(key).second) continue;
-                tasks.push_back({ id, static_cast<int>(p), key });
+                add(id, p, Source::Handwriting, n.ink[p]);
+                add(id, p, Source::Picture, n.pictures[p]);
             }
         }
         return tasks;
     }
 
-    size_t SearchIndex::InkPending() const { return InkToRecognize().size(); }
+    size_t SearchIndex::RecognitionPending() const { return ToRecognize().size(); }
 
-    void SearchIndex::StoreHandwriting(std::uint64_t ink, std::wstring const& text) { handwriting[ink] = Make(text); }
+    bool SearchIndex::HasRecognized(Source source, std::uint64_t key) const { return Of(source).count(key) > 0; }
+
+    void SearchIndex::StoreRecognized(Source source, std::uint64_t key, std::wstring const& text) { Of(source)[key] = Make(text); }
 
     std::vector<SearchHit> SearchIndex::Find(std::wstring_view query, size_t limit) const
     {
@@ -157,6 +163,8 @@ namespace xournal::search
                 }
                 auto ink = n.ink[p] ? handwriting.find(n.ink[p]) : handwriting.end();
                 if (ink != handwriting.end()) add(id, p, Source::Handwriting, ink->second);
+                auto picture = n.pictures[p] ? pictureText.find(n.pictures[p]) : pictureText.end();
+                if (picture != pictureText.end()) add(id, p, Source::Picture, picture->second);
             }
         }
         return hits;
@@ -165,14 +173,19 @@ namespace xournal::search
     void SearchIndex::Prune()
     {
         std::set<std::string> pdfs;
-        std::set<std::uint64_t> keys;
+        std::set<std::uint64_t> inkKeys, pictureKeys;
         for (auto const& [id, n] : notes)
         {
             if (!n.pdf.empty()) pdfs.insert(n.pdf);
-            keys.insert(n.ink.begin(), n.ink.end());
+            inkKeys.insert(n.ink.begin(), n.ink.end());
+            pictureKeys.insert(n.pictures.begin(), n.pictures.end());
         }
         for (auto it = pdfTexts.begin(); it != pdfTexts.end();) it = pdfs.count(it->first) ? std::next(it) : pdfTexts.erase(it);
-        for (auto it = handwriting.begin(); it != handwriting.end();) it = keys.count(it->first) ? std::next(it) : handwriting.erase(it);
+        auto keep = [](Recognized& texts, std::set<std::uint64_t> const& keys) {
+            for (auto it = texts.begin(); it != texts.end();) it = keys.count(it->first) ? std::next(it) : texts.erase(it);
+        };
+        keep(handwriting, inkKeys);
+        keep(pictureText, pictureKeys);
     }
 
     std::string SearchIndex::Serialize() const
@@ -193,6 +206,7 @@ namespace xournal::search
                 w.WStr(n.texts[p].original);
                 w.U64(static_cast<std::uint64_t>(static_cast<std::int64_t>(n.pdfPages[p])));
                 w.U64(n.ink[p]);
+                w.U64(n.pictures[p]);
             }
         }
         w.U64(pdfTexts.size());
@@ -202,11 +216,17 @@ namespace xournal::search
             w.U64(pages.size());
             for (auto const& t : pages) w.WStr(t.original);
         }
-        w.U64(handwriting.size());
-        for (auto const& [key, t] : handwriting)
+        for (auto const* texts : { &handwriting, &pictureText })
         {
-            w.U64(key);
-            w.WStr(t.original);
+            // in key order: the same index is always the same bytes
+            std::map<std::uint64_t, std::wstring const*> sorted;
+            for (auto const& [key, t] : *texts) sorted[key] = &t.original;
+            w.U64(sorted.size());
+            for (auto const& [key, t] : sorted)
+            {
+                w.U64(key);
+                w.WStr(*t);
+            }
         }
         return w.out;
     }
@@ -230,6 +250,7 @@ namespace xournal::search
                 p.text = r.WStr();
                 p.pdfPage = static_cast<int>(static_cast<std::int64_t>(r.U64()));
                 p.ink = r.U64();
+                p.pictures = r.U64();
                 n.pages.push_back(std::move(p));
             }
             index.Update(id, std::move(n));
@@ -241,10 +262,13 @@ namespace xournal::search
             for (auto n = r.Count(); r.ok && n--;) pages.push_back(r.WStr());
             index.StorePdfText(pdf, pages);
         }
-        for (auto count = r.Count(); r.ok && count--;)
+        for (Source source : { Source::Handwriting, Source::Picture })
         {
-            auto key = r.U64();
-            index.StoreHandwriting(key, r.WStr());
+            for (auto count = r.Count(); r.ok && count--;)
+            {
+                auto key = r.U64();
+                index.StoreRecognized(source, key, r.WStr());
+            }
         }
         if (!r.ok || !r.in.empty()) return {};
         return index;

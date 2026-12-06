@@ -70,24 +70,32 @@ it is exported.
 
 ## Full-text search (`core/search`, `app/Search`)
 
-The library's search field shows "Titel" (names, as before) and "Im Inhalt": pages whose typed texts, PDF text or
-handwriting contain the query, with the passage (match in bold) and the page; a hit opens the note at that page.
+The library's search field shows "Titel" (names, as before) and "Im Inhalt": pages whose typed texts, PDF text,
+handwriting or pictures contain the query, with the passage (match in bold), the page and the source ("Text", "PDF",
+"Handschrift", "Bild"); a hit opens the note at that page - for a picture, the page the picture is on.
 
 - **Matching** (`TextMatch`, tested): case, diacritics and width ignored, ß = ss (Core Foundation's folding, German
   locale, per character so every match maps back to the original text), whitespace runs and line breaks as one space.
 - **Sources:** typed texts (`<text>`, `<link>`) from the file; the PDF's text per page by PDFKit, extracted once per
   PDF (key: its place in the library, size, date); handwriting by Vision (`VNRecognizeTextRequest`, accurate,
   `de-DE` + `en-US`, language correction) on the page's written strokes drawn black on white (2 px per point, at most
-  4096 px; highlighters left out - shapes are read, not colors).
+  4096 px; highlighters left out - shapes are read, not colors); **pictures** by the same Vision request
+  (`XSTextRecognition`, shared) on every `<image>` of the page, bottom to top, decoded as the page draws it (the stored
+  pixels, no EXIF turn) at most 2480 px on the long edge (the app's own limit for pictures it writes), one picture at a
+  time. `<teximage>`s (typed formulas, copied PDF areas) are not read.
 - **Caching:** the index (`SearchIndex`, tested: lookup, staleness, recognise-once, pruning, stored form) lives in
   `Caches/SearchIndex.bin` - never in the library, never synced, rebuilt if lost or unreadable. A note is read again
   only when its size or date changed; handwriting is stored per *key* = hash of the page's written strokes and size
   (`InkKey`), so a page is recognised once, whatever happens around it (other pages edited, the note renamed, moved
-  or duplicated); notes and PDFs that are gone are pruned, so the index stays as big as the library.
+  or duplicated); a page's pictures likewise per key = hash of its `<image>` elements' data in drawing order
+  (`PictureKey`: moving or scaling a picture does not read it again, changing or adding one does); notes, PDFs and
+  recognised texts that are gone are pruned, so the index stays as big as the library. Index format 2 (an index of
+  format 1 is simply built again).
 - **When it works** (no timers, no idle work): when the search opens (changed notes are read, new PDFs extracted),
-  when a note is closed (that note, if there is an index), and after either, pages with new handwriting are
-  recognised one at a time at background priority, loading each note once for its pages; paused while the app is in
-  the background. Searching only reads the index in memory and never waits; results update as recognition goes on,
-  and the footer says how many pages are left.
-- Not indexed: PDFs without a note (they become a note when opened); pictures' text (OCR of `<image>` elements would
-  be a fourth source - the page renderer for it exists; not done).
+  when a note is closed (that note, if there is an index), and after either, pages with new handwriting or new
+  pictures are recognised one at a time at background priority (one queue, one Vision request at a time: a page's
+  handwriting, then its pictures), loading each note once for its pages; paused while the app is in the background.
+  Searching only reads the index in memory and never waits; results update as recognition goes on, and the footer
+  says how many pages are left.
+- Not indexed: PDFs without a note (they become a note when opened); background pictures (`<background
+  type="pixmap">`) and `<teximage>`s.

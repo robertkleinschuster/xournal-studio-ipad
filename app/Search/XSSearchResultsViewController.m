@@ -74,12 +74,28 @@
     if (section == 0 || !_query.length) return nil;
     NSString *what = _hits.count ? @"" : @"Nichts im Inhalt gefunden. ";
     if (_pending > 0)
-        return [NSString stringWithFormat:@"%@Handschrift wird noch gelesen: %ld %@.", what, (long)_pending, _pending == 1 ? @"Seite" : @"Seiten"];
-    return [what stringByAppendingString:@"Durchsucht werden getippte Texte, der Text der PDFs und die Handschrift."];
+        return [NSString stringWithFormat:@"%@Handschrift und Bilder werden noch gelesen: %ld %@.", what, (long)_pending, _pending == 1 ? @"Seite" : @"Seiten"];
+    return [what stringByAppendingString:@"Durchsucht werden getippte Texte, der Text der PDFs, die Handschrift und Text in Bildern."];
 }
 
 static NSString *SourceName(XSHitSource s) {
-    return s == XSHitPDF ? @"PDF" : s == XSHitHandwriting ? @"Handschrift" : @"Text";
+    switch (s) {
+        case XSHitPDF: return @"PDF";
+        case XSHitHandwriting: return @"Handschrift";
+        case XSHitPicture: return @"Bild";
+        case XSHitText: break;
+    }
+    return @"Text";
+}
+
+static NSString *SourceSymbol(XSHitSource s) {
+    switch (s) {
+        case XSHitPDF: return @"doc.richtext";
+        case XSHitHandwriting: return @"pencil.and.scribble";
+        case XSHitPicture: return @"photo";
+        case XSHitText: break;
+    }
+    return @"textformat";
 }
 
 - (NSAttributedString *)marked:(NSString *)context {
@@ -108,7 +124,7 @@ static NSString *SourceName(XSHitSource s) {
                   (long)hit.page + 1, SourceName(hit.source)];
         c.secondaryAttributedText = [self marked:hit.context];
         c.secondaryTextProperties.numberOfLines = 3;
-        c.image = [UIImage systemImageNamed:hit.source == XSHitPDF ? @"doc.richtext" : hit.source == XSHitHandwriting ? @"pencil.and.scribble" : @"textformat"];
+        c.image = [UIImage systemImageNamed:SourceSymbol(hit.source)];
     }
     cell.contentConfiguration = c;
     cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;

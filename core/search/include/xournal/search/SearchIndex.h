@@ -1,9 +1,10 @@
 #pragma once
 
 // The library's full-text index: for every note its pages' typed texts, which page of its background PDF each page
-// shows and its handwriting key; the PDFs' texts by PDF; recognised handwriting by key (PageText.h). A note is read
-// again only when its file changed (size, date); a PDF's text is extracted once per PDF; a page's handwriting is
-// recognised once per key - so after the first time, a search reads nothing but what changed.
+// shows, its handwriting key and its pictures' key; the PDFs' texts by PDF; recognised handwriting and the text read in
+// pictures by key (PageText.h). A note is read again only when its file changed (size, date); a PDF's text is extracted
+// once per PDF; a page's handwriting and its pictures are recognised once per key - so after the first time, a search
+// reads nothing but what changed.
 //
 // The index is a cache: it is stored in the app's Caches folder (never in the library, never synced) and an index
 // that cannot be read is simply built again. Not thread-safe: the app keeps it on one serial queue.
@@ -18,7 +19,7 @@
 
 namespace xournal::search
 {
-    enum class Source : std::uint8_t { Text = 0, Pdf = 1, Handwriting = 2 };
+    enum class Source : std::uint8_t { Text = 0, Pdf = 1, Handwriting = 2, Picture = 3 };
 
     /// What says a file changed: its size and modification time (nanoseconds since 1970).
     struct FileStamp
@@ -32,7 +33,8 @@ namespace xournal::search
     {
         std::wstring text;      // typed texts
         int pdfPage = -1;       // the page of the note's PDF it shows (0-based), -1: none
-        std::uint64_t ink = 0;  // handwriting key, 0: nothing written
+        std::uint64_t ink = 0;      // handwriting key, 0: nothing written
+        std::uint64_t pictures = 0; // pictures' key, 0: no picture
     };
 
     struct IndexedNote
@@ -42,12 +44,13 @@ namespace xournal::search
         std::vector<IndexedPage> pages;
     };
 
-    /// A page whose handwriting is not recognised yet.
-    struct InkTask
+    /// A page whose handwriting (source Handwriting) or pictures (source Picture) are not recognised yet.
+    struct RecognitionTask
     {
         std::string note;
         int page = 0;
-        std::uint64_t ink = 0;
+        Source source = Source::Handwriting;
+        std::uint64_t key = 0;
     };
 
     struct SearchHit
@@ -72,16 +75,18 @@ namespace xournal::search
         std::vector<std::string> PdfsWithoutText() const;
         void StorePdfText(std::string const& pdf, std::vector<std::wstring> const& pages);
 
-        /// Pages to recognise, each key once, in the notes' order (at most `limit`).
-        std::vector<InkTask> InkToRecognize(size_t limit = SIZE_MAX) const;
-        size_t InkPending() const;
-        bool HasHandwriting(std::uint64_t ink) const { return handwriting.count(ink) > 0; }
-        void StoreHandwriting(std::uint64_t ink, std::wstring const& text);
+        /// Pages to recognise, each key of each source once, in the notes' and pages' order (a page's handwriting before
+        /// its pictures), at most `limit`.
+        std::vector<RecognitionTask> ToRecognize(size_t limit = SIZE_MAX) const;
+        size_t RecognitionPending() const;
+        /// Whether a key's text is stored (handwriting or pictures).
+        bool HasRecognized(Source source, std::uint64_t key) const;
+        void StoreRecognized(Source source, std::uint64_t key, std::wstring const& text);
 
         /// Every page where the query occurs (one hit per page and source), notes in order, at most `limit`.
         std::vector<SearchHit> Find(std::wstring_view query, size_t limit = 500) const;
 
-        /// Drops PDF texts and handwriting no note refers to any more: the index stays as big as the library.
+        /// Drops PDF texts and recognised texts no note refers to any more: the index stays as big as the library.
         void Prune();
 
         std::string Serialize() const;
@@ -100,13 +105,18 @@ namespace xournal::search
             std::string pdf;
             std::vector<int> pdfPages;
             std::vector<std::uint64_t> ink;
+            std::vector<std::uint64_t> pictures;
             std::vector<Text> texts;
         };
+        using Recognized = std::unordered_map<std::uint64_t, Text>;
 
         static Text Make(std::wstring const& s);
+        Recognized& Of(Source source) { return source == Source::Picture ? pictureText : handwriting; }
+        Recognized const& Of(Source source) const { return source == Source::Picture ? pictureText : handwriting; }
 
         std::map<std::string, Note> notes;
         std::map<std::string, std::vector<Text>> pdfTexts;
-        std::unordered_map<std::uint64_t, Text> handwriting;
+        Recognized handwriting;
+        Recognized pictureText;
     };
 }

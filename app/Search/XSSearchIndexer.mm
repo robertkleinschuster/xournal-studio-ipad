@@ -2,6 +2,7 @@
 
 #import "XSHandwriting.h"
 #import "XSLibrary.h"
+#import "XSPictureText.h"
 
 #include "xournal/base/Text.h"
 #include "xournal/io/DocumentFile.h"
@@ -32,7 +33,7 @@ static NSString *NS(std::wstring const &s) { return [NSString stringWithUTF8Stri
 
 @implementation XSSearchIndexer {
     dispatch_queue_t _queue;          // owns _index (and everything below)
-    dispatch_queue_t _recognizer;     // Vision, one page at a time
+    dispatch_queue_t _recognizer;     // Vision, one page (its handwriting or its pictures) at a time
     std::unique_ptr<search::SearchIndex> _index;
     NSURL *_root, *_file;
     BOOL _recognizing, _paused;
@@ -53,7 +54,7 @@ static NSString *NS(std::wstring const &s) { return [NSString stringWithUTF8Stri
 - (instancetype)init {
     if ((self = [super init])) {
         _queue = dispatch_queue_create("search index", dispatch_queue_attr_make_with_qos_class(DISPATCH_QUEUE_SERIAL, QOS_CLASS_UTILITY, 0));
-        _recognizer = dispatch_queue_create("handwriting", dispatch_queue_attr_make_with_qos_class(DISPATCH_QUEUE_SERIAL, QOS_CLASS_BACKGROUND, 0));
+        _recognizer = dispatch_queue_create("recognition", dispatch_queue_attr_make_with_qos_class(DISPATCH_QUEUE_SERIAL, QOS_CLASS_BACKGROUND, 0));
         _root = XSLibrary.shared.root;
         NSURL *caches = [NSFileManager.defaultManager URLsForDirectory:NSCachesDirectory inDomains:NSUserDomainMask].firstObject;
         _file = [caches URLByAppendingPathComponent:@"SearchIndex.bin"];
@@ -189,23 +190,33 @@ static search::FileStamp StampOf(NSURL *url) {
     });
 }
 
-#pragma mark - Handwriting (one page at a time)
+#pragma mark - Handwriting and pictures (one page at a time)
+
+// On _recognizer: what the page's handwriting or pictures say, and the page's key for it now.
+static NSString *Recognize(xournal::XoppPage const &page, search::Source source, std::uint64_t &key) {
+    if (source == search::Source::Picture) {
+        key = search::PictureKey(page);
+        return [XSPictureText textOfPage:page];
+    }
+    key = search::InkKey(page);
+    return [XSHandwriting textOfPage:page];
+}
 
 // On _queue: the next page to recognise goes to the recognizer; its result comes back here.
 - (void)recognizeNext {
     if (_recognizing || _paused) return;
-    auto tasks = [self index].InkToRecognize(1);
+    auto tasks = [self index].ToRecognize(1);
     if (tasks.empty()) {
         if (_unsaved) [self save];
         dispatch_async(_recognizer, ^{ self->_open.reset(); self->_openURL = nil; });
         return;
     }
     _recognizing = YES;
-    search::InkTask task = tasks.front();
+    search::RecognitionTask task = tasks.front();
     NSURL *url = [self absolute:[NSString stringWithUTF8String:task.note.c_str()]];
     dispatch_async(_recognizer, ^{
         NSString *text = nil;
-        std::uint64_t key = task.ink;
+        std::uint64_t key = task.key;
         try {
             auto stamp = StampOf(url);
             if (!self->_open || ![self->_openURL isEqual:url] || !(self->_openStamp == stamp)) {
@@ -216,18 +227,17 @@ static search::FileStamp StampOf(NSURL *url) {
             }
             auto &doc = self->_open;
             if ((size_t)task.page < doc->Pages().size()) {
-                auto const &page = *doc->Pages()[(size_t)task.page];
-                key = search::InkKey(page);   // the file may have changed since it was indexed
-                text = [XSHandwriting textOfPage:page];
+                // the key again: the file may have changed since it was indexed
+                text = Recognize(*doc->Pages()[(size_t)task.page], task.source, key);
             }
         } catch (std::exception const &e) {
-            NSLog(@"search: handwriting of %@: %s", url.lastPathComponent, e.what());
+            NSLog(@"search: recognising %@: %s", url.lastPathComponent, e.what());
         }
         dispatch_async(self->_queue, ^{
             self->_recognizing = NO;
             // a failure is stored as nothing legible: it is tried again only when the page changes
-            [self index].StoreHandwriting(task.ink, key == task.ink ? FromUtf8((text ?: @"").UTF8String) : std::wstring());
-            if (key != task.ink) [self indexNote:url];
+            [self index].StoreRecognized(task.source, task.key, key == task.key ? FromUtf8((text ?: @"").UTF8String) : std::wstring());
+            if (key != task.key) [self indexNote:url];
             if (++self->_unsaved >= kSaveEvery) [self save];
             [self changed];
             [self recognizeNext];
@@ -251,6 +261,16 @@ static search::FileStamp StampOf(NSURL *url) {
 
 #pragma mark - Searching
 
+static XSHitSource SourceOf(search::Source s) {
+    switch (s) {
+        case search::Source::Pdf: return XSHitPDF;
+        case search::Source::Handwriting: return XSHitHandwriting;
+        case search::Source::Picture: return XSHitPicture;
+        case search::Source::Text: break;
+    }
+    return XSHitText;
+}
+
 - (void)find:(NSString *)query done:(void (^)(NSArray<XSSearchHit *> *, NSInteger))done {
     std::wstring q = FromUtf8(query.UTF8String ?: "");
     dispatch_async(_queue, ^{
@@ -259,11 +279,11 @@ static search::FileStamp StampOf(NSURL *url) {
             XSSearchHit *hit = [XSSearchHit new];
             hit.url = [self absolute:[NSString stringWithUTF8String:h.note.c_str()]];
             hit.page = h.page;
-            hit.source = h.source == search::Source::Pdf ? XSHitPDF : h.source == search::Source::Handwriting ? XSHitHandwriting : XSHitText;
+            hit.source = SourceOf(h.source);
             hit.context = NS(h.context);
             [hits addObject:hit];
         }
-        NSInteger pending = (NSInteger)[self index].InkPending();
+        NSInteger pending = (NSInteger)[self index].RecognitionPending();
         dispatch_async(dispatch_get_main_queue(), ^{ done(hits, pending); });
     });
 }

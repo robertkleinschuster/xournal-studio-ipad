@@ -65,6 +65,20 @@ namespace xournal::search
         return any ? (h.value ? h.value : 1) : 0;
     }
 
+    std::uint64_t PictureKey(XoppPage const& page)
+    {
+        Hash h;
+        bool any = false;
+        h.Add(std::to_wstring(PictureRecognitionVersion));
+        for (auto const& image : page.Images().List())
+        {
+            if (image->Name() != L"image") continue;
+            any = true;
+            h.Add(image->Value());
+        }
+        return any ? (h.value ? h.value : 1) : 0;
+    }
+
     IndexedNote IndexNote(XoppDocument const& doc, FileStamp stamp, std::string pdfKey)
     {
         IndexedNote note;
@@ -72,7 +86,7 @@ namespace xournal::search
         note.pdf = doc.PdfPath() ? std::move(pdfKey) : std::string();
         for (auto const& page : doc.Pages())
         {
-            note.pages.push_back({ TypedText(*page), page->IsPdf() ? page->PdfPageIndex() : -1, InkKey(*page) });
+            note.pages.push_back({ TypedText(*page), page->IsPdf() ? page->PdfPageIndex() : -1, InkKey(*page), PictureKey(*page) });
         }
         return note;
     }
