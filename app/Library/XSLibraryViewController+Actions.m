@@ -34,6 +34,7 @@ static UTType *XoppType(void) {
         [UIAction actionWithTitle:@"PDF oder Notiz importieren…" image:[UIImage systemImageNamed:@"square.and.arrow.down"] identifier:nil handler:^(UIAction *a) {
             [weakSelf importFromFiles];
         }],
+        [self pictureNoteMenu],
     ]];
 }
 
@@ -74,8 +75,17 @@ static UTType *XoppType(void) {
         UIAction *trash = [UIAction actionWithTitle:@"Löschen" image:[UIImage systemImageNamed:@"trash"] identifier:nil
                                             handler:^(UIAction *a) { [weakSelf trashItems:@[item]]; }];
         trash.attributes = UIMenuElementAttributesDestructive;
+        NSMutableArray *first = [NSMutableArray arrayWithObjects:rename, duplicate, move, star, nil];
+        if (item.kind == XSItemNote) {
+            [first addObject:[UIAction actionWithTitle:@"Teilen und exportieren …" image:[UIImage systemImageNamed:@"square.and.arrow.up"]
+                                            identifier:nil handler:^(UIAction *a) {
+                XSLibraryViewController *s = weakSelf;
+                NSIndexPath *ip = [s.source indexPathForItemIdentifier:item.url];
+                [s exportItem:item from:ip ? [s.grid cellForItemAtIndexPath:ip] : s.view];
+            }]];
+        }
         NSMutableArray *groups = [NSMutableArray arrayWithObject:[UIMenu menuWithTitle:@"" image:nil identifier:nil
-            options:UIMenuOptionsDisplayInline children:@[rename, duplicate, move, star]]];
+            options:UIMenuOptionsDisplayInline children:first]];
         NSArray *sync = [weakSelf syncMenuElementsFor:item];
         if (sync.count) [groups addObject:[UIMenu menuWithTitle:@"" image:nil identifier:nil options:UIMenuOptionsDisplayInline children:sync]];
         [groups addObject:trash];
@@ -169,7 +179,7 @@ static UTType *XoppType(void) {
         if (target.kind != XSItemFolder) return [[UICollectionViewDropProposal alloc] initWithDropOperation:UIDropOperationForbidden];
         return [[UICollectionViewDropProposal alloc] initWithDropOperation:UIDropOperationMove intent:UICollectionViewDropIntentInsertIntoDestinationIndexPath];
     }
-    BOOL files = [session hasItemsConformingToTypeIdentifiers:@[UTTypePDF.identifier, XoppType().identifier]];
+    BOOL files = [session hasItemsConformingToTypeIdentifiers:@[UTTypePDF.identifier, XoppType().identifier, UTTypeImage.identifier]];
     return [[UICollectionViewDropProposal alloc] initWithDropOperation:files ? UIDropOperationCopy : UIDropOperationForbidden
         intent:target.kind == XSItemFolder ? UICollectionViewDropIntentInsertIntoDestinationIndexPath : UICollectionViewDropIntentUnspecified];
 }
@@ -179,9 +189,14 @@ static UTType *XoppType(void) {
     XSItem *target = ip ? self.items[[self.source itemIdentifierForIndexPath:ip]] : nil;
     NSURL *folder = target.kind == XSItemFolder ? target.url : self.folder;
     NSMutableArray<XSItem *> *local = [NSMutableArray new];
+    NSMutableArray<NSItemProvider *> *pictures = [NSMutableArray new];
     for (id<UICollectionViewDropItem> d in coordinator.items) {
         if ([d.dragItem.localObject isKindOfClass:XSItem.class]) { [local addObject:d.dragItem.localObject]; continue; }
         NSItemProvider *p = d.dragItem.itemProvider;
+        if (![p hasItemConformingToTypeIdentifier:UTTypePDF.identifier] && ![p hasItemConformingToTypeIdentifier:XoppType().identifier]) {
+            [pictures addObject:p];   // a picture becomes a note of its own
+            continue;
+        }
         NSString *type = [p hasItemConformingToTypeIdentifier:UTTypePDF.identifier] ? UTTypePDF.identifier : XoppType().identifier;
         __weak XSLibraryViewController *weakSelf = self;
         [p loadFileRepresentationForTypeIdentifier:type completionHandler:^(NSURL *url, NSError *error) {
@@ -191,6 +206,7 @@ static UTType *XoppType(void) {
             dispatch_async(dispatch_get_main_queue(), ^{ if (!copied) [weakSelf showError:e]; });
         }];
     }
+    if (pictures.count) [self makeNotesFromProviders:pictures in:folder];
     if (local.count && target.kind == XSItemFolder) {
         NSError *error = nil;
         [XSLibrary.shared move:local to:folder error:&error];

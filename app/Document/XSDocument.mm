@@ -1,6 +1,4 @@
-#import "XSDocument+Core.h"
-
-#include "XSInkStore.h"
+#import "XSDocument+Internal.h"
 
 #include "xournal/base/Error.h"
 #include "xournal/base/Text.h"
@@ -19,6 +17,7 @@
 
 NSNotificationName const XSDocumentPageDidChange = @"XSDocumentPageDidChange";
 NSString *const XSPageKey = @"page", *const XSRectKey = @"rect", *const XSAddedKey = @"added";
+NSNotificationName const XSDocumentPagesDidChange = @"XSDocumentPagesDidChange";
 
 static const NSTimeInterval kAutosaveDelay = 2;
 
@@ -59,10 +58,6 @@ static std::shared_ptr<xs::Picture> Decode(XmlElement const &e) {
 }
 
 @implementation XSDocument {
-    std::unique_ptr<XoppDocument> _doc;
-    std::vector<std::unique_ptr<xs::InkStore>> _ink;               // per page
-    std::vector<xs::PageRenderPtr> _render;                        // per page; null = to build
-    std::map<XmlElement const *, std::shared_ptr<xs::Picture>> _pictures;
     CGPDFDocumentRef _pdf;
     NSUInteger _changes, _saved;                                   // change counter, the one last saved
     dispatch_queue_t _writer;
@@ -129,8 +124,8 @@ static std::shared_ptr<xs::Picture> Decode(XmlElement const &e) {
         _undoManager = [NSUndoManager new];
         _undoManager.levelsOfUndo = 200;
         _writer = dispatch_queue_create("xournal.save", DISPATCH_QUEUE_SERIAL);
-        for (auto const &page : _doc->Pages()) [self attachInkTo:*page];
-        _render.resize(_doc->Pages().size());
+        _nextPageID = 1;
+        for (auto const &page : _doc->Pages()) _slots.push_back([self slotFor:*page]);
         if (_doc->PdfPath()) _pdf = CGPDFDocumentCreateWithURL((__bridge CFURLRef)[NSURL fileURLWithPath:
             [NSString stringWithUTF8String:_doc->PdfPath()->c_str()]]);
     }
@@ -140,22 +135,25 @@ static std::shared_ptr<xs::Picture> Decode(XmlElement const &e) {
 - (void)dealloc {
     [_autosave invalidate];
     if (_pdf) CGPDFDocumentRelease(_pdf);
-    for (size_t i = 0; i < _ink.size() && i < _doc->Pages().size(); i++) _doc->Pages()[i]->Ink().Detach();
+    for (auto const &page : _doc->Pages()) if (page->Ink().IsAttached()) page->Ink().Detach();
 }
 
 // The page's strokes that can be ink go into its store; PageInk keeps their elements for writing back.
-- (void)attachInkTo:(XoppPage &)page {
-    auto store = std::make_unique<xs::InkStore>();
+- (xs::PageSlotPtr)slotFor:(XoppPage &)page {
+    auto slot = std::make_shared<xs::PageSlot>();
+    slot->ink = std::make_unique<xs::InkStore>();
+    slot->id = _nextPageID++;
     std::vector<std::pair<StrokeId, XmlElementPtr>> attached;
     for (auto &record : page.Ink().ReadStrokes()) {
-        attached.push_back({store->AddFromFile(std::move(record.ink), *record.element), record.element});
+        attached.push_back({slot->ink->AddFromFile(std::move(record.ink), *record.element), record.element});
     }
-    page.Ink().Attach(*store, attached);
-    _ink.push_back(std::move(store));
+    page.Ink().Attach(*slot->ink, attached);
+    return slot;
 }
 
 - (NSInteger)pageCount { return (NSInteger)_doc->Pages().size(); }
 - (CGPDFDocumentRef)pdf { return _pdf; }
+- (NSInteger)pdfPageCount { return _pdf ? (NSInteger)CGPDFDocumentGetNumberOfPages(_pdf) : 0; }
 - (BOOL)hasUnsavedChanges { return _changes != _saved; }
 
 - (CGSize)sizeOfPage:(NSInteger)index {
@@ -163,10 +161,18 @@ static std::shared_ptr<xs::Picture> Decode(XmlElement const &e) {
     return CGSizeMake(p->Width(), p->Height());
 }
 
+- (uint64_t)idOfPage:(NSInteger)index { return _slots.at((size_t)index)->id; }
+- (NSUInteger)revisionOfPage:(NSInteger)index { return _slots.at((size_t)index)->revision; }
+
+- (NSInteger)indexOfPageID:(uint64_t)pageID {
+    for (size_t i = 0; i < _slots.size(); i++) if (_slots[i]->id == pageID) return (NSInteger)i;
+    return NSNotFound;
+}
+
 #pragma mark - Rendering
 
 - (xs::PageRenderPtr)renderOfPage:(NSInteger)index {
-    auto &cached = _render.at((size_t)index);
+    auto &cached = _slots.at((size_t)index)->render;
     if (cached) return cached;
     XoppPage &page = *_doc->Pages()[(size_t)index];
     auto r = std::make_shared<xs::PageRender>();
@@ -183,25 +189,37 @@ static std::shared_ptr<xs::Picture> Decode(XmlElement const &e) {
     for (auto const &e : page.DrawnStrokes()) {            // strokes ink can't hold (filled, dashed, ...), from the file
         if (auto shape = Strokes::ReadShape(*e)) r->strokes.push_back(*shape);
     }
-    auto const &store = *_ink[(size_t)index];
+    auto const &store = *_slots[(size_t)index]->ink;
     for (StrokeId id : store.Order()) r->strokes.push_back(store.Get(id).shape);
     for (auto const &e : page.Texts()) r->texts.push_back(XoppText::Read(*e));
     cached = r;
     return r;
 }
 
+- (void)releaseRenderOfPage:(NSInteger)index { _slots.at((size_t)index)->render = nullptr; }
+
 - (void)pageChanged:(NSInteger)index rect:(CGRect)rect added:(BOOL)added {
-    _render[(size_t)index] = nullptr;
+    auto &slot = *_slots.at((size_t)index);
+    slot.render = nullptr;
+    slot.revision++;
     _changes++;
     [self scheduleAutosave];
     [[NSNotificationCenter defaultCenter] postNotificationName:XSDocumentPageDidChange object:self
         userInfo:@{XSPageKey: @(index), XSRectKey: [NSValue valueWithCGRect:rect], XSAddedKey: @(added)}];
 }
 
+- (void)pagesChangedShowing:(NSInteger)index {
+    _changes++;
+    [self scheduleAutosave];
+    [[NSNotificationCenter defaultCenter] postNotificationName:XSDocumentPagesDidChange object:self userInfo:@{XSPageKey: @(index)}];
+}
+
 #pragma mark - Editing
+// Undo steps name their page by its identity: pages may have moved, been inserted or removed in between (the step
+// that removed a page is undone before any step on it, so the page is there again when it runs).
 
 - (BOOL)addStroke:(StrokeInk const &)ink toPage:(NSInteger)index {
-    auto &store = *_ink.at((size_t)index);
+    auto &store = *_slots.at((size_t)index)->ink;
     auto id = store.AddNew(ink);
     if (!id) return NO;
     StrokeId added = *id;
@@ -213,19 +231,22 @@ static std::shared_ptr<xs::Picture> Decode(XmlElement const &e) {
 - (void)registerUndoForAdded:(StrokeId)idValue page:(NSInteger)index {
     __weak XSDocument *weakSelf = self;
     StrokeId id = idValue;
+    uint64_t page = [self idOfPage:index];
     [_undoManager registerUndoWithTarget:self handler:^(XSDocument *target) {
-        [weakSelf eraseStrokes:{id} onPage:index];
+        XSDocument *s = weakSelf;
+        NSInteger now = [s indexOfPageID:page];
+        if (now != NSNotFound) [s eraseStrokes:{id} onPage:now];
     }];
     [_undoManager setActionName:@"Strich"];
 }
 
 - (std::vector<StrokeId>)strokesNear:(xournal::Point)point radius:(double)radius onPage:(NSInteger)index {
-    return _ink.at((size_t)index)->Near(point, radius);
+    return _slots.at((size_t)index)->ink->Near(point, radius);
 }
 
 - (void)eraseStrokes:(std::vector<StrokeId> const &)ids onPage:(NSInteger)index {
     if (ids.empty()) return;
-    auto &store = *_ink.at((size_t)index);
+    auto &store = *_slots.at((size_t)index)->ink;
     auto removed = std::make_shared<std::vector<XSRemoved>>();
     CGRect area = CGRectNull;
     for (StrokeId id : ids) {
@@ -234,8 +255,11 @@ static std::shared_ptr<xs::Picture> Decode(XmlElement const &e) {
         removed->push_back({id, std::move(entry), place});
     }
     __weak XSDocument *weakSelf = self;
+    uint64_t page = [self idOfPage:index];
     [_undoManager registerUndoWithTarget:self handler:^(XSDocument *target) {
-        [weakSelf restore:removed page:index];
+        XSDocument *s = weakSelf;
+        NSInteger now = [s indexOfPageID:page];
+        if (now != NSNotFound) [s restore:removed page:now];
     }];
     [_undoManager setActionName:@"Radieren"];
     [self pageChanged:index rect:area added:NO];
@@ -243,7 +267,7 @@ static std::shared_ptr<xs::Picture> Decode(XmlElement const &e) {
 
 // Puts erased strokes back at their places (in reverse: each index was taken after the ones before were removed).
 - (void)restore:(std::shared_ptr<std::vector<XSRemoved>>)removed page:(NSInteger)index {
-    auto &store = *_ink.at((size_t)index);
+    auto &store = *_slots.at((size_t)index)->ink;
     CGRect area = CGRectNull;
     std::vector<StrokeId> ids;
     for (auto it = removed->rbegin(); it != removed->rend(); ++it) {
@@ -252,22 +276,13 @@ static std::shared_ptr<xs::Picture> Decode(XmlElement const &e) {
         ids.push_back(it->id);
     }
     __weak XSDocument *weakSelf = self;
+    uint64_t page = [self idOfPage:index];
     [_undoManager registerUndoWithTarget:self handler:^(XSDocument *target) {
-        [weakSelf eraseStrokes:ids onPage:index];
+        XSDocument *s = weakSelf;
+        NSInteger now = [s indexOfPageID:page];
+        if (now != NSNotFound) [s eraseStrokes:ids onPage:now];
     }];
     [self pageChanged:index rect:area added:NO];
-}
-
-#pragma mark - Pages
-
-- (void)addPage {
-    auto const &last = _doc->Pages().back();
-    auto page = XoppPage::CreateGraph(last->Width(), last->Height());
-    _doc->Pages().push_back(page);
-    [self attachInkTo:*page];
-    _render.push_back(nullptr);
-    NSInteger index = self.pageCount - 1;
-    [self pageChanged:index rect:CGRectMake(0, 0, page->Width(), page->Height()) added:NO];
 }
 
 #pragma mark - Saving

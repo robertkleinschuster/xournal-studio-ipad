@@ -6,6 +6,8 @@
 
 typedef NS_ENUM(NSInteger, XSScope) { XSScopeFolder, XSScopeRecents, XSScopeFavorites };
 
+@class XSPicturePicker;
+
 @interface XSLibraryViewController () <UICollectionViewDelegate, UISearchResultsUpdating>
 @property (nonatomic) UICollectionView *grid;
 @property (nonatomic) UICollectionViewDiffableDataSource<NSString *, NSURL *> *source;
@@ -14,6 +16,7 @@ typedef NS_ENUM(NSInteger, XSScope) { XSScopeFolder, XSScopeRecents, XSScopeFavo
 @property (nonatomic) XSScope scope;
 @property (nonatomic, copy) NSString *query;
 @property (nonatomic) UIBarButtonItem *syncButton;
+@property (nonatomic) XSPicturePicker *picturePicker;   // while pictures are chosen (+Pictures)
 - (void)reload;
 - (void)showError:(NSError *)error;
 - (NSArray<XSItem *> *)selectedItems;
@@ -30,6 +33,16 @@ typedef NS_ENUM(NSInteger, XSScope) { XSScopeFolder, XSScopeRecents, XSScopeFavo
 - (void)trashItems:(NSArray<XSItem *> *)items;
 - (void)importFromFiles;
 - (void)setupDragAndDrop;
+@end
+
+// pictures as new notes and exporting a note live in +Pictures
+@interface XSLibraryViewController (Pictures)
+/// "Bild als Notiz" (Photos, Files, clipboard) for the folder shown.
+- (UIMenu *)pictureNoteMenu;
+/// Pictures dropped from another app become notes in `folder`.
+- (void)makeNotesFromProviders:(NSArray<NSItemProvider *> *)providers in:(NSURL *)folder;
+/// "Teilen und exportieren …" for a note of the grid.
+- (void)exportItem:(XSItem *)item from:(UIView *)source;
 @end
 
 // the git sync's button, menus and badges live in +Sync

@@ -1,9 +1,11 @@
-#import "XSEditorViewController.h"
+#import "XSEditorViewController+Private.h"
 
 #import "XSDocument+Core.h"
 #import "XSEditorViewController+Sync.h"
 #import "XSInkCanvas.h"
+#import "XSPageNavigator.h"
 #import "XSPageView.h"
+#import "XSSearchIndexer.h"
 #import "XSSyncCenter.h"
 #import "XSToolPalette.h"
 
@@ -39,25 +41,19 @@ static const double kEraserRadius = 4;   // page units, as the Windows app's def
 @end
 
 @implementation XSEditorViewController {
-    UIScrollView *_scroll;
-    XSDocumentView *_content;
-    XSToolPalette *_palette;
-    UILabel *_pageLabel;
-    NSMutableDictionary<NSNumber *, XSPageView *> *_pageViews;
-    NSArray<NSValue *> *_frames;   // each page's frame in the content, zoom 1
-    CGFloat _unit;                 // points per page unit at zoom 1
-    CGFloat _laidOutWidth;
     // the stroke being written
     XSInkCanvas *_canvas;
     XSPageView *_strokePage;
     UITouch *_strokeTouch;
     BOOL _erasing;
-    UIBarButtonItem *_undo, *_redo;
 }
 
-- (instancetype)initWithDocument:(XSDocument *)document {
+- (instancetype)initWithDocument:(XSDocument *)document { return [self initWithDocument:document page:-1]; }
+
+- (instancetype)initWithDocument:(XSDocument *)document page:(NSInteger)page {
     if ((self = [super initWithNibName:nil bundle:nil])) {
         _document = document;
+        _pendingPage = page >= 0 && page < document.pageCount ? page : -1;
         _pageViews = [NSMutableDictionary new];
         document.undoManager.groupsByEvent = NO;   // a stroke or an eraser drag is one step (grouped here)
         self.title = document.url.URLByDeletingPathExtension.lastPathComponent;
@@ -69,7 +65,6 @@ static const double kEraserRadius = 4;   // page units, as the Windows app's def
     [super viewDidLoad];
     self.view.backgroundColor = UIColor.secondarySystemBackgroundColor;
     _scroll = [[UIScrollView alloc] initWithFrame:self.view.bounds];
-    _scroll.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     _scroll.delegate = self;
     _scroll.minimumZoomScale = 1;
     _scroll.maximumZoomScale = 6;
@@ -114,21 +109,24 @@ static const double kEraserRadius = 4;   // page units, as the Windows app's def
     _redo = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"arrow.uturn.forward"] style:UIBarButtonItemStylePlain
                                             target:self action:@selector(redo)];
     _redo.accessibilityLabel = @"Wiederholen";
-    UIBarButtonItem *addPage = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"doc.badge.plus"] style:UIBarButtonItemStylePlain
-                                                               target:self action:@selector(addPage)];
-    addPage.accessibilityLabel = @"Seite anfügen";
-    self.navigationItem.rightBarButtonItems = @[addPage, _redo, _undo];
     self.navigationItem.largeTitleDisplayMode = UINavigationItemLargeTitleDisplayModeNever;
 
     NSNotificationCenter *nc = [NSNotificationCenter defaultCenter];
     [nc addObserver:self selector:@selector(documentChanged:) name:XSDocumentPageDidChange object:_document];
+    [nc addObserver:self selector:@selector(pagesChanged:) name:XSDocumentPagesDidChange object:_document];
     [nc addObserver:self selector:@selector(save) name:UIApplicationDidEnterBackgroundNotification object:nil];
     [nc addObserver:self selector:@selector(memoryWarning) name:UIApplicationDidReceiveMemoryWarningNotification object:nil];
     [nc addObserver:self selector:@selector(documentPulled:) name:XSSyncDidPullOpenDocument object:_document];
     [XSSyncCenter.shared documentOpened:_document];
     [self registerForTraitChanges:@[UITraitHorizontalSizeClass.class] withAction:@selector(applySizeClass)];
+    [self setupPictureDrop];
     [self applySizeClass];
     [self updateUndo];
+}
+
+- (void)viewDidAppear:(BOOL)animated {
+    [super viewDidAppear:animated];
+    [self becomeFirstResponder];   // Cmd-V pastes a picture (+Pictures)
 }
 
 - (void)viewWillDisappear:(BOOL)animated {
@@ -136,7 +134,9 @@ static const double kEraserRadius = 4;   // page units, as the Windows app's def
     BOOL closing = self.isMovingFromParentViewController;
     XSDocument *doc = _document;
     [self saveThen:^{
-        if (closing) [XSSyncCenter.shared documentClosed:doc];   // closed and saved: its workspace syncs
+        if (!closing) return;
+        [XSSyncCenter.shared documentClosed:doc];   // closed and saved: its workspace syncs
+        [XSSearchIndexer.shared noteChanged:doc.url];   // and its new pages are read for the search
     }];
 }
 
@@ -166,18 +166,52 @@ static const double kEraserRadius = 4;   // page units, as the Windows app's def
 - (void)applySizeClass {
     BOOL edit = [self editable];
     _palette.hidden = !edit;
-    self.navigationItem.rightBarButtonItems = edit ? self.navigationItem.rightBarButtonItems : @[];
     if (!edit) [self cancelStroke];
+    [self configureBars];
+    [self layoutSidebar];
+    [self.view setNeedsLayout];
 }
 
 #pragma mark - Layout
 
 - (void)viewDidLayoutSubviews {
     [super viewDidLayoutSubviews];
+    CGRect frame = self.view.bounds;
+    frame.size.width -= [self sidebarWidth];
+    if (!CGRectEqualToRect(_scroll.frame, frame)) _scroll.frame = frame;
     CGFloat width = _scroll.bounds.size.width - _scroll.adjustedContentInset.left - _scroll.adjustedContentInset.right;
     if (width <= 0 || width == _laidOutWidth) return;
+    NSInteger keep = _pendingPage >= 0 ? _pendingPage : _currentPage;
     _laidOutWidth = width;
     [self layoutPages:width];
+    if (_frames.count) {
+        [self goToPage:keep animated:NO];   // the page in sight stays in sight (or the one asked for)
+        _pendingPage = -1;
+    }
+}
+
+- (void)relayout {
+    _laidOutWidth = 0;
+    [self.view setNeedsLayout];
+    [self.view layoutIfNeeded];
+}
+
+- (CGRect)frameOfPage:(NSInteger)index {
+    if (index < 0 || index >= (NSInteger)_frames.count) return CGRectNull;
+    CGRect f = _frames[(NSUInteger)index].CGRectValue;
+    CGFloat z = _scroll.zoomScale;
+    return CGRectMake(f.origin.x * z, f.origin.y * z, f.size.width * z, f.size.height * z);
+}
+
+- (void)goToPage:(NSInteger)index animated:(BOOL)animated {
+    CGRect f = [self frameOfPage:MAX(0, MIN(index, (NSInteger)_frames.count - 1))];
+    if (CGRectIsNull(f)) return;
+    CGFloat top = -_scroll.adjustedContentInset.top;
+    CGFloat maxY = MAX(top, _scroll.contentSize.height - _scroll.bounds.size.height + _scroll.adjustedContentInset.bottom);
+    CGFloat y = MIN(MAX(top, f.origin.y - kGap * _scroll.zoomScale + top), maxY);
+    [_scroll setContentOffset:CGPointMake(_scroll.contentOffset.x, y) animated:animated];
+    _currentPage = index;
+    [self updateVisiblePages];
 }
 
 // Pages fit the width (the widest page; a margin for the palette in regular width), stacked with gaps.
@@ -235,8 +269,14 @@ static const double kEraserRadius = 4;   // page units, as the Windows app's def
         [_pageViews[k] removeFromSuperview];
         [_pageViews removeObjectForKey:k];
     }
-    if (current >= 0) _pageLabel.text = [NSString stringWithFormat:@"Seite %ld / %ld", (long)current + 1, (long)_document.pageCount];
+    if (current >= 0) {
+        _currentPage = current;
+        if (_navigator && _navigator.currentPage != current) _navigator.currentPage = current;
+        _pageLabel.text = [NSString stringWithFormat:@"Seite %ld / %ld", (long)current + 1, (long)_document.pageCount];
+    }
 }
+
+- (NSInteger)currentPage { return _currentPage; }
 
 - (UIView *)viewForZoomingInScrollView:(UIScrollView *)scrollView { return _content; }
 - (void)scrollViewDidScroll:(UIScrollView *)scrollView { [self updateVisiblePages]; }
@@ -333,13 +373,13 @@ static const double kEraserRadius = 4;   // page units, as the Windows app's def
 - (void)undo { if (_document.undoManager.canUndo) [_document.undoManager undo]; [self updateUndo]; }
 - (void)redo { if (_document.undoManager.canRedo) [_document.undoManager redo]; [self updateUndo]; }
 
-- (void)addPage {
-    [_document addPage];
-    _laidOutWidth = 0;
-    [self.view setNeedsLayout];
-    [self.view layoutIfNeeded];
-    CGRect last = _frames.lastObject.CGRectValue;
-    [_scroll scrollRectToVisible:[_content convertRect:last toView:_scroll] animated:YES];
+// Pages were inserted, removed or moved (navigator, undo): laid out again, the page concerned in sight.
+- (void)pagesChanged:(NSNotification *)n {
+    [self cancelStroke];
+    NSInteger show = [n.userInfo[XSPageKey] integerValue];
+    [self relayout];
+    [self goToPage:show animated:NO];
+    [self updateUndo];
 }
 
 @end

@@ -14,6 +14,15 @@ NS_ASSUME_NONNULL_BEGIN
 /// incrementally).
 extern NSNotificationName const XSDocumentPageDidChange;
 extern NSString *const XSPageKey, *const XSRectKey, *const XSAddedKey;
+/// Posted on the main thread when pages were inserted, removed or moved (the editor lays them out again). userInfo:
+/// XSPageKey - the page to show (the one inserted, moved, or the one after a removed page).
+extern NSNotificationName const XSDocumentPagesDidChange;
+
+/// What a new page shows (the page navigator's "Seite einfügen").
+typedef NS_ENUM(NSInteger, XSNewPage) {
+    XSNewPageBlank,        // the document's ruling (its last ruled page's), the model page's size
+    XSNewPageSameRuling,   // the model page's background exactly (also a PDF page or a picture)
+};
 
 @interface XSDocument : NSObject
 
@@ -33,7 +42,16 @@ extern NSString *const XSPageKey, *const XSRectKey, *const XSAddedKey;
 /// The background PDF (nil: none or missing).
 @property (nonatomic, readonly, nullable) CGPDFDocumentRef pdf;
 
+/// Pages of the background PDF (0: none or missing).
+@property (nonatomic, readonly) NSInteger pdfPageCount;
+
 - (CGSize)sizeOfPage:(NSInteger)index;
+/// A page's identity: stays with the page when pages move (thumbnails, undo).
+- (uint64_t)idOfPage:(NSInteger)index;
+/// The page with that identity now, NSNotFound when it is not in the document (removed).
+- (NSInteger)indexOfPageID:(uint64_t)pageID;
+/// Counts the page's changes (a thumbnail of an older revision is out of date).
+- (NSUInteger)revisionOfPage:(NSInteger)index;
 
 /// Saves now if anything changed (async; the completion runs on the main thread). While held for a sync the save
 /// waits for -releaseSyncHold (the completion with it).
@@ -51,9 +69,29 @@ extern NSString *const XSPageKey, *const XSRectKey, *const XSAddedKey;
 - (BOOL)writeCopyTo:(NSURL *)url error:(NSError **)error;
 /// The file moved (renamed in the library while open).
 - (void)setURL:(NSURL *)url;
-/// Appends a graph page of the last page's size.
-- (void)addPage;
 
+@end
+
+/// Page edits (XSDocument+Pages.mm), each one undo step.
+@interface XSDocument (Pages)
+/// Inserts a new page so that it becomes page `index`, made like page `model`.
+- (void)insertPage:(XSNewPage)kind like:(NSInteger)model at:(NSInteger)index;
+/// Inserts a page showing page `pdfPage` (0-based) of the background PDF, its size.
+- (void)insertPDFPage:(NSInteger)pdfPage at:(NSInteger)index;
+/// Moves page `from` so that it becomes page `to`.
+- (void)movePageFrom:(NSInteger)from to:(NSInteger)to;
+/// Removes a page with everything on it; NO for the only page.
+- (BOOL)deletePage:(NSInteger)index;
+@end
+
+/// Pictures (XSDocument+Pictures.mm).
+@interface XSDocument (Pictures)
+/// Writes a new note with one page showing a picture (encoded data, PNG or JPEG): the page has the picture's
+/// proportions and fits into A4 (portrait or landscape as the picture), plain white, the picture covering it.
++ (BOOL)createNoteAt:(NSURL *)url withPicture:(NSData *)data pixelSize:(CGSize)pixels error:(NSError **)error;
+/// Puts a picture (encoded PNG/JPEG data of that many pixels) on a page, covering `bounds` (page units), on top
+/// (undoable).
+- (void)addPicture:(NSData *)data pixelSize:(CGSize)pixels bounds:(CGRect)bounds toPage:(NSInteger)index;
 @end
 
 NS_ASSUME_NONNULL_END

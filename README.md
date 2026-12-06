@@ -11,6 +11,9 @@ built on a C++ core that started as the Windows app's and is now this app's own.
 - **The app is the file management:** its own library of folders and notes - new, rename in place, duplicate, move,
   delete with undo, favorites, recents, search, thumbnails, import - with the Files app only as a bridge
   ([docs/library.md](docs/library.md)).
+- **Never leave the app:** page navigator, full screen, vector PDF export and the share sheet, pictures from Photos,
+  Files and the clipboard, full-text search across the library - typed text, PDF text and handwriting recognised on
+  the device ([docs/documents.md](docs/documents.md)).
 - **Git sync with the Windows app:** a library folder can be a git repository (e.g. on GitHub); it syncs on its own -
   same commits, same rebase, same conflict handling as Xournal Studio for Windows ([docs/git-sync.md](docs/git-sync.md)).
 - **Everything on the device;** installed and updated through a private development portal

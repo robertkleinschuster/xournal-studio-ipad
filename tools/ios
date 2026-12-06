@@ -35,7 +35,7 @@ plist_get() { python3 -I -c 'import plistlib,sys; d=plistlib.loads(sys.stdin.buf
 # --- compiling: one object per source, only when it or a header changed, JOBS at a time ---
 TARGET=(--no-default-config -target "arm64-apple-ios$MIN_IOS" -isysroot "$SDK")
 COMMON=(-O2 -g -Wall -Wextra -Wno-unused-parameter -fno-common
-        -I core/base/include -I core/model/include -I core/io/include -I core/git/include -I "$GIT2/include"
+        -I core/base/include -I core/model/include -I core/io/include -I core/search/include -I core/git/include -I "$GIT2/include"
         -I "$SDK/usr/include/libxml2")
 for d in $(find app -type d); do COMMON+=(-I "$d"); done
 CXXFLAGS=(-std=c++20 -nostdinc++ -isystem "$SDK/usr/include/c++/v1")

@@ -14,13 +14,19 @@ silent ([build.md](build.md)).
 ```
 app/App        main, app and scene delegate: the window, files handed to the app
 app/Library    the file management (XSLibrary), its grid and actions, thumbnails, folder picker, folder watcher
-app/Editor     the editor: scroll view of pages, tiled page views, the live ink canvas, the tool palette
+app/Editor     the editor: scroll view of pages, tiled page views, the live ink canvas, the tool palette; its
+               categories: page navigator + full screen (+Pages), pictures (+Pictures), bars + export (+Commands)
+app/Pages      the page navigator and its bounded page thumbnails (docs/documents.md)
+app/Export     PDF and portable .xopp export, the "Teilen und exportieren" sheet
+app/Import     pictures from Photos, Files, the clipboard, drag and drop (decoding and the format written)
+app/Search     full-text search: the index kept up to date, handwriting recognition (Vision), the results
 app/Render     XSPageRenderer: Core Graphics drawing of a page's render list (shared by editor and thumbnails)
 app/Document   XSDocument (open .xopp, ink stores, undo, autosave), XSInkStore (the core's InkView), XSRenderList
 app/Update     the optional update check against the portal and its banner
 app/Sync       the git sync: when (XSSyncCenter), the core's calls (XSGitBridge), setup and details sheets
-core/          the C++ core: base (errors, log, text, paths), model (the .xopp document), io (gzip, files, XML),
-               git (the sync on libgit2, docs/git-sync.md)
+core/          the C++ core: base (errors, log, text, paths, a bounded cache), model (the .xopp document, page
+               edits, page ranges, portable copies, picture placement), io (gzip, files, XML), search (matching,
+               page texts, the full-text index), git (the sync on libgit2, docs/git-sync.md)
 ```
 
 Dependencies point downwards only: Library and Editor use Document and Render; Document uses the core; nothing in the

@@ -11,6 +11,8 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, readonly) NSURL *folder;
 /// Opens a note (or a PDF: its new note) in the editor.
 - (void)openURL:(NSURL *)url;
+/// Opens a note at a page (a search hit; -1: where it starts).
+- (void)openURL:(NSURL *)url page:(NSInteger)page;
 /// A file from outside (share sheet, Files): asks for the folder in the app's own picker, copies it there, opens it.
 - (void)importFromOutside:(NSArray<NSURL *> *)urls;
 @end

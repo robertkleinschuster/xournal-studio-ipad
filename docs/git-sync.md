@@ -113,6 +113,14 @@ the iPad offers its three answers to a note changed on two devices, for all conf
 
 The result is pushed like any sync - the Windows app sees an ordinary linear history with the copy as a new file.
 
+## What is not synced
+
+Only the library's files are a workspace's content. What the app keeps for itself lives outside it, in the app's
+Caches and Application Support: thumbnails, the full-text search index (`Caches/SearchIndex.bin`), exports
+(`Caches/Export`, removed at the next export and at launch) and the trash. An export enters the workspace only when
+the user saves it into a library folder ("In der Bibliothek sichern …"); a picture put on a page is part of the note
+(an `<image>` element), so it syncs with the note and adds no file ([documents.md](documents.md)).
+
 ## Errors
 
 Plain German, from the failure's kind (`SyncError::Kind`, never guessed from a text): no connection ("Keine Verbindung

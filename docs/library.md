@@ -26,8 +26,10 @@ directly on a plain folder tree in the app's container - fast, and the same ever
 | Move | "Verschieben nach…" (the app's own folder list), or drag and drop onto a folder |
 | Select several | "Auswählen": move or delete them together |
 | Delete | into the app's own trash (outside the library, never synced), with "Widerrufen" |
-| Search | the whole library, by name (title), case and accents ignored |
+| Search | the whole library: names (title) and contents - typed texts, PDF text, handwriting - case and accents ignored; a content hit opens the note at its page ([documents.md](documents.md)) |
 | Import | the share sheet ("In Xournal Studio öffnen") and other apps' files: the app asks for the target folder in its own picker and copies the file there; drag and drop from other apps into a folder; "+" -> "PDF oder Notiz importieren…" into the folder shown |
+| Pictures | "+" -> "Bild als neue Notiz" (Fotos, Dateien, Zwischenablage), or pictures dropped from another app: a note of the picture |
+| Export | a note's menu -> "Teilen und exportieren …" (PDF or .xopp; share sheet, Files, a library folder) |
 | PDF | opening a PDF makes a new note for it, named after it, next to it (as the Windows app opens a PDF as a new document) |
 
 Rules, as on Windows: everything is shown as it is (only hidden files - a leading dot - are not); nothing is renamed,

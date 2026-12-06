@@ -25,16 +25,20 @@ Everything on the device - no item depends on the Mac or the tailnet.
 - Open: `BGTaskScheduler` (needs its entitlement/registration), `Discard` ("Änderungen verwerfen"), an end-to-end push
   check against a real GitHub repository with the user's token.
 
+## Milestone 3b: document features (done)
+
+[documents.md](documents.md): page navigator (thumbnails, go to page, insert / move / delete with undo) and full
+screen; export without leaving the app (vector PDF of all pages, the page in sight or a range; the note as .xopp with
+its PDF; share sheet, "In Dateien sichern", "In der Bibliothek sichern"); pictures onto a page or as a new note
+(Photos, Files, clipboard, drag and drop); full-text search across the library (typed texts, PDF text, handwriting
+recognised on the device, cached per page). Open: checking the editing side (sidebar, insert/move/delete, pictures,
+drag and drop, Cmd-V) and Vision's quality on real handwriting on the iPad; OCR of pictures as a fourth search source.
+
 ## Then
 
 - Measuring on the iPad: frame time of the live stroke and of tile rendering, memory of large documents
   (os_signpost + an in-app debug overlay, since Instruments needs Xcode).
 - Exact eraser (cut strokes at the eraser's circle, as the Windows app), lasso selection: move, scale, copy, delete.
-- Page navigator (thumbnails of the pages, go to page, insert/move/delete pages), full screen without the bars.
-- Export without leaving the app: PDF (the Windows app's `PdfExport` once the pdf module is portable - it uses qpdf,
-  which builds for iOS), share sheet for .xopp and PDF.
-- Import of pictures (a note with the picture, or onto the current page), paste.
-- Full-text search: PDF text (PDFKit) and the notes' typed texts; handwriting recognition on the device (Vision).
 - Text tool, shapes (lines, rectangles, circles, arrows - the circuit diagrams).
 - Pencil hover and tilt-shaded pencil tool; palm rejection settings; finger drawing toggle.
 - iPhone: light editing (a finger highlighter, quick notes) by enabling the editor in compact width.

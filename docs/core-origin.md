@@ -25,7 +25,9 @@ by sharing source.
 | `tests/core` | the unit tests of the parts above (no PDF, UI or Windows service tests) | `TempFolder` named from `std::random_device`; `.native()` -> `.wstring()`; one expectation dropped: a differently-cased file name is a different file on iOS (case-sensitive file system), so `Uses(dir/"LECTURE.pdf")` is not expected to match `lecture.pdf` |
 | `tests/examples` | the two example notebooks with their PDFs | - |
 
-Not taken: `pdf`, `pdftext`, `search`, `import`, `services` and the Windows UI. `core/git` (milestone 2) is a port of
+Not taken: `pdf`, `pdftext`, `search`, `import`, `services` and the Windows UI. `core/search` (milestone 3b) is this
+app's own (Core Foundation folding, a persistent index; the Windows module is built on Windows' NLS, InkAnalyzer and
+OCR); the PDF export uses Core Graphics instead of the Windows app's qpdf-based `PdfExport` ([documents.md](documents.md)). `core/git` (milestone 2) is a port of
 `services/git` at the same commit - `GitSync`, `Upstream`, `SyncStatus`, `LibGit2`, the Credential Manager's target
 names - with iPad additions (setup, conflict resolution, per-item state); what was matched, and how, is in
 [git-sync.md](git-sync.md). `Discard` was not ported.

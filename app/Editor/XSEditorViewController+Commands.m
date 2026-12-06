@@ -1,0 +1,55 @@
+// The editor's bars: undo/redo, "+" (append a page, pictures), the page navigator, export/share, full screen. Regular
+// width writes; compact width (iPhone) views - it keeps the navigator (to go to a page), export and full screen.
+#import "XSEditorViewController+Private.h"
+
+#import "XSExportSheet.h"
+
+@implementation XSEditorViewController (Commands)
+
+- (UIBarButtonItem *)item:(NSString *)symbol title:(NSString *)title action:(SEL)action {
+    UIBarButtonItem *b = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:symbol] style:UIBarButtonItemStylePlain
+                                                         target:self action:action];
+    b.title = title;               // names the item where the bar folds it into its overflow menu
+    b.accessibilityLabel = title;
+    return b;
+}
+
+- (void)configureBars {
+    UIBarButtonItem *share = [self item:@"square.and.arrow.up" title:@"Teilen und exportieren" action:@selector(shareNote:)];
+    UIBarButtonItem *pages = [self item:@"rectangle.portrait.on.rectangle.portrait" title:@"Seitenübersicht" action:@selector(showNavigator)];
+    UIBarButtonItem *full = [self item:@"arrow.up.left.and.arrow.down.right" title:@"Vollbild" action:@selector(toggleFullScreen)];
+    self.navigationItem.leftItemsSupplementBackButton = YES;
+    self.navigationItem.leftBarButtonItems = @[full];
+    if (![self editable]) {
+        self.navigationItem.rightBarButtonItems = @[share, pages];
+        return;
+    }
+    __weak XSEditorViewController *weakSelf = self;
+    UIAction *append = [UIAction actionWithTitle:@"Seite anfügen" image:[UIImage systemImageNamed:@"doc.badge.plus"] identifier:nil
+                                         handler:^(UIAction *a) { [weakSelf appendPage]; }];
+    UIMenu *add = [UIMenu menuWithChildren:@[append, [self pictureMenu]]];
+    UIBarButtonItem *plus = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"plus"] menu:add];
+    plus.title = @"Einfügen";
+    plus.accessibilityLabel = @"Einfügen";
+    self.navigationItem.rightBarButtonItems = @[share, pages, plus, _redo, _undo];
+}
+
+- (void)appendPage {
+    XSDocument *doc = self.document;
+    [doc insertPage:XSNewPageBlank like:doc.pageCount - 1 at:doc.pageCount];
+}
+
+- (void)shareNote:(UIBarButtonItem *)sender {
+    XSDocument *doc = self.document;
+    __weak XSEditorViewController *weakSelf = self;
+    // the note is exported from its file: saved first, so the export has everything written so far
+    [doc saveWithCompletion:^(BOOL ok) {
+        XSEditorViewController *s = weakSelf;
+        if (!s || s.presentedViewController) return;
+        UIViewController *sheet = [XSExportSheet sheetForNote:doc.url currentPage:s.currentPage pageCount:doc.pageCount];
+        sheet.popoverPresentationController.barButtonItem = sender;
+        [s presentViewController:sheet animated:YES completion:nil];
+    }];
+}
+
+@end

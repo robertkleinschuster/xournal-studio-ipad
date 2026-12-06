@@ -3,6 +3,7 @@
 #import "XSDocument.h"
 #import "XSEditorViewController.h"
 #import "XSFolderPicker.h"
+#import "XSSearchResultsViewController.h"
 #import "XSSyncCenter.h"
 #import "XSToast.h"
 #import "XSUpdateBanner.h"
@@ -10,8 +11,12 @@
 
 static NSString *const kSortKey = @"sort";
 
+@interface XSLibraryViewController () <XSSearchResultsDelegate>
+@end
+
 @implementation XSLibraryViewController {
     UISegmentedControl *_scopes;
+    XSSearchResultsViewController *_results;
     UIBarButtonItem *_select, *_moveSelected, *_trashSelected;
     XSUpdateBanner *_banner;
 }
@@ -70,10 +75,13 @@ static NSString *const kSortKey = @"sort";
     }];
     [self setupDragAndDrop];
 
-    UISearchController *search = [[UISearchController alloc] initWithSearchResultsController:nil];
+    _results = [XSSearchResultsViewController new];
+    _results.delegate = self;
+    UISearchController *search = [[UISearchController alloc] initWithSearchResultsController:_results];
     search.searchResultsUpdater = self;
-    search.obscuresBackgroundDuringPresentation = NO;
-    search.searchBar.placeholder = @"In der ganzen Bibliothek suchen";
+    search.showsSearchResultsController = YES;
+    search.searchBar.placeholder = @"Bibliothek durchsuchen: Titel, Text, Handschrift";
+    self.definesPresentationContext = YES;
     self.navigationItem.searchController = search;
     self.navigationItem.hidesSearchBarWhenScrolling = NO;
 
@@ -147,11 +155,19 @@ static NSString *const kSortKey = @"sort";
     _grid.backgroundView = [[UIContentUnavailableView alloc] initWithConfiguration:c];
 }
 
+// The search shows its own results (titles and contents, XSSearchResultsViewController); the grid stays as it is.
 - (void)updateSearchResultsForSearchController:(UISearchController *)searchController {
-    NSString *q = [searchController.searchBar.text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
-    if ([q isEqualToString:self.query ?: @""]) return;
-    self.query = q;
-    [self reload];
+    _results.query = [searchController.searchBar.text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
+}
+
+- (void)openSearchResult:(NSURL *)url page:(NSInteger)page {
+    XSItem *item = [XSLibrary.shared itemAt:url];
+    if (!item) { [XSToast show:@"Diese Notiz gibt es nicht mehr." in:self.view action:nil handler:nil]; return; }
+    if (item.kind == XSItemFolder) {
+        [self.navigationController pushViewController:[[XSLibraryViewController alloc] initWithFolder:url] animated:YES];
+        return;
+    }
+    [self openURL:url page:page];
 }
 
 - (NSArray<XSItem *> *)selectedItems {
@@ -179,7 +195,9 @@ static NSString *const kSortKey = @"sort";
 
 - (void)collectionView:(UICollectionView *)cv didDeselectItemAtIndexPath:(NSIndexPath *)ip { [self updateSelectionBar]; }
 
-- (void)openURL:(NSURL *)url {
+- (void)openURL:(NSURL *)url { [self openURL:url page:-1]; }
+
+- (void)openURL:(NSURL *)url page:(NSInteger)page {
     NSError *error = nil;
     NSString *ext = url.pathExtension.lowercaseString;
     if ([ext isEqualToString:@"pdf"]) {
@@ -192,7 +210,7 @@ static NSString *const kSortKey = @"sort";
     XSDocument *doc = [XSDocument openURL:url error:&error];
     if (!doc) { [self showError:error]; return; }
     [XSLibrary.shared noteOpened:url];
-    [self.navigationController pushViewController:[[XSEditorViewController alloc] initWithDocument:doc] animated:YES];
+    [self.navigationController pushViewController:[[XSEditorViewController alloc] initWithDocument:doc page:page] animated:YES];
 }
 
 - (void)showError:(NSError *)error {

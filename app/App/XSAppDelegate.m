@@ -1,5 +1,6 @@
 #import "XSAppDelegate.h"
 
+#import "XSExporter.h"
 #import "XSSyncCenter.h"
 #import "XSUpdateCheck.h"
 
@@ -8,6 +9,7 @@
 - (BOOL)application:(UIApplication *)application didFinishLaunchingWithOptions:(NSDictionary *)launchOptions {
     [XSUpdateCheck start];   // optional: without the portal nothing happens
     [XSSyncCenter.shared start];   // the library's git workspaces: sync now and on the app's life cycle
+    [XSExporter removeOldExports];   // what earlier shares left in Caches/Export
     return YES;
 }
 

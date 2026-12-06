@@ -51,6 +51,8 @@ extern NSNotificationName const XSLibraryDidChange;
 /// Copies a file from outside (share sheet, import, drag and drop) into folder; a PDF also gets its note.
 /// Returns the note to open (or the copied file).
 - (nullable NSURL *)import:(NSURL *)source into:(NSURL *)folder error:(NSError **)error;
+/// Copies a file (an export) into a folder of the library under a free name; nothing else happens with it.
+- (nullable NSURL *)saveCopyOf:(NSURL *)file into:(NSURL *)folder error:(NSError **)error;
 /// The note for a PDF in the library: a new one next to it, named after it.
 - (nullable NSURL *)noteForPDF:(NSURL *)pdf error:(NSError **)error;
 

@@ -316,6 +316,13 @@ static NSError *Fail(NSString *text) {
     return note;
 }
 
+- (nullable NSURL *)saveCopyOf:(NSURL *)file into:(NSURL *)folder error:(NSError **)error {
+    NSURL *to = [self freeURLIn:folder name:file.URLByDeletingPathExtension.lastPathComponent extension:file.pathExtension];
+    if (![self coordinateMove:file to:to copy:YES error:error]) return nil;
+    [self changed];
+    return to;
+}
+
 - (nullable NSURL *)import:(NSURL *)source into:(NSURL *)folder error:(NSError **)error {
     BOOL scoped = [source startAccessingSecurityScopedResource];
     NSURL *to = [self freeURLIn:folder name:source.URLByDeletingPathExtension.lastPathComponent extension:source.pathExtension];
