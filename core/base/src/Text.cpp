@@ -1,7 +1,5 @@
 #include "xournal/base/Text.h"
 
-#include <cwctype>
-
 namespace xournal
 {
     bool StartsWithIgnoreCase(std::wstring_view text, std::wstring_view prefix)
@@ -9,9 +7,19 @@ namespace xournal
         return text.size() >= prefix.size() && EqualsIgnoreCase(text.substr(0, prefix.size()), prefix);
     }
 
+    // Whitespace as Windows' iswspace (the UCRT: Unicode's space characters, CT_CTYPE1 C1_SPACE) - the same on every
+    // platform, so a line splits into the same words as on Windows. Apple's iswspace in the C locale knows only ASCII;
+    // a no-break space (U+00A0) in a todo.txt link would otherwise stay unescaped.
     bool IsSpace(wchar_t c)
     {
-        return std::iswspace(c) != 0;
+        switch (static_cast<char32_t>(c))
+        {
+        case 0x09: case 0x0A: case 0x0B: case 0x0C: case 0x0D: case 0x20: case 0x85: case 0xA0: case 0x1680:
+        case 0x2028: case 0x2029: case 0x202F: case 0x205F: case 0x3000:
+            return true;
+        default:
+            return c >= 0x2000 && c <= 0x200A;
+        }
     }
 
     std::wstring_view Trim(std::wstring_view text)

@@ -5,6 +5,7 @@
 #include <CoreFoundation/CoreFoundation.h>
 
 #include <memory>
+#include <utility>
 
 namespace xournal
 {
@@ -79,12 +80,11 @@ namespace xournal
         return out;
     }
 
-    std::wstring FromUtf8(std::string_view text)
+    namespace
     {
-        std::wstring out;
-        out.reserve(text.size());
-        size_t i = 0;
-        while (i < text.size())
+        // One UTF-8 sequence at text[i]: its character and length, or length 0 (not UTF-8: a bad lead or continuation
+        // byte, truncated, overlong, a surrogate or beyond U+10FFFF).
+        std::pair<char32_t, int> Decode(std::string_view text, size_t i)
         {
             auto b = static_cast<unsigned char>(text[i]);
             int length = b < 0x80 ? 1 : (b >> 5) == 0x6 ? 2 : (b >> 4) == 0xE ? 3 : (b >> 3) == 0x1E ? 4 : 0;
@@ -96,10 +96,37 @@ namespace xournal
                 ok = (n & 0xC0) == 0x80;
                 c = (c << 6) | (n & 0x3F);
             }
-            // overlong forms are invalid too
             ok = ok && Valid(c) && !(length == 2 && c < 0x80) && !(length == 3 && c < 0x800) && !(length == 4 && c < 0x10000);
-            out += static_cast<wchar_t>(ok ? c : Replacement);
-            i += ok ? length : 1;
+            return { c, ok ? length : 0 };
+        }
+    }
+
+    std::optional<std::wstring> FromUtf8Strict(std::string_view text)
+    {
+        std::wstring out;
+        out.reserve(text.size());
+        for (size_t i = 0; i < text.size();)
+        {
+            auto [c, length] = Decode(text, i);
+            if (length == 0)
+            {
+                return std::nullopt;
+            }
+            out += static_cast<wchar_t>(c);
+            i += length;
+        }
+        return out;
+    }
+
+    std::wstring FromUtf8(std::string_view text)
+    {
+        std::wstring out;
+        out.reserve(text.size());
+        for (size_t i = 0; i < text.size();)
+        {
+            auto [c, length] = Decode(text, i);
+            out += static_cast<wchar_t>(length ? c : Replacement);
+            i += length ? length : 1;
         }
         return out;
     }
@@ -117,6 +144,26 @@ namespace xournal
     }
 
     bool EqualsIgnoreCase(std::wstring_view a, std::wstring_view b) { return CompareIgnoreCase(a, b) == 0; }
+
+    int CompareNatural(std::wstring_view a, std::wstring_view b)
+    {
+        CFStr x = ToCF(a), y = ToCF(b);
+        if (!x || !y)
+        {
+            return a.compare(b) < 0 ? -1 : a.compare(b) > 0 ? 1 : 0;
+        }
+        // as Finder (NSString localizedStandardCompare:): numbers by value, case ignored, the user's locale
+        std::unique_ptr<std::remove_pointer_t<CFLocaleRef>, CFRelease_> locale(CFLocaleCopyCurrent());
+        CFComparisonResult r = CFStringCompareWithOptionsAndLocale(x.get(), y.get(), CFRangeMake(0, CFStringGetLength(x.get())),
+            kCFCompareCaseInsensitive | kCFCompareNumerically | kCFCompareLocalized, locale.get());
+        return r == kCFCompareLessThan ? -1 : r == kCFCompareGreaterThan ? 1 : 0;
+    }
+
+    bool IsLetter(wchar_t c)
+    {
+        auto u = static_cast<char32_t>(c);
+        return Valid(u) && CFCharacterSetIsLongCharacterMember(CFCharacterSetGetPredefined(kCFCharacterSetLetter), u);
+    }
 
     size_t GraphemeCount(std::wstring_view text)
     {

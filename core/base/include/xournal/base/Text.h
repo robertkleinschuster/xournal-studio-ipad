@@ -3,6 +3,7 @@
 // Text helpers the modules share: UTF-8 <-> UTF-16 (the XML tree and Windows use UTF-16, messages and logs UTF-8) and
 // the ordinal, case-insensitive comparison Windows uses for file names.
 
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -11,6 +12,9 @@ namespace xournal
 {
     std::string ToUtf8(std::wstring_view text);
     std::wstring FromUtf8(std::string_view text);
+    /// Strict UTF-8 (todo.txt's encoding, percent-encoded paths): nothing when the bytes are not UTF-8 - never guessed,
+    /// no replacement characters.
+    std::optional<std::wstring> FromUtf8Strict(std::string_view text);
 
     /// Equal as Windows compares file names (ordinal, ignoring case: CompareStringOrdinal).
     bool EqualsIgnoreCase(std::wstring_view a, std::wstring_view b);
@@ -28,6 +32,12 @@ namespace xournal
 
     /// The number of user-perceived characters (grapheme clusters) - what a text editor steps over.
     size_t GraphemeCount(std::wstring_view text);
+
+    /// Order as Finder and File Explorer sort names: numbers by value ("2" before "10"), case ignored; <0, 0, >0.
+    int CompareNatural(std::wstring_view a, std::wstring_view b);
+
+    /// A letter of any script (Unicode's letter categories).
+    bool IsLetter(wchar_t c);
 
     bool IsSpace(wchar_t c);
     std::wstring_view Trim(std::wstring_view text);
