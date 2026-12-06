@@ -12,6 +12,7 @@ NSNotificationName const XSSyncDidPullOpenDocument = @"XSSyncDidPullOpenDocument
 NSString *const XSSyncHandledKey = @"XSSyncHandled";
 
 static const NSTimeInterval kFirstRetry = 30, kLongestRetry = 15 * 60;
+static const NSTimeInterval kQuietBeforeSync = 5;   // syncSoon: after the last change
 
 typedef XSSyncOutcome *_Nullable (^XSSyncWork)(NSError **error);
 
@@ -29,6 +30,7 @@ static BOOL IsAtOrBelow(NSString *path, NSString *folder) {
     NSMutableDictionary<NSString *, NSNumber *> *_failures;   // failures in a row (the retry delay)
     NSMutableDictionary<NSString *, NSDate *> *_nextRetry;    // not before then after a failure (background runs too)
     NSMutableDictionary<NSString *, NSNumber *> *_retryGeneration;
+    NSMutableDictionary<NSString *, NSNumber *> *_soonGeneration;   // syncSoon: only the last change's timer syncs
     NSMutableDictionary<NSString *, NSMutableArray *> *_waiting;   // completions of the running sync of a workspace
     NSMutableDictionary<NSString *, NSMutableArray *> *_queued;    // completions of the run after it
     NSMutableSet<NSString *> *_syncing, *_again;
@@ -54,6 +56,7 @@ static BOOL IsAtOrBelow(NSString *path, NSString *folder) {
         _failures = [NSMutableDictionary new];
         _nextRetry = [NSMutableDictionary new];
         _retryGeneration = [NSMutableDictionary new];
+        _soonGeneration = [NSMutableDictionary new];
         _waiting = [NSMutableDictionary new];
         _queued = [NSMutableDictionary new];
         _syncing = [NSMutableSet new];
@@ -311,6 +314,19 @@ static NSError *DiscardError(NSString *text, NSError *_Nullable cause) {
             if (error) NSLog(@"discard %@: %@ (%@)", root.lastPathComponent, error.localizedDescription, error.userInfo[NSDebugDescriptionErrorKey]);
             completion(error ? nil : (token ?: [NSNull null]), error);
         });
+    });
+}
+
+- (void)performBetweenSyncs:(dispatch_block_t)work { dispatch_async(_queue, work); }
+
+- (void)syncSoon:(NSURL *)url {
+    NSString *root = [self workspaceOf:url];
+    if (!root) return;
+    NSNumber *generation = @(_soonGeneration[root].integerValue + 1);
+    _soonGeneration[root] = generation;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(kQuietBeforeSync * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        if (![self->_soonGeneration[root] isEqual:generation]) return;   // a later change waits on its own
+        [self run:root manual:NO work:nil completion:nil];
     });
 }
 

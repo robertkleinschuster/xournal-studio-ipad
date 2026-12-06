@@ -20,12 +20,14 @@ by sharing source.
 |---|---|---|
 | `core/base` | the headers `Error`, `Log`, `Text`, `Paths`, `Base64`, `Clock`; `Text.cpp` | Windows parts removed (`HRESULT` helpers, `<windows.h>`); `ErrorCode` is errno/OSStatus; `GraphemeCount` in `Text.h`; base64 and local time behind `Base64.h`/`Clock.h` |
 | `core/base/src` (Apple) | - | written for this app: `Error`, `Log`, `Paths` (POSIX), `TextApple` (CoreFoundation: case-insensitive compare, graphemes; `wchar_t` is UTF-32 here), `Base64` (Foundation), `Clock`; `Errno.h` |
-| `core/model` | all of it but `TodoTxt` | no platform API: base64, local time, grapheme counting through `base`; `temp_directory_path` instead of `GetTempPath`; `path.wstring()` instead of `native()`; `XoppDocument::Uses` through `Paths::IsAtOrBelow` |
+| `core/model` | all of it (`TodoTxt` in milestone 7) | no platform API: base64, local time, grapheme counting through `base`; `temp_directory_path` instead of `GetTempPath`; `path.wstring()` instead of `native()`; `XoppDocument::Uses` through `Paths::IsAtOrBelow` |
 | `core/io` | `Gzip`, `DocumentFile` and the headers | `Files` (POSIX write-then-rename, fsync) and `XmlText` (libxml2 reader, an exact XmlLite-compatible writer) written for this app |
 | `tests/core` | the unit tests of the parts above (no PDF, UI or Windows service tests) | `TempFolder` named from `std::random_device`; `.native()` -> `.wstring()`; one expectation dropped: a differently-cased file name is a different file on iOS (case-sensitive file system), so `Uses(dir/"LECTURE.pdf")` is not expected to match `lecture.pdf` |
 | `tests/examples` | the two example notebooks with their PDFs | - |
 
-Not taken: `pdf`, `pdftext`, `search`, `import`, `services` and the Windows UI. `core/search` (milestone 3b) is this
+Not taken: `pdf`, `pdftext`, `search`, `import`, `services` and the Windows UI - except `services/tasks` (`TaskFile`,
+`TaskRows`), ported in milestone 7 as `core/tasks` with its tests ([tasks.md](tasks.md); `TodoTxt`'s Windows calls
+replaced by `base/Text`'s `FromUtf8Strict`, `IsLetter`, `CompareNatural`). `core/search` (milestone 3b) is this
 app's own (Core Foundation folding, a persistent index; the Windows module is built on Windows' NLS, InkAnalyzer and
 OCR); the PDF export uses Core Graphics instead of the Windows app's qpdf-based `PdfExport` ([documents.md](documents.md)). `core/git` (milestone 2) is a port of
 `services/git` at the same commit - `GitSync`, `Upstream`, `SyncStatus`, `LibGit2`, the Credential Manager's target

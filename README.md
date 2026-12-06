@@ -18,6 +18,9 @@ built on a C++ core that started as the Windows app's and is now this app's own.
 - **Never leave the app:** page navigator, full screen, vector PDF export and the share sheet, pictures from Photos,
   Files and the clipboard, full-text search across the library - typed text, PDF text, handwriting and text in
   pictures recognised on the device ([docs/documents.md](docs/documents.md)).
+- **Tasks (todo.txt) as on Windows:** the repository's `todo.txt` as a list - grouped by course (project), context,
+  priority or due date, ticked off with one tap, a task linked to the page in sight and opened there again; the same
+  file and rules as the Windows app's Aufgaben pane, synced with the notes ([docs/tasks.md](docs/tasks.md)).
 - **Git sync with the Windows app:** a library folder can be a git repository (e.g. on GitHub); it syncs on its own -
   same commits, same rebase, same conflict handling, the same "Änderungen verwerfen" as Xournal Studio for Windows, also
   in the background ([docs/git-sync.md](docs/git-sync.md)).

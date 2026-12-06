@@ -111,6 +111,12 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)pastePictures;
 @end
 
+@interface XSEditorViewController (Tasks)
+/// The bar's "Mehr" menu items: "Aufgabe zu dieser Seite …" (a task linked to the page in sight) and "Aufgaben" (the
+/// note's task list; a linked page of this note is scrolled to, another note opens in its place). docs/tasks.md
+- (NSArray<UIMenuElement *> *)taskMenuElements;
+@end
+
 @interface XSEditorViewController (Commands)
 /// The bar buttons for the size class.
 - (void)configureBars;

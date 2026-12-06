@@ -21,7 +21,8 @@
     UIBarButtonItem *pages = [self item:@"rectangle.portrait.on.rectangle.portrait" title:@"Seitenübersicht" action:@selector(showNavigator)];
     UIBarButtonItem *full = [self item:@"arrow.up.left.and.arrow.down.right" title:@"Vollbild" action:@selector(toggleFullScreen)];
     UIBarButtonItem *more = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"ellipsis.circle"]
-                                                              menu:[UIMenu menuWithChildren:@[[self discardMenuElement]]]];
+                                                              menu:[UIMenu menuWithChildren:[[self taskMenuElements]
+                                                                    arrayByAddingObject:[self discardMenuElement]]]];
     more.title = @"Mehr";
     more.accessibilityLabel = @"Mehr";
     self.navigationItem.leftItemsSupplementBackButton = YES;

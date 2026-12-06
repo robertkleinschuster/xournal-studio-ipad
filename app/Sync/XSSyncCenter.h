@@ -77,6 +77,13 @@ extern NSString *const XSSyncHandledKey;
 /// An open note of a workspace that a discard would change (the editor discards its own note itself).
 - (nullable XSDocument *)openDocumentIn:(XSDiscardPlan *)plan;
 
+/// A change to a file outside a note (the tasks' todo.txt, docs/tasks.md): `work` runs on the git queue, between syncs,
+/// so the file is never written while git reads or rewrites it.
+- (void)performBetweenSyncs:(dispatch_block_t)work;
+/// A file outside a note changed (url: the file): its workspace syncs after a quiet moment, so several changes in a
+/// row (tasks ticked off one after another) make one sync.
+- (void)syncSoon:(NSURL *)url;
+
 /// The editor's note: held during syncs of its workspace.
 - (void)documentOpened:(XSDocument *)document;
 /// The note was closed (and saved): no longer held; its workspace syncs.

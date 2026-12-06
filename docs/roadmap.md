@@ -94,7 +94,23 @@ drag and drop, Cmd-V) and Vision's quality on real handwriting on the iPad; OCR 
   lines, an arrow as shaft then "V"; that one undo brings back all of a joined shape's strokes; that drawing text right
   after a line (on the iPhone too, with a finger) never joins it; on the iPhone the Stift's options while light editing.
 
+## Milestone 7: tasks (done)
+
+- [tasks.md](tasks.md): the repository's `todo.txt` - the Windows app's Aufgaben on the iPad and iPhone. Core: the
+  Windows app's `TodoTxt`, `TaskFile` and `TaskRows` ported with their tests (strict UTF-8, UTF-16 with surrogate
+  pairs, calendar arithmetic and Finder's order instead of Windows' APIs), plus `TaskEdit` (the form's fields and the
+  line they make, archiving) with its own tests.
+- App: "Aufgaben" in the library (badge: due today or overdue; todo.txt tapped in the grid opens it too), the list
+  (grouping, filters with counts, Erledigte anzeigen/archivieren, swipe and context menu, delete with Widerrufen,
+  another list of the library), the form (projects and contexts from the list's names, priority, due date and time,
+  the linked page), and in the editor "Aufgabe zu dieser Seite …" and the note's task list as a sheet.
+- Sync: changes between syncs on the git queue, one sync 5 s after the last change.
+- To check on the iPad: see [tasks.md](tasks.md#to-check-on-the-ipad).
+
 ## Then
+
+- Reminders for due tasks (local notifications from `due:`/`time:`), a home-screen widget (needs a WidgetKit
+  extension: SwiftUI, so a Swift toolchain this Mac does not have yet).
 
 - An end-to-end push check against a real GitHub repository.
 - TestFlight/App Store packaging (needs an asset catalog, which needs `actool` - not available without Xcode).

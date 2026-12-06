@@ -5,6 +5,8 @@
 #import "XSFolderPicker.h"
 #import "XSSearchResultsViewController.h"
 #import "XSSyncCenter.h"
+#import "XSTaskList.h"
+#import "XSTasksViewController.h"
 #import "XSToast.h"
 #import "XSUpdateBanner.h"
 #import "XSUpdateCheck.h"
@@ -18,6 +20,7 @@ static NSString *const kSortKey = @"sort";
     UISegmentedControl *_scopes;
     XSSearchResultsViewController *_results;
     UIBarButtonItem *_select, *_moveSelected, *_trashSelected;
+    UIBarButtonItem *_tasks;   // "Aufgaben": the folder's todo.txt (badge: due today or overdue)
     XSUpdateBanner *_banner;
     UIButton *_quickNote;   // floating at the bottom corner: within the thumb's reach on the iPhone
 }
@@ -94,7 +97,11 @@ static NSString *const kSortKey = @"sort";
     sort.accessibilityLabel = @"Sortieren";
     _select = [[UIBarButtonItem alloc] initWithTitle:@"Auswählen" style:UIBarButtonItemStylePlain target:self action:@selector(toggleSelecting)];
     self.syncButton = [self makeSyncButton];
-    self.navigationItem.rightBarButtonItems = @[add, self.syncButton, sort, _select];
+    _tasks = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"checklist"] style:UIBarButtonItemStylePlain
+                                             target:self action:@selector(showTasks)];
+    _tasks.title = @"Aufgaben";
+    _tasks.accessibilityLabel = @"Aufgaben";
+    self.navigationItem.rightBarButtonItems = @[add, self.syncButton, _tasks, sort, _select];
     _moveSelected = [[UIBarButtonItem alloc] initWithTitle:@"Verschieben nach…" style:UIBarButtonItemStylePlain target:self action:@selector(moveSelected)];
     _trashSelected = [[UIBarButtonItem alloc] initWithTitle:@"Löschen" style:UIBarButtonItemStylePlain target:self action:@selector(trashSelected)];
     _trashSelected.tintColor = UIColor.systemRedColor;
@@ -112,6 +119,9 @@ static NSString *const kSortKey = @"sort";
     }
     [self installQuickNoteButton];
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(reload) name:XSLibraryDidChange object:nil];
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(updateTasksBadge) name:XSTaskListDidChange object:nil];
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(updateTasksBadge)
+                                                 name:UIApplicationSignificantTimeChangeNotification object:nil];
     [self observeSync];
     [self reload];
 }
@@ -185,6 +195,29 @@ static NSString *const kSortKey = @"sort";
     [snap reconfigureItemsWithIdentifiers:urls];   // dates and thumbnails may have changed under the same URL
     [_source applySnapshot:snap animatingDifferences:YES];
     [self showEmptyState:list.count == 0];
+    [self updateTasksBadge];
+}
+
+#pragma mark - Tasks
+
+// The number of tasks due today or overdue in the folder's list, on the button.
+- (void)updateTasksBadge {
+    if (!_tasks) return;
+    XSTaskList *list = [[XSTaskList alloc] initWithFile:[XSTaskList fileForFolder:_folder]];
+    NSUInteger due = [list reload] ? 0 : [list dueNowCount];
+    _tasks.badge = due ? [UIBarButtonItemBadge badgeWithCount:due] : nil;
+    _tasks.accessibilityValue = due ? [NSString stringWithFormat:@"%lu fällig", (unsigned long)due] : nil;
+}
+
+- (void)showTasks { [self showTasksOf:[XSTaskList fileForFolder:_folder]]; }
+
+- (void)showTasksOf:(NSURL *)file {
+    if (_grid.editing) [self toggleSelecting];
+    __weak XSLibraryViewController *weakSelf = self;
+    XSTasksViewController *tasks = [[XSTasksViewController alloc] initWithFile:file open:^(NSURL *note, NSInteger page) {
+        [weakSelf openURL:note page:page];   // pushed above the list: back returns to it
+    }];
+    [self.navigationController pushViewController:tasks animated:YES];
 }
 
 - (void)showEmptyState:(BOOL)empty {
@@ -231,6 +264,8 @@ static NSString *const kSortKey = @"sort";
     if (!item) return;
     if (item.kind == XSItemFolder) {
         [self.navigationController pushViewController:[[XSLibraryViewController alloc] initWithFolder:item.url] animated:YES];
+    } else if ([item.url.lastPathComponent isEqualToString:@"todo.txt"]) {
+        [self showTasksOf:item.url];   // as the Windows app opens todo.txt from its explorer: as the task list
     } else {
         [self openURL:item.url];
     }

@@ -27,10 +27,12 @@ app/Render     XSPageRenderer: Core Graphics drawing of a page's render list (sh
 app/Document   XSDocument (open .xopp, ink stores, undo, autosave; the tools' edits in +Editing), XSRenderList
 app/Update     the optional update check against the portal and its banner
 app/Sync       the git sync: when (XSSyncCenter), the core's calls (XSGitBridge), setup and details sheets
+app/Tasks      the tasks of a todo.txt: the list, the form, XSTaskList (docs/tasks.md)
 core/          the C++ core: base (errors, log, text, paths, a bounded cache), model (the .xopp document, page
                edits, page ranges, portable copies, picture placement; a page's ink layer InkStore and the tools'
                logic: PageEditor, StrokeCut, ToolGeometry, ShapeRecognizer, ShapeQueue), io (gzip, files, XML), search
-               (matching, page texts, the full-text index), git (the sync on libgit2, docs/git-sync.md)
+               (matching, page texts, the full-text index), tasks (todo.txt: file, rows, edits; docs/tasks.md), git
+               (the sync on libgit2, docs/git-sync.md)
 ```
 
 Dependencies point downwards only: Library and Editor use Document and Render; Document uses the core; nothing in the
