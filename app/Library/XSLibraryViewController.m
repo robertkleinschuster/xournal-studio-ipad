@@ -3,6 +3,7 @@
 #import "XSDocument.h"
 #import "XSEditorViewController.h"
 #import "XSFolderPicker.h"
+#import "XSSyncCenter.h"
 #import "XSToast.h"
 #import "XSUpdateBanner.h"
 #import "XSUpdateCheck.h"
@@ -61,6 +62,7 @@ static NSString *const kSortKey = @"sort";
         configurationHandler:^(XSItemCell *cell, NSIndexPath *ip, NSURL *url) {
         XSItem *item = self.items[url];
         if (item) [cell showItem:item favorite:[XSLibrary.shared isFavorite:item]];
+        [cell showSync:[XSSyncCenter.shared stateOf:url]];
     }];
     _source = [[UICollectionViewDiffableDataSource alloc] initWithCollectionView:_grid
         cellProvider:^UICollectionViewCell *(UICollectionView *cv, NSIndexPath *ip, NSURL *url) {
@@ -76,11 +78,14 @@ static NSString *const kSortKey = @"sort";
     self.navigationItem.hidesSearchBarWhenScrolling = NO;
 
     UIBarButtonItem *add = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"plus"] menu:[self addMenu]];
+    add.title = @"Neu";   // the title names the item where the bar folds it into its overflow menu (iPhone)
     add.accessibilityLabel = @"Neu";
     UIBarButtonItem *sort = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"arrow.up.arrow.down"] menu:[self sortMenu]];
+    sort.title = @"Sortieren";
     sort.accessibilityLabel = @"Sortieren";
     _select = [[UIBarButtonItem alloc] initWithTitle:@"Auswählen" style:UIBarButtonItemStylePlain target:self action:@selector(toggleSelecting)];
-    self.navigationItem.rightBarButtonItems = @[add, sort, _select];
+    self.syncButton = [self makeSyncButton];
+    self.navigationItem.rightBarButtonItems = @[add, self.syncButton, sort, _select];
     _moveSelected = [[UIBarButtonItem alloc] initWithTitle:@"Verschieben nach…" style:UIBarButtonItemStylePlain target:self action:@selector(moveSelected)];
     _trashSelected = [[UIBarButtonItem alloc] initWithTitle:@"Löschen" style:UIBarButtonItemStylePlain target:self action:@selector(trashSelected)];
     _trashSelected.tintColor = UIColor.systemRedColor;
@@ -97,6 +102,7 @@ static NSString *const kSortKey = @"sort";
         [_banner attachTo:self.view below:self.view.safeAreaLayoutGuide.topAnchor scrollView:_grid];
     }
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(reload) name:XSLibraryDidChange object:nil];
+    [self observeSync];
     [self reload];
 }
 

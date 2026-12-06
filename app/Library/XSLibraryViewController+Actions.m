@@ -74,8 +74,12 @@ static UTType *XoppType(void) {
         UIAction *trash = [UIAction actionWithTitle:@"Löschen" image:[UIImage systemImageNamed:@"trash"] identifier:nil
                                             handler:^(UIAction *a) { [weakSelf trashItems:@[item]]; }];
         trash.attributes = UIMenuElementAttributesDestructive;
-        return [UIMenu menuWithChildren:@[[UIMenu menuWithTitle:@"" image:nil identifier:nil options:UIMenuOptionsDisplayInline
-                                                       children:@[rename, duplicate, move, star]], trash]];
+        NSMutableArray *groups = [NSMutableArray arrayWithObject:[UIMenu menuWithTitle:@"" image:nil identifier:nil
+            options:UIMenuOptionsDisplayInline children:@[rename, duplicate, move, star]]];
+        NSArray *sync = [weakSelf syncMenuElementsFor:item];
+        if (sync.count) [groups addObject:[UIMenu menuWithTitle:@"" image:nil identifier:nil options:UIMenuOptionsDisplayInline children:sync]];
+        [groups addObject:trash];
+        return [UIMenu menuWithChildren:groups];
     }];
 }
 

@@ -35,8 +35,20 @@ extern NSString *const XSPageKey, *const XSRectKey, *const XSAddedKey;
 
 - (CGSize)sizeOfPage:(NSInteger)index;
 
-/// Saves now if anything changed (async; the completion runs on the main thread).
+/// Saves now if anything changed (async; the completion runs on the main thread). While held for a sync the save
+/// waits for -releaseSyncHold (the completion with it).
 - (void)saveWithCompletion:(nullable void (^)(BOOL ok))completion;
+
+/// A sync of its workspace starts (XSSyncCenter): pending changes are written now, `ready` runs (main thread) once they
+/// are on disk; from then on saves wait until the hold is released.
+- (void)holdForSync:(void (^)(void))ready;
+/// The sync ended without touching this note (or the user keeps their version): what waited is saved now.
+- (void)releaseSyncHold;
+/// The sync changed the file and the file wins (the note is opened again from it): nothing of this object is written
+/// any more.
+- (void)abandonChangesForSync;
+/// Writes the note as it is now to another file next to it ("Meine als Kopie speichern"); ignores holds.
+- (BOOL)writeCopyTo:(NSURL *)url error:(NSError **)error;
 /// The file moved (renamed in the library while open).
 - (void)setURL:(NSURL *)url;
 /// Appends a graph page of the last page's size.

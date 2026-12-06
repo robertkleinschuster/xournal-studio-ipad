@@ -1,0 +1,86 @@
+#!/bin/bash
+# libgit2 -- the git library of the sync (core/git), built from its pinned, checksummed release with upstream's CMake,
+# as a static library for one platform (docs/git-sync.md "libgit2"):
+#
+#   tools/libgit2 ios     build/deps/libgit2-ios/{include,lib/libgit2.a}   arm64, iOS SDK (XS_IOS_SDK), clang-22
+#   tools/libgit2 mac     build/deps/libgit2-mac/{include,lib/libgit2.a}   this Mac, for tools/core-test
+#
+# Built once; tools/ios and tools/core-test call it when the library is missing. The same version and options as the
+# Windows app's libgit2 where it matters to a shared repository (1.9.7, SHA-1 with collision detection, no SSH, no
+# LFS); HTTPS through Apple's Security framework (SecureTransport), zlib and iconv from the SDK, the rest bundled.
+set -eu
+unset DYLD_INSERT_LIBRARIES
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT"
+VERSION=1.9.7
+SHA=1a4fbe7589e814777ae76b64734ad80f4ecad22cd33a22682a2aaea4ae5375e7
+DEPS=build/deps
+SRC="$DEPS/libgit2-$VERSION"
+CLANG=/opt/local/bin/clang-mp-22
+CMAKE=/opt/local/bin/cmake
+NINJA=/opt/local/bin/ninja
+AR=/opt/local/bin/llvm-ar-mp-22        # deterministic archives (ar D) for ENABLE_REPRODUCIBLE_BUILDS
+RANLIB=/opt/local/bin/llvm-ranlib-mp-22
+MIN_IOS=26.0   # the app's deployment target (tools/ios)
+
+die() { echo "libgit2: $*" >&2; exit 1; }
+
+fetch() {
+  [ -f "$SRC/CMakeLists.txt" ] && return 0
+  mkdir -p "$DEPS"
+  local tgz="$DEPS/libgit2-$VERSION.tar.gz"
+  [ -f "$tgz" ] || curl -sSL -o "$tgz" "https://github.com/libgit2/libgit2/archive/refs/tags/v$VERSION.tar.gz"
+  echo "$SHA  $tgz" | shasum -a 256 -c - >/dev/null || { rm -f "$tgz"; die "checksum of $tgz"; }
+  tar xzf "$tgz" -C "$DEPS"
+}
+
+# Options shared by both platforms (upstream's names, see its CMakeLists.txt).
+OPTIONS=(
+  -DBUILD_SHARED_LIBS=OFF -DBUILD_TESTS=OFF -DBUILD_CLI=OFF -DBUILD_EXAMPLES=OFF -DBUILD_FUZZERS=OFF
+  -DCMAKE_BUILD_TYPE=Release
+  -DUSE_HTTPS=SecureTransport        # Apple's TLS (Security.framework, the system's trust store); no OpenSSL
+  -DUSE_SHA1=CollisionDetection      # as git and the Windows app; SecureTransport would pick CommonCrypto
+  -DUSE_SHA256=CommonCrypto
+  -DUSE_SSH=OFF                      # GitHub over HTTPS
+  -DUSE_GSSAPI=OFF -DUSE_NTLMCLIENT=OFF
+  -DUSE_HTTP_PARSER=builtin          # llhttp, bundled
+  -DREGEX_BACKEND=builtin            # PCRE, bundled: the same regex on every platform
+  -DUSE_BUNDLED_ZLIB=OFF             # the SDK's libz
+  -DUSE_ICONV=ON                     # core.precomposeunicode (names with umlauts)
+  -DUSE_THREADS=ON
+  -DENABLE_REPRODUCIBLE_BUILDS=ON
+)
+
+build() { # platform
+  local platform="$1" out="$DEPS/libgit2-$1" work="$DEPS/libgit2-$1-build" args=()
+  [ -f "$out/lib/libgit2.a" ] && return 0
+  fetch
+  case "$platform" in
+    ios)
+      local sdk="${XS_IOS_SDK:-$HOME/Developer/SDKs/iPhoneOS27.2.sdk}"
+      [ -d "$sdk" ] || die "missing the iOS SDK $sdk"
+      args=(-DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_SYSROOT="$sdk" -DCMAKE_OSX_ARCHITECTURES=arm64
+            -DCMAKE_OSX_DEPLOYMENT_TARGET=$MIN_IOS
+            -DCMAKE_C_FLAGS="--no-default-config -target arm64-apple-ios$MIN_IOS"
+            -DCMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY) ;;
+    mac) # the system's zlib and iconv (as the SDK's on iOS), not MacPorts' in /opt/local
+      args=(-DCMAKE_IGNORE_PREFIX_PATH=/opt/local -DZLIB_INCLUDE_DIR=/usr/include -DZLIB_LIBRARY=/usr/lib/libz.dylib
+            -DICONV_INCLUDE_DIR=/usr/include -DICONV_LIBRARIES=/usr/lib/libiconv.dylib) ;;
+    *) die "unknown platform $platform (ios, mac)" ;;
+  esac
+  rm -rf "$work"
+  echo "libgit2: building $VERSION for $platform"
+  "$CMAKE" -S "$SRC" -B "$work" -G Ninja -DCMAKE_MAKE_PROGRAM="$NINJA" -DCMAKE_C_COMPILER="$CLANG" \
+    -DCMAKE_AR="$AR" -DCMAKE_RANLIB="$RANLIB" \
+    -DCMAKE_INSTALL_PREFIX="$ROOT/$out" "${OPTIONS[@]}" ${args[@]+"${args[@]}"} >"$DEPS/libgit2-$platform.log" 2>&1 \
+    || { tail -40 "$DEPS/libgit2-$platform.log"; die "configure ($platform), log: $DEPS/libgit2-$platform.log"; }
+  grep -E '^-- (Enabled|Disabled) features' -A30 "$DEPS/libgit2-$platform.log" | grep -E '^ \* ' >"$DEPS/libgit2-$platform.features" || true
+  "$NINJA" -C "$work" install >>"$DEPS/libgit2-$platform.log" 2>&1 \
+    || { tail -40 "$DEPS/libgit2-$platform.log"; die "build ($platform), log: $DEPS/libgit2-$platform.log"; }
+  rm -rf "$work"
+  echo "libgit2: $out/lib/libgit2.a"
+}
+
+[ $# -ge 1 ] || die "usage: tools/libgit2 ios|mac"
+for p in "$@"; do build "$p"; done

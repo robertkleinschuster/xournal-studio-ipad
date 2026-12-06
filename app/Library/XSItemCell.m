@@ -8,7 +8,8 @@
 
 @implementation XSItemCell {
     UIView *_card;
-    UIImageView *_thumb, *_symbol, *_star, *_check;
+    UIImageView *_thumb, *_symbol, *_star, *_check, *_sync;
+    NSString *_baseLabel;
     UILabel *_name, *_date;
     UITextField *_field;
     void (^_renamed)(NSString *);
@@ -31,6 +32,11 @@
         _star.tintColor = UIColor.systemYellowColor;
         _check = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"checkmark.circle.fill"]];
         _check.tintColor = UIColor.tintColor;
+        _sync = [UIImageView new];
+        _sync.contentMode = UIViewContentModeCenter;
+        _sync.backgroundColor = UIColor.systemBackgroundColor;
+        _sync.layer.cornerRadius = 12;
+        _sync.hidden = YES;
         _name = [UILabel new];
         _name.font = [UIFont preferredFontForTextStyle:UIFontTextStyleSubheadline];
         _name.textAlignment = NSTextAlignmentCenter;
@@ -49,7 +55,7 @@
         _field.hidden = YES;
         [_card addSubview:_thumb];
         [_card addSubview:_symbol];
-        for (UIView *v in @[_card, _star, _check, _name, _date, _field]) [self.contentView addSubview:v];
+        for (UIView *v in @[_card, _star, _check, _sync, _name, _date, _field]) [self.contentView addSubview:v];
         self.isAccessibilityElement = YES;
     }
     return self;
@@ -64,6 +70,7 @@
     _symbol.frame = CGRectInset(_card.bounds, w * 0.28, cardH * 0.3);
     _star.frame = CGRectMake(w - 24, 6, 18, 18);
     _check.frame = CGRectMake(6, 6, 24, 24);
+    _sync.frame = CGRectMake(w - 30, cardH - 30, 24, 24);
     _name.frame = CGRectMake(0, cardH + 4, w, 20);
     _date.frame = CGRectMake(0, cardH + 24, w, 16);
     _field.frame = CGRectMake(0, cardH + 2, w, 28);
@@ -106,7 +113,24 @@
         if (s && s.item == item) { s->_thumb.image = image; s->_symbol.hidden = YES; }
     }];
     if (thumb) { _thumb.image = thumb; _symbol.hidden = YES; }
-    self.accessibilityLabel = [NSString stringWithFormat:@"%@, %@", item.name, _date.text];
+    _baseLabel = [NSString stringWithFormat:@"%@, %@", item.name, _date.text];
+    self.accessibilityLabel = _baseLabel;
+}
+
+- (void)showSync:(XSSyncItemState)state {
+    NSString *symbol = nil, *word = nil;
+    UIColor *color = nil;
+    switch (state) {
+    case XSSyncItemNone: break;
+    case XSSyncItemSynced: symbol = @"checkmark.icloud"; color = UIColor.secondaryLabelColor; word = @"synchronisiert"; break;
+    case XSSyncItemPending: symbol = @"arrow.triangle.2.circlepath.icloud"; color = UIColor.systemOrangeColor; word = @"ausstehend"; break;
+    case XSSyncItemConflict: symbol = @"exclamationmark.icloud.fill"; color = UIColor.systemRedColor; word = @"Konflikt"; break;
+    }
+    _sync.hidden = symbol == nil;
+    UIImageSymbolConfiguration *size = [UIImageSymbolConfiguration configurationWithPointSize:13 weight:UIImageSymbolWeightSemibold];
+    _sync.image = symbol ? [UIImage systemImageNamed:symbol withConfiguration:size] : nil;
+    _sync.tintColor = color;
+    self.accessibilityLabel = word && _baseLabel ? [NSString stringWithFormat:@"%@, %@", _baseLabel, word] : _baseLabel;
 }
 
 - (void)beginRenaming:(void (^)(NSString *))done {

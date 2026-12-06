@@ -67,6 +67,9 @@ static std::shared_ptr<xs::Picture> Decode(XmlElement const &e) {
     NSUInteger _changes, _saved;                                   // change counter, the one last saved
     dispatch_queue_t _writer;
     NSTimer *_autosave;
+    NSInteger _holds;                                              // syncs holding the saves
+    NSMutableArray<void (^)(BOOL)> *_deferred;                     // saves asked for while held
+    BOOL _saveDeferred, _abandoned;
 }
 
 + (nullable instancetype)openURL:(NSURL *)url error:(NSError **)error {
@@ -282,6 +285,61 @@ static std::shared_ptr<xs::Picture> Decode(XmlElement const &e) {
 - (void)saveWithCompletion:(void (^)(BOOL))completion {
     [_autosave invalidate];
     _autosave = nil;
+    if (_abandoned) {
+        if (completion) completion(YES);
+        return;
+    }
+    if (_holds > 0) {   // a sync is reading the workspace: written when it ends (XSSyncCenter)
+        _saveDeferred = YES;
+        if (completion) [_deferred ?: (_deferred = [NSMutableArray new]) addObject:[completion copy]];
+        return;
+    }
+    [self writeNow:completion];
+}
+
+- (void)holdForSync:(void (^)(void))ready {
+    _holds++;
+    void (^queued)(void) = [ready copy];
+    [self writeNow:^(BOOL ok) {
+        // after every write queued before (the writer is serial)
+        dispatch_async(self->_writer, ^{ dispatch_async(dispatch_get_main_queue(), queued); });
+    }];
+}
+
+- (void)releaseSyncHold {
+    if (_holds > 0) _holds--;
+    if (_holds > 0 || !_saveDeferred) return;
+    _saveDeferred = NO;
+    NSArray *completions = _deferred;
+    _deferred = nil;
+    [self saveWithCompletion:^(BOOL ok) { for (void (^c)(BOOL) in completions) c(ok); }];
+}
+
+- (void)abandonChangesForSync {
+    _abandoned = YES;
+    _saved = _changes;
+    [_autosave invalidate];
+    _autosave = nil;
+    _holds = 0;
+    _saveDeferred = NO;
+    NSArray *completions = _deferred;
+    _deferred = nil;
+    for (void (^c)(BOOL) in completions) c(YES);
+}
+
+- (BOOL)writeCopyTo:(NSURL *)url error:(NSError **)error {
+    try {
+        auto snapshot = TakeSnapshot(*_doc, PathOf(url));
+        io::DocumentFile::Write(*snapshot, PathOf(url));
+        return YES;
+    } catch (std::exception const &e) {
+        if (error) *error = ErrorFrom(e);
+        return NO;
+    }
+}
+
+// Snapshot on the main thread, written on the serial writer, coordinated with the Files app.
+- (void)writeNow:(void (^)(BOOL))completion {
     if (_changes == _saved) {
         if (completion) completion(YES);
         return;

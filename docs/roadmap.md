@@ -2,7 +2,7 @@
 
 Everything on the device - no item depends on the Mac or the tailnet.
 
-## Milestone 1 (this one)
+## Milestone 1 (done)
 
 - The C++ core (`core/`: model, io, base) with its unit tests and the .xopp round-trip tests (`tools/core-test`).
 - Library: the app's own file management ([library.md](library.md)).
@@ -11,16 +11,19 @@ Everything on the device - no item depends on the Mac or the tailnet.
 - iPhone (compact width): library + viewer.
 - Update notice against the development portal.
 
-## Milestone 2: git sync (next)
+## Milestone 2: git sync (done)
 
-The library is already laid out as the Windows app's workspace. Next:
-- libgit2 cross-compiled for iOS arm64 with the same toolchain; HTTPS through Apple's Security framework
-  (libgit2's `USE_HTTPS=SecureTransport`) - no OpenSSL; SSH not needed for GitHub over HTTPS.
-- A git service in `core/` on libgit2 with the semantics of the Windows app's `services/git` (`GitSync`,
-  `SyncStatus`, `Discard`), written here; credentials in the Keychain.
-- The same semantics as Windows: what is committed when, rebase or fast-forward, conflicts aborted and shown.
-- Sync status per item in the library (synced / pending / conflict); sync when a note is opened and closed and in the
-  background (`BGTaskScheduler`; `beginBackgroundTask` for the final push) - never blocking the editor.
+[git-sync.md](git-sync.md):
+- libgit2 1.9.7 (the Windows app's version) for iOS arm64 with the app's toolchain, HTTPS through Apple's Security
+  framework (SecureTransport), no OpenSSL, no SSH (`tools/libgit2`, pinned and checksummed).
+- `core/git`: the Windows app's `GitSync`/`SyncStatus` semantics (commit all, rebase or fast-forward, push with retry,
+  conflicts aborted), plus setting up (clone / connect), per-item state, conflict resolution with the Windows app's
+  three answers; credentials in the Keychain under Git for Windows' target names. Tested against local bare remotes.
+- Library: badges (synchronisiert / ausstehend / Konflikt), sync button and menu, details sheet; sync at launch,
+  foreground, note closed, background (`beginBackgroundTask` for the final push) and "Jetzt synchronisieren"; offline
+  retried with backoff and on network return.
+- Open: `BGTaskScheduler` (needs its entitlement/registration), `Discard` ("Änderungen verwerfen"), an end-to-end push
+  check against a real GitHub repository with the user's token.
 
 ## Then
 

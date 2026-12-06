@@ -1,8 +1,10 @@
 #import "XSEditorViewController.h"
 
 #import "XSDocument+Core.h"
+#import "XSEditorViewController+Sync.h"
 #import "XSInkCanvas.h"
 #import "XSPageView.h"
+#import "XSSyncCenter.h"
 #import "XSToolPalette.h"
 
 static const CGFloat kGap = 18;          // between pages, points at zoom 1
@@ -122,6 +124,8 @@ static const double kEraserRadius = 4;   // page units, as the Windows app's def
     [nc addObserver:self selector:@selector(documentChanged:) name:XSDocumentPageDidChange object:_document];
     [nc addObserver:self selector:@selector(save) name:UIApplicationDidEnterBackgroundNotification object:nil];
     [nc addObserver:self selector:@selector(memoryWarning) name:UIApplicationDidReceiveMemoryWarningNotification object:nil];
+    [nc addObserver:self selector:@selector(documentPulled:) name:XSSyncDidPullOpenDocument object:_document];
+    [XSSyncCenter.shared documentOpened:_document];
     [self registerForTraitChanges:@[UITraitHorizontalSizeClass.class] withAction:@selector(applySizeClass)];
     [self applySizeClass];
     [self updateUndo];
@@ -129,15 +133,22 @@ static const double kEraserRadius = 4;   // page units, as the Windows app's def
 
 - (void)viewWillDisappear:(BOOL)animated {
     [super viewWillDisappear:animated];
-    [self save];
+    BOOL closing = self.isMovingFromParentViewController;
+    XSDocument *doc = _document;
+    [self saveThen:^{
+        if (closing) [XSSyncCenter.shared documentClosed:doc];   // closed and saved: its workspace syncs
+    }];
 }
 
-- (void)save {
+- (void)save { [self saveThen:nil]; }
+
+- (void)saveThen:(void (^)(void))then {
     // leaving or backgrounding: written now, with time from the system to finish
     __block UIBackgroundTaskIdentifier task = [UIApplication.sharedApplication beginBackgroundTaskWithName:@"save" expirationHandler:^{
         [UIApplication.sharedApplication endBackgroundTask:task];
     }];
     [_document saveWithCompletion:^(BOOL ok) {
+        if (then) then();
         [UIApplication.sharedApplication endBackgroundTask:task];
     }];
 }

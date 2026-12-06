@@ -24,6 +24,7 @@ LLD=/opt/local/bin/ld64.lld-mp-22
 MIN_IOS=26.0   # the core parses numbers with std::from_chars (double): in the system libc++ since iOS 26
 APP=XournalStudio
 JOBS=${XS_JOBS:-4}
+GIT2=build/deps/libgit2-ios   # tools/libgit2 ios: the pinned libgit2, static, arm64
 
 die() { echo "ios: $*" >&2; exit 1; }
 need() { [ -e "$1" ] || die "missing $1${2:+ - $2}"; }
@@ -34,7 +35,7 @@ plist_get() { python3 -I -c 'import plistlib,sys; d=plistlib.loads(sys.stdin.buf
 # --- compiling: one object per source, only when it or a header changed, JOBS at a time ---
 TARGET=(--no-default-config -target "arm64-apple-ios$MIN_IOS" -isysroot "$SDK")
 COMMON=(-O2 -g -Wall -Wextra -Wno-unused-parameter -fno-common
-        -I core/base/include -I core/model/include -I core/io/include
+        -I core/base/include -I core/model/include -I core/io/include -I core/git/include -I "$GIT2/include"
         -I "$SDK/usr/include/libxml2")
 for d in $(find app -type d); do COMMON+=(-I "$d"); done
 CXXFLAGS=(-std=c++20 -nostdinc++ -isystem "$SDK/usr/include/c++/v1")
@@ -91,10 +92,11 @@ build() {
   team=$(profile_plist | plist_get "['TeamIdentifier'][0]")
   bundle=${appid#"$team".}
   [ "$bundle" = "$BUNDLE_ID" ] || die "the profile is for $bundle, not $BUNDLE_ID"
+  [ -f "$GIT2/lib/libgit2.a" ] || XS_IOS_SDK="$SDK" tools/libgit2 ios
   compile_all
   local app="$OUT/$APP.app"
   rm -rf "$app"; mkdir -p "$app"
-  "$CLANG" "${TARGET[@]}" -fuse-ld=lld --ld-path="$LLD" -fobjc-arc -dead_strip "${OBJS[@]}" -o "$app/$APP" \
+  "$CLANG" "${TARGET[@]}" -fuse-ld=lld --ld-path="$LLD" -fobjc-arc -dead_strip "${OBJS[@]}" "$GIT2/lib/libgit2.a" -o "$app/$APP" \
     $(sed -n 's/^framework //p' app/build.conf | sed 's/^/-framework /') $(sed -n 's/^library //p' app/build.conf | sed 's/^/-l/')
 
   local version build portal="" entry=""

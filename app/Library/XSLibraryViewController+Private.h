@@ -13,6 +13,7 @@ typedef NS_ENUM(NSInteger, XSScope) { XSScopeFolder, XSScopeRecents, XSScopeFavo
 @property (nonatomic) XSSort sort;
 @property (nonatomic) XSScope scope;
 @property (nonatomic, copy) NSString *query;
+@property (nonatomic) UIBarButtonItem *syncButton;
 - (void)reload;
 - (void)showError:(NSError *)error;
 - (NSArray<XSItem *> *)selectedItems;
@@ -29,4 +30,13 @@ typedef NS_ENUM(NSInteger, XSScope) { XSScopeFolder, XSScopeRecents, XSScopeFavo
 - (void)trashItems:(NSArray<XSItem *> *)items;
 - (void)importFromFiles;
 - (void)setupDragAndDrop;
+@end
+
+// the git sync's button, menus and badges live in +Sync
+@interface XSLibraryViewController (Sync)
+- (UIBarButtonItem *)makeSyncButton;
+- (void)updateSyncButton;
+- (void)observeSync;
+/// "Mit Git verbinden …" for a folder, or "Jetzt synchronisieren" / "Synchronisierung …" for a workspace.
+- (NSArray<UIMenuElement *> *)syncMenuElementsFor:(XSItem *)item;
 @end

@@ -25,8 +25,10 @@ by sharing source.
 | `tests/core` | the unit tests of the parts above (no PDF, UI or Windows service tests) | `TempFolder` named from `std::random_device`; `.native()` -> `.wstring()`; one expectation dropped: a differently-cased file name is a different file on iOS (case-sensitive file system), so `Uses(dir/"LECTURE.pdf")` is not expected to match `lecture.pdf` |
 | `tests/examples` | the two example notebooks with their PDFs | - |
 
-Not taken: `pdf`, `pdftext`, `search`, `import`, `services` (git) and the Windows UI. The git sync (milestone 2) gets
-its own implementation here on libgit2 with the same workspace semantics (roadmap).
+Not taken: `pdf`, `pdftext`, `search`, `import`, `services` and the Windows UI. `core/git` (milestone 2) is a port of
+`services/git` at the same commit - `GitSync`, `Upstream`, `SyncStatus`, `LibGit2`, the Credential Manager's target
+names - with iPad additions (setup, conflict resolution, per-item state); what was matched, and how, is in
+[git-sync.md](git-sync.md). `Discard` was not ported.
 
 ## Compatibility is tested, not assumed
 

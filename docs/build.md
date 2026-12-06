@@ -10,7 +10,8 @@ Built on a Mac that stays on OS X 10.9, the same way as Sofa's iOS app:
 | Distribute | the development portal (`devportal publish`), over the tailnet, to the devices in the profile |
 
 ```sh
-tools/core-test                  # the core and its tests (incl. the .xopp round trip), on the Mac
+tools/core-test                  # the core and its tests (incl. the .xopp round trip and the git sync), on the Mac
+tools/libgit2 ios|mac            # libgit2 1.9.7, pinned + checksummed (both tools call it when it is missing)
 tools/ios profile                # once: App ID tools.robs.xournalstudio + "Xournal Studio Development" profile
 tools/ios build                  # build/ios/XournalStudio.ipa
 tools/ios publish "Neu: …"       # build + devportal publish (notes shown in the portal and the app's banner)
@@ -25,6 +26,8 @@ tools/ios publish "Neu: …"       # build + devportal publish (notes shown in t
   time; without the file the app is built without an update check. The build number is the commit count.
   "Aktualisieren" opens the portal's `<page>/install` (Safari follows its redirect to the installer; an app opening
   the itms-services link itself leaves the install pending).
+- libgit2 is linked statically (`build/deps/libgit2-ios`), with Security, Network, zlib and iconv from the SDK
+  ([git-sync.md](git-sync.md) "libgit2").
 - No asset catalog (no `actool` without Xcode): the icon is plain PNGs rendered from `res/icon.svg`.
 - A new device: register it at the portal (its page explains how), then `tools/ios publish` again - only a build signed
   with the renewed profile runs on it.

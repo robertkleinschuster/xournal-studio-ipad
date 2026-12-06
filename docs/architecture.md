@@ -18,7 +18,9 @@ app/Editor     the editor: scroll view of pages, tiled page views, the live ink 
 app/Render     XSPageRenderer: Core Graphics drawing of a page's render list (shared by editor and thumbnails)
 app/Document   XSDocument (open .xopp, ink stores, undo, autosave), XSInkStore (the core's InkView), XSRenderList
 app/Update     the optional update check against the portal and its banner
-core/          the C++ core: base (errors, log, text, paths), model (the .xopp document), io (gzip, files, XML)
+app/Sync       the git sync: when (XSSyncCenter), the core's calls (XSGitBridge), setup and details sheets
+core/          the C++ core: base (errors, log, text, paths), model (the .xopp document), io (gzip, files, XML),
+               git (the sync on libgit2, docs/git-sync.md)
 ```
 
 Dependencies point downwards only: Library and Editor use Document and Render; Document uses the core; nothing in the
