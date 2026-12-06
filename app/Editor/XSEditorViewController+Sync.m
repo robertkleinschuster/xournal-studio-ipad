@@ -1,4 +1,5 @@
 #import "XSEditorViewController+Sync.h"
+#import "XSEditorViewController+Private.h"
 
 #import "XSDocument.h"
 #import "XSLibrary.h"
@@ -10,6 +11,7 @@
 - (void)documentPulled:(NSNotification *)notification {
     if (!self.view.window || self.presentedViewController) return;   // not on screen: XSSyncCenter decides
     ((NSMutableDictionary *)notification.userInfo)[XSSyncHandledKey] = @YES;
+    [self finishTool];   // a text being written or a drag in progress counts as a change of this note
     XSDocument *doc = self.document;
     if (!doc.hasUnsavedChanges) {   // everything was saved before the sync: the pulled file is simply newer
         [self reopenWithMessage:@"Auf einem anderen Gerät geändert – neu geladen."];

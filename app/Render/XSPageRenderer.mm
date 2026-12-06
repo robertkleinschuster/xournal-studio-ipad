@@ -5,6 +5,7 @@
 #import <CoreText/CoreText.h>
 #import <Foundation/Foundation.h>
 
+#include <algorithm>
 #include <cmath>
 
 using namespace xournal;
@@ -129,12 +130,7 @@ namespace xs
 
         void DrawText(CGContextRef ctx, XoppText const& t)
         {
-            NSString* name = FontName(t);
-            CTFontSymbolicTraits traits = (t.bold ? kCTFontTraitBold : 0) | (t.italic ? kCTFontTraitItalic : 0);
-            CTFontRef plain = CTFontCreateWithName((__bridge CFStringRef)name, t.size, nullptr);
-            CTFontRef font = traits ? CTFontCreateCopyWithSymbolicTraits(plain, t.size, nullptr, traits, traits) : nullptr;
-            if (!font) font = (CTFontRef)CFRetain(plain);
-            CFRelease(plain);
+            CTFontRef font = CreateFont(t);
             CGColorRef color = MakeColor(t.color);
             NSDictionary* attributes = @{ (id)kCTFontAttributeName: (__bridge id)font, (id)kCTForegroundColorAttributeName: (__bridge id)color };
             CGContextSaveGState(ctx);
@@ -157,6 +153,45 @@ namespace xs
             CGColorRelease(color);
             CFRelease(font);
         }
+    }
+
+    CTFontRef CreateFont(XoppText const& t)
+    {
+        NSString* name = FontName(t);
+        CTFontSymbolicTraits traits = (t.bold ? kCTFontTraitBold : 0) | (t.italic ? kCTFontTraitItalic : 0);
+        CTFontRef plain = CTFontCreateWithName((__bridge CFStringRef)name, t.size, nullptr);
+        CTFontRef font = traits ? CTFontCreateCopyWithSymbolicTraits(plain, t.size, nullptr, traits, traits) : nullptr;
+        if (!font) font = (CTFontRef)CFRetain(plain);
+        CFRelease(plain);
+        return font;
+    }
+
+    xournal::Rect MeasureText(XoppText const& t)
+    {
+        CTFontRef font = CreateFont(t);
+        NSDictionary* attributes = @{ (id)kCTFontAttributeName: (__bridge id)font };
+        double width = 0;
+        auto paragraphs = t.Paragraphs();
+        for (auto const& paragraph : paragraphs)
+        {
+            NSString* text = [NSString stringWithUTF8String:ToUtf8(paragraph).c_str()] ?: @"";
+            CTLineRef line = CTLineCreateWithAttributedString(
+                (__bridge CFAttributedStringRef)[[NSAttributedString alloc] initWithString:text attributes:attributes]);
+            width = std::max(width, CTLineGetTypographicBounds(line, nullptr, nullptr, nullptr));
+            CFRelease(line);
+        }
+        double lineHeight = CTFontGetAscent(font) + CTFontGetDescent(font) + CTFontGetLeading(font);
+        CFRelease(font);
+        double height = lineHeight * static_cast<double>(paragraphs.size());
+        // the box placed by the text's transform (axis-aligned around a turned one)
+        Matrix const& m = t.transform;
+        xournal::Point corners[] = { m.Apply({ 0, 0 }), m.Apply({ width, 0 }), m.Apply({ width, height }), m.Apply({ 0, height }) };
+        double left = corners[0].x, right = left, top = corners[0].y, bottom = top;
+        for (xournal::Point c : corners)
+        {
+            left = std::min(left, c.x), right = std::max(right, c.x), top = std::min(top, c.y), bottom = std::max(bottom, c.y);
+        }
+        return { left, top, right - left, bottom - top };
     }
 
     void DrawStroke(CGContextRef ctx, StrokeShape const& s)
@@ -215,15 +250,20 @@ namespace xs
             DrawPdfPage(ctx, CGPDFDocumentGetPage(pdf, static_cast<size_t>(page.pdfPage) + 1), page.width, page.height);
         }
         DrawRulings(ctx, page);
+        DrawContent(ctx, page, clip);
+        CGContextRestoreGState(ctx);
+    }
+
+    void DrawContent(CGContextRef ctx, PageRender const& page, CGRect clip)
+    {
         for (auto const& p : page.pictures)
         {
             if (Intersects(p.bounds, clip)) DrawPicture(ctx, p);
         }
         for (auto const& s : page.strokes)
         {
-            if (Intersects(StrokeBounds(s), clip)) DrawStroke(ctx, s);
+            if (Intersects(s.Bounds(), clip)) DrawStroke(ctx, s);
         }
         for (auto const& t : page.texts) DrawText(ctx, t);
-        CGContextRestoreGState(ctx);
     }
 }

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- The app's page in the Settings app: the switch of the editor's measurements (app/Metrics/XSDebugOverlay.h). -->
+<plist version="1.0">
+<dict>
+	<key>PreferenceSpecifiers</key>
+	<array>
+		<dict>
+			<key>Type</key>
+			<string>PSGroupSpecifier</string>
+			<key>Title</key>
+			<string>Entwickler</string>
+			<key>FooterText</key>
+			<string>Zeigt im Editor Zeichenzeit, Latenz, Kachel-Renderzeit und Speicherbedarf. Auch mit drei Fingern lange auf eine Notiz drücken schaltet die Anzeige um.</string>
+		</dict>
+		<dict>
+			<key>Type</key>
+			<string>PSToggleSwitchSpecifier</string>
+			<key>Title</key>
+			<string>Messwerte anzeigen</string>
+			<key>Key</key>
+			<string>XSDebugOverlay</string>
+			<key>DefaultValue</key>
+			<false/>
+		</dict>
+	</array>
+</dict>
+</plist>

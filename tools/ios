@@ -109,6 +109,9 @@ build() {
   plutil -lint "$OUT/Info.plist" >/dev/null || die "Info.plist"
   plutil -convert binary1 -o "$app/Info.plist" "$OUT/Info.plist"
   icons "$app"
+  # the app's page in the Settings app (the measurements switch)
+  mkdir -p "$app/Settings.bundle"
+  plutil -convert binary1 -o "$app/Settings.bundle/Root.plist" res/Settings.bundle/Root.plist
   cp "$PROFILE" "$app/embedded.mobileprovision"
   cat > "$OUT/entitlements.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>

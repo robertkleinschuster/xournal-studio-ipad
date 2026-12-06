@@ -106,4 +106,29 @@ namespace xournal
         }
         return relative;
     }
+
+    Rect StrokeShape::Bounds() const
+    {
+        if (points.empty())
+        {
+            return {};
+        }
+        double maxWidth = width;
+        for (double w : segmentWidths)
+        {
+            maxWidth = std::max(maxWidth, w);
+        }
+        double left = points[0].x, top = points[0].y, right = left, bottom = top;
+        for (auto const& p : points)
+        {
+            left = std::min(left, p.x), right = std::max(right, p.x);
+            top = std::min(top, p.y), bottom = std::max(bottom, p.y);
+        }
+        double m = maxWidth / 2 + 1;
+        if (cap == StrokeCap::Square)
+        {
+            m = maxWidth * M_SQRT1_2 + 1;
+        }
+        return { left - m, top - m, right - left + 2 * m, bottom - top + 2 * m };
+    }
 }

@@ -25,7 +25,7 @@
                                         handler:^(UIAction *a) { [weakSelf choosePictures:NO]; }];
     UIDeferredMenuElement *clip = [UIDeferredMenuElement elementWithUncachedProvider:^(void (^completion)(NSArray<UIMenuElement *> *)) {
         UIAction *paste = [UIAction actionWithTitle:@"Bild aus Zwischenablage" image:[UIImage systemImageNamed:@"doc.on.clipboard"]
-                                         identifier:nil handler:^(UIAction *a) { [weakSelf paste:nil]; }];
+                                         identifier:nil handler:^(UIAction *a) { [weakSelf pastePictures]; }];
         if (![XSPicturePicker clipboardHasPicture]) paste.attributes = UIMenuElementAttributesDisabled;
         completion(@[paste]);
     }];
@@ -71,14 +71,8 @@
 
 #pragma mark - Paste
 
-- (BOOL)canBecomeFirstResponder { return YES; }
-
-- (BOOL)canPerformAction:(SEL)action withSender:(id)sender {
-    if (action == @selector(paste:)) return [self editable] && [XSPicturePicker clipboardHasPicture];
-    return [super canPerformAction:action withSender:sender];
-}
-
-- (void)paste:(id)sender {
+// Cmd-V and the responder chain's paste (XSEditorViewController+Input) come here when the clipboard holds pictures.
+- (void)pastePictures {
     if (![self editable]) return;
     __weak XSEditorViewController *weakSelf = self;
     NSInteger page = self.currentPage;

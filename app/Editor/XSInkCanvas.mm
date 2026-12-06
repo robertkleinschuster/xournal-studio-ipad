@@ -1,5 +1,9 @@
 #import "XSInkCanvas.h"
 
+#import "XSMetrics.h"
+
+#import <QuartzCore/QuartzCore.h>
+
 #include <vector>
 
 using namespace xournal;
@@ -8,7 +12,7 @@ using namespace xournal;
     std::vector<InkSample> _samples;   // page units
     std::vector<InkSample> _predicted;
     bool _pressure;                    // some sample had force
-    CGRect _dirty;
+    NSTimeInterval _newest;            // the newest real sample's time (touch timestamps: CACurrentMediaTime's clock)
 }
 
 - (instancetype)initWithFrame:(CGRect)frame {
@@ -57,14 +61,26 @@ using namespace xournal;
     _samples.clear();
     _predicted.clear();
     _pressure = false;
+    _straightened = NO;
+    _newest = touch.timestamp;
     _samples.push_back([self sampleOf:touch]);
     [self invalidate:[self boundsFrom:0 of:_samples]];
 }
 
 - (void)move:(UITouch *)touch event:(UIEvent *)event {
-    CGRect dirty = [self boundsFrom:_predicted.empty() ? 0 : 0 of:_predicted];   // the old prediction goes
+    NSArray<UITouch *> *coalesced = [event coalescedTouchesForTouch:touch] ?: @[touch];
+    _newest = coalesced.lastObject.timestamp;
+    if (_straightened) {   // a line: its end follows the Pencil
+        CGRect dirty = [self boundsFrom:0 of:_samples];
+        _samples.back() = [self sampleOf:coalesced.lastObject];
+        _samples.back().pressure = 0.5f;
+        _pressure = false;
+        [self invalidate:CGRectUnion(dirty, [self boundsFrom:0 of:_samples])];
+        return;
+    }
+    CGRect dirty = [self boundsFrom:0 of:_predicted];   // the old prediction goes
     size_t from = _samples.empty() ? 0 : _samples.size() - 1;
-    for (UITouch *t in [event coalescedTouchesForTouch:touch] ?: @[touch]) _samples.push_back([self sampleOf:t]);
+    for (UITouch *t in coalesced) _samples.push_back([self sampleOf:t]);
     _predicted.clear();
     if (!_samples.empty()) _predicted.push_back(_samples.back());
     for (UITouch *t in [event predictedTouchesForTouch:touch]) _predicted.push_back([self sampleOf:t]);
@@ -74,8 +90,30 @@ using namespace xournal;
     [self invalidate:dirty];
 }
 
+- (BOOL)straighten {
+    if (_straightened || _samples.size() < 2) return _straightened;
+    InkSample first = _samples.front(), last = _samples.back();
+    double dx = (last.position.x - first.position.x) / _unitsPerPoint, dy = (last.position.y - first.position.y) / _unitsPerPoint;
+    if (dx * dx + dy * dy < 12 * 12) return NO;   // a dot or a tick, not a line
+    CGRect dirty = CGRectUnion([self boundsFrom:0 of:_samples], [self boundsFrom:0 of:_predicted]);
+    first.pressure = last.pressure = 0.5f;
+    _samples = {first, last};
+    _predicted.clear();
+    _pressure = false;
+    _straightened = YES;
+    [self invalidate:dirty];
+    return YES;
+}
+
 - (StrokeInk)finish:(UITouch *)touch event:(UIEvent *)event {
-    for (UITouch *t in [event coalescedTouchesForTouch:touch] ?: @[]) _samples.push_back([self sampleOf:t]);
+    if (_straightened) {
+        NSArray<UITouch *> *coalesced = [event coalescedTouchesForTouch:touch];
+        if (coalesced.count) _samples.back() = [self sampleOf:coalesced.lastObject];
+        _samples.back().pressure = 0.5f;
+        _pressure = false;
+    } else {
+        for (UITouch *t in [event coalescedTouchesForTouch:touch] ?: @[]) _samples.push_back([self sampleOf:t]);
+    }
     StrokeInk ink;
     ink.samples = _samples;
     ink.look = _look;
@@ -119,6 +157,7 @@ using namespace xournal;
 }
 
 - (void)drawRect:(CGRect)rect {
+    XSInterval measured = XSIntervalBegin(XSMetricStrokeDraw);
     CGContextRef ctx = UIGraphicsGetCurrentContext();
     Color c = _look.color;
     CGFloat alpha = _look.highlighter ? 0x7f / 255.0 : 1;
@@ -131,6 +170,8 @@ using namespace xournal;
     [self drawSamples:_samples in:ctx];
     [self drawSamples:_predicted in:ctx];
     if (_look.highlighter) CGContextEndTransparencyLayer(ctx);
+    XSIntervalEnd(measured);
+    if (_newest > 0) XSMetricsRecord(XSMetricStrokeLatency, XSMillis(_newest, CACurrentMediaTime()));
 }
 
 @end

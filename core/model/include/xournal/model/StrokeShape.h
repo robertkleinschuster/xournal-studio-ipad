@@ -63,5 +63,9 @@ namespace xournal
         /// The dash pattern for a line of `lineWidth` in multiples of it (as Direct2D and PDF pens take it), or nothing
         /// for a solid line - one rule for the screen and the export.
         std::optional<std::vector<double>> DashesFor(double lineWidth) const;
+
+        /// The area the stroke covers: its points widened by its widest width (square ends reach further), plus one
+        /// point of margin for antialiasing; empty without points.
+        Rect Bounds() const;
     };
 }

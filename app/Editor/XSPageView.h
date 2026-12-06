@@ -13,6 +13,9 @@ NS_ASSUME_NONNULL_BEGIN
 - (instancetype)initWithDocument:(XSDocument *)document page:(NSInteger)page unit:(CGFloat)unit;
 
 @property (nonatomic, readonly) NSInteger page;
+/// The page's identity (XSDocument idOfPage:) and its index now: a tool finishing after pages moved works on its page.
+@property (nonatomic, readonly) uint64_t pageID;
+- (NSInteger)currentIndex;
 /// Points of this view per page unit (the layout's scale, without zoom).
 @property (nonatomic, readonly) CGFloat unit;
 
@@ -20,6 +23,9 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)showRect:(CGRect)visible zoom:(CGFloat)zoom;
 /// Releases every tile (memory pressure, page scrolled far away).
 - (void)dropTiles;
+/// Runs `block` (main thread) once every tile shows the page as it is now - at once when they do. A lifted selection
+/// stays above the page until then, so dropping it never flickers.
+- (void)whenTilesCurrent:(void (^)(void))block;
 
 @end
 

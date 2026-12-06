@@ -7,6 +7,8 @@
 // Xournal++ does. The Apple Pencil (USB-C) reports none - the stroke is written with the tool's constant width
 // (Xournal++'s stroke without pressure). The decision is made per stroke from what the samples say, never from the
 // device model.
+//
+// Measured (XSMetrics): each frame's draw time and how old the newest Pencil sample is when it is drawn.
 #import <UIKit/UIKit.h>
 
 #include "xournal/model/Ink.h"
@@ -22,6 +24,10 @@ NS_ASSUME_NONNULL_BEGIN
 
 - (void)begin:(UITouch *)touch event:(UIEvent *)event;
 - (void)move:(UITouch *)touch event:(UIEvent *)event;
+/// Held still: the stroke becomes a straight line from its start to the Pencil, which then moves its end (written
+/// without pressure, the tool's width). NO when the stroke is too short to be a line.
+- (BOOL)straighten;
+@property (nonatomic, readonly) BOOL straightened;
 /// The finished stroke (samples in page units; its look's ignorePressure set from the samples).
 - (xournal::StrokeInk)finish:(UITouch *)touch event:(UIEvent *)event;
 - (void)cancel;

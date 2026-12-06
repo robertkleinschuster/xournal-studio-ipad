@@ -34,12 +34,21 @@ its PDF; share sheet, "In Dateien sichern", "In der Bibliothek sichern"); pictur
 recognised on the device, cached per page). Open: checking the editing side (sidebar, insert/move/delete, pictures,
 drag and drop, Cmd-V) and Vision's quality on real handwriting on the iPad; OCR of pictures as a fourth search source.
 
+## Milestone 3a: editor tools (done)
+
+[editor.md](editor.md):
+- Measuring on the iPad: signposts (live stroke, tiles, commit, eraser) and a debug overlay with frame times, latency,
+  tile render time and memory footprint (three-finger long press, or the Settings app).
+- Exact eraser (strokes cut at the eraser's circle, every segment's width kept; whole strokes as an option).
+- Lasso selection: strokes, texts, pictures; move, scale, cut, copy, paste (across pages and notes), duplicate, delete.
+- Shapes: line, arrow, rectangle, ellipse as ordinary strokes; hold the Pencil still to straighten a stroke.
+- Text tool: place, edit, font, size, color; upstream's `<text>`.
+- Palette: six tools, each with its own last color and size, options on a second tap; Pencil double tap (2nd gen/Pro).
+- To check on the iPad: the measurements themselves, the feel of the eraser and of moving large selections.
+
 ## Then
 
-- Measuring on the iPad: frame time of the live stroke and of tile rendering, memory of large documents
-  (os_signpost + an in-app debug overlay, since Instruments needs Xcode).
-- Exact eraser (cut strokes at the eraser's circle, as the Windows app), lasso selection: move, scale, copy, delete.
-- Text tool, shapes (lines, rectangles, circles, arrows - the circuit diagrams).
+- Freehand shape recognition (drawn rectangles and circles become clean ones, as Xournal++'s recognizer).
 - Pencil hover and tilt-shaded pencil tool; palm rejection settings; finger drawing toggle.
 - iPhone: light editing (a finger highlighter, quick notes) by enabling the editor in compact width.
 - TestFlight/App Store packaging (needs an asset catalog, which needs `actool` - not available without Xcode).

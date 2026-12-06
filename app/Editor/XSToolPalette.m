@@ -1,25 +1,29 @@
 #import "XSToolPalette.h"
 
-// Xournal++'s pen widths (fine, medium, thick) and its highlighter's; the palette's colors are Xournal++'s defaults.
-static const double kPenWidths[3] = {0.85, 1.41, 2.26};
-static const double kHighlighterWidths[3] = {5.67, 8.5, 12.0};
+// symbol, label, hint (VoiceOver) per tool, in XSTool order
+static NSArray<NSArray<NSString *> *> *Tools(void) {
+    return @[
+        @[@"pencil.tip", @"Stift", @"Nochmal tippen: Optionen"],
+        @[@"highlighter", @"Textmarker", @"Nochmal tippen: Optionen"],
+        @[@"eraser", @"Radierer", @"Nochmal tippen: genau oder ganze Striche"],
+        @[@"lasso", @"Lasso", @"Umkreisen wählt aus; ziehen verschiebt, die Ecken skalieren"],
+        @[@"line.diagonal", @"Formen", @"Nochmal tippen: Linie, Pfeil, Rechteck, Ellipse"],
+        @[@"textformat", @"Text", @"Auf die Seite tippen und schreiben; nochmal tippen: Schrift"],
+    ];
+}
+
+static NSString *ShapeSymbol(XSShape shape) {
+    return @[@"line.diagonal", @"arrow.up.right", @"rectangle", @"circle"][(NSUInteger)shape];
+}
 
 @implementation XSToolPalette {
-    NSArray<UIButton *> *_toolButtons, *_colorButtons, *_widthButtons;
-    NSArray<UIColor *> *_penColors, *_highlighterColors;
-    NSInteger _penColor, _highlighterColor, _penWidth, _highlighterWidth;
+    NSArray<UIButton *> *_toolButtons, *_colorButtons, *_sizeButtons;
+    NSArray<UIView *> *_separators;
 }
 
-static UIColor *RGB(int v) {
-    return [UIColor colorWithRed:((v >> 16) & 0xff) / 255.0 green:((v >> 8) & 0xff) / 255.0 blue:(v & 0xff) / 255.0 alpha:1];
-}
-
-- (instancetype)initWithFrame:(CGRect)frame {
-    if ((self = [super initWithFrame:frame])) {
-        _penColors = @[RGB(0x000000), RGB(0x3333cc), RGB(0xff0000), RGB(0x008000), RGB(0xff8000), RGB(0x808080)];
-        _highlighterColors = @[RGB(0xffff00), RGB(0x00ff00), RGB(0x00c0ff), RGB(0xff55ff), RGB(0xff8000), RGB(0xff0000)];
-        _penWidth = 1;
-        _highlighterWidth = 1;
+- (instancetype)initWithSettings:(XSToolSettings *)settings {
+    if ((self = [super initWithFrame:CGRectZero])) {
+        _settings = settings;
         UIVisualEffectView *blur = [[UIVisualEffectView alloc] initWithEffect:[UIBlurEffect effectWithStyle:UIBlurEffectStyleSystemMaterial]];
         blur.translatesAutoresizingMaskIntoConstraints = NO;
         blur.layer.cornerRadius = 22;
@@ -45,16 +49,19 @@ static UIColor *RGB(int v) {
             [stack.centerXAnchor constraintEqualToAnchor:blur.contentView.centerXAnchor],
         ]];
 
-        NSArray *tools = @[@[@"pencil.tip", @"Stift"], @[@"highlighter", @"Textmarker"], @[@"eraser", @"Radierer"]];
         NSMutableArray *buttons = [NSMutableArray new];
+        NSArray *tools = Tools();
         for (NSUInteger i = 0; i < tools.count; i++) {
-            UIButton *b = [self symbolButton:tools[i][0] label:tools[i][1] action:@selector(toolTapped:)];
+            UIButton *b = [self symbolButton:tools[i][0] label:tools[i][1]];
+            b.accessibilityHint = tools[i][2];
             b.tag = (NSInteger)i;
             [stack addArrangedSubview:b];
             [buttons addObject:b];
         }
         _toolButtons = buttons;
-        [stack addArrangedSubview:[self separator]];
+        UIView *first = [self separator], *second = [self separator];
+        _separators = @[first, second];
+        [stack addArrangedSubview:first];
         buttons = [NSMutableArray new];
         for (NSUInteger i = 0; i < 6; i++) {
             UIButton *b = [UIButton buttonWithType:UIButtonTypeCustom];
@@ -68,41 +75,38 @@ static UIColor *RGB(int v) {
             [buttons addObject:b];
         }
         _colorButtons = buttons;
-        [stack addArrangedSubview:[self separator]];
+        [stack addArrangedSubview:second];
         buttons = [NSMutableArray new];
-        for (NSUInteger i = 0; i < 3; i++) {
+        for (NSUInteger i = 0; i < (NSUInteger)XSToolSizeSteps; i++) {
             UIButton *b = [UIButton buttonWithType:UIButtonTypeCustom];
             b.tag = (NSInteger)i;
-            CGFloat d = 6 + 5 * i;
-            UIView *dot = [[UIView alloc] initWithFrame:CGRectMake((34 - d) / 2, (30 - d) / 2, d, d)];
-            dot.layer.cornerRadius = d / 2;
-            dot.userInteractionEnabled = NO;
-            dot.backgroundColor = UIColor.labelColor;
-            [b addSubview:dot];
             [b.widthAnchor constraintEqualToConstant:34].active = YES;
             [b.heightAnchor constraintEqualToConstant:30].active = YES;
             b.layer.cornerRadius = 8;
-            b.accessibilityLabel = @[@"Fein", @"Mittel", @"Dick"][i];
-            [b addTarget:self action:@selector(widthTapped:) forControlEvents:UIControlEventTouchUpInside];
+            [b addTarget:self action:@selector(sizeTapped:) forControlEvents:UIControlEventTouchUpInside];
             [stack addArrangedSubview:b];
             [buttons addObject:b];
         }
-        _widthButtons = buttons;
+        _sizeButtons = buttons;
         [self refresh];
     }
     return self;
 }
 
-- (UIButton *)symbolButton:(NSString *)symbol label:(NSString *)label action:(SEL)action {
+- (UIButton *)symbolButton:(NSString *)symbol label:(NSString *)label {
     UIButton *b = [UIButton buttonWithType:UIButtonTypeSystem];
-    UIImageSymbolConfiguration *config = [UIImageSymbolConfiguration configurationWithPointSize:20 weight:UIImageSymbolWeightRegular];
-    [b setImage:[UIImage systemImageNamed:symbol withConfiguration:config] forState:UIControlStateNormal];
+    [b setImage:[self symbol:symbol] forState:UIControlStateNormal];
     b.accessibilityLabel = label;
     b.layer.cornerRadius = 10;
     [b.widthAnchor constraintEqualToConstant:44].active = YES;
     [b.heightAnchor constraintEqualToConstant:40].active = YES;
-    [b addTarget:self action:action forControlEvents:UIControlEventTouchUpInside];
+    [b addTarget:self action:@selector(toolTapped:) forControlEvents:UIControlEventTouchUpInside];
     return b;
+}
+
+- (UIImage *)symbol:(NSString *)name {
+    return [UIImage systemImageNamed:name withConfiguration:
+            [UIImageSymbolConfiguration configurationWithPointSize:20 weight:UIImageSymbolWeightRegular]];
 }
 
 - (UIView *)separator {
@@ -113,44 +117,129 @@ static UIColor *RGB(int v) {
     return v;
 }
 
-- (UIColor *)color {
-    return _tool == XSToolHighlighter ? _highlighterColors[(NSUInteger)_highlighterColor] : _penColors[(NSUInteger)_penColor];
-}
-
-- (double)width {
-    return _tool == XSToolHighlighter ? kHighlighterWidths[_highlighterWidth] : kPenWidths[_penWidth];
-}
+#pragma mark - Showing the settings
 
 - (void)refresh {
+    XSToolSettings *s = _settings;
+    XSTool tool = s.tool;
     for (UIButton *b in _toolButtons) {
-        BOOL on = b.tag == _tool;
+        BOOL on = b.tag == tool;
         b.backgroundColor = on ? [UIColor.tintColor colorWithAlphaComponent:0.18] : UIColor.clearColor;
         b.accessibilityTraits = on ? UIAccessibilityTraitSelected | UIAccessibilityTraitButton : UIAccessibilityTraitButton;
+        b.menu = [self menuFor:(XSTool)b.tag];
+        b.showsMenuAsPrimaryAction = on && b.menu != nil;   // the current tool, tapped again: its options
     }
-    BOOL eraser = _tool == XSToolEraser;
-    NSArray *colors = _tool == XSToolHighlighter ? _highlighterColors : _penColors;
-    NSInteger color = _tool == XSToolHighlighter ? _highlighterColor : _penColor;
-    NSInteger width = _tool == XSToolHighlighter ? _highlighterWidth : _penWidth;
+    [_toolButtons[XSToolShape] setImage:[self symbol:ShapeSymbol(s.shape)] forState:UIControlStateNormal];
+    [_toolButtons[XSToolEraser] setImage:[self symbol:s.wholeStrokeEraser ? @"eraser.line.dashed" : @"eraser"]
+                                forState:UIControlStateNormal];
+
+    NSArray<UIColor *> *colors = [s colorsFor:tool];
+    NSInteger color = [s colorIndexFor:tool];
     for (UIButton *b in _colorButtons) {
-        b.hidden = eraser;
+        b.hidden = colors.count == 0;
+        if (b.hidden) continue;
         b.backgroundColor = colors[(NSUInteger)b.tag];
         b.layer.borderWidth = b.tag == color ? 3 : 0;
+        b.accessibilityLabel = @[@"Farbe 1", @"Farbe 2", @"Farbe 3", @"Farbe 4", @"Farbe 5", @"Farbe 6"][(NSUInteger)b.tag];
+        b.accessibilityTraits = b.tag == color ? UIAccessibilityTraitSelected | UIAccessibilityTraitButton : UIAccessibilityTraitButton;
     }
-    for (UIButton *b in _widthButtons) {
-        b.hidden = eraser;
-        b.backgroundColor = b.tag == width ? [UIColor.tintColor colorWithAlphaComponent:0.18] : UIColor.clearColor;
+    _separators[0].hidden = colors.count == 0;
+    BOOL sizes = tool != XSToolLasso;
+    _separators[1].hidden = !sizes;
+    NSInteger size = [s sizeIndexFor:tool];
+    for (UIButton *b in _sizeButtons) {
+        b.hidden = !sizes;
+        if (!sizes) continue;
+        [self drawSize:b.tag of:tool into:b];
+        b.backgroundColor = b.tag == size ? [UIColor.tintColor colorWithAlphaComponent:0.18] : UIColor.clearColor;
+        b.accessibilityTraits = b.tag == size ? UIAccessibilityTraitSelected | UIAccessibilityTraitButton : UIAccessibilityTraitButton;
     }
 }
 
-- (void)toolTapped:(UIButton *)b { _tool = (XSTool)b.tag; [self changed]; }
-- (void)colorTapped:(UIButton *)b {
-    if (_tool == XSToolHighlighter) _highlighterColor = b.tag; else _penColor = b.tag;
-    [self changed];
+// A size button: a dot of growing size (the eraser: a ring), the text tool: a growing "A".
+- (void)drawSize:(NSInteger)step of:(XSTool)tool into:(UIButton *)b {
+    for (UIView *v in b.subviews.copy) if (v.tag == 99) [v removeFromSuperview];
+    b.accessibilityLabel = tool == XSToolText
+        ? [NSString stringWithFormat:@"Schriftgröße %g", [_settings sizeOf:tool step:step]]
+        : @[@"Fein", @"Mittel", @"Dick"][(NSUInteger)step];
+    if (tool == XSToolText) {
+        UILabel *l = [[UILabel alloc] initWithFrame:CGRectMake(0, 0, 34, 30)];
+        l.tag = 99;
+        l.text = @"A";
+        l.textAlignment = NSTextAlignmentCenter;
+        l.font = [UIFont systemFontOfSize:11 + 4 * step weight:UIFontWeightMedium];
+        l.textColor = UIColor.labelColor;
+        l.userInteractionEnabled = NO;
+        [b addSubview:l];
+        return;
+    }
+    CGFloat d = 6 + 5 * step;
+    UIView *dot = [[UIView alloc] initWithFrame:CGRectMake((34 - d) / 2, (30 - d) / 2, d, d)];
+    dot.tag = 99;
+    dot.layer.cornerRadius = d / 2;
+    dot.userInteractionEnabled = NO;
+    if (tool == XSToolEraser) {
+        dot.layer.borderWidth = 1.5;
+        dot.layer.borderColor = UIColor.labelColor.CGColor;
+    } else {
+        dot.backgroundColor = UIColor.labelColor;
+    }
+    [b addSubview:dot];
 }
-- (void)widthTapped:(UIButton *)b {
-    if (_tool == XSToolHighlighter) _highlighterWidth = b.tag; else _penWidth = b.tag;
-    [self changed];
+
+#pragma mark - Options menus
+
+- (UIAction *)option:(NSString *)title symbol:(nullable NSString *)symbol on:(BOOL)on handler:(void (^)(void))handler {
+    __weak XSToolPalette *weakSelf = self;
+    UIAction *a = [UIAction actionWithTitle:title image:symbol ? [UIImage systemImageNamed:symbol] : nil identifier:nil
+                                    handler:^(UIAction *action) { handler(); [weakSelf changed]; }];
+    a.state = on ? UIMenuElementStateOn : UIMenuElementStateOff;
+    return a;
 }
+
+- (nullable UIMenu *)menuFor:(XSTool)tool {
+    XSToolSettings *s = _settings;
+    switch (tool) {
+        case XSToolPen:
+        case XSToolHighlighter:
+            return [UIMenu menuWithTitle:@"" children:@[
+                [self option:@"Halten begradigt den Strich" symbol:@"line.diagonal" on:s.holdToStraighten handler:^{
+                    s.holdToStraighten = !s.holdToStraighten;
+                }],
+            ]];
+        case XSToolEraser:
+            return [UIMenu menuWithTitle:@"Radierer" children:@[
+                [self option:@"Genau (an der Kontur)" symbol:@"eraser" on:!s.wholeStrokeEraser handler:^{ s.wholeStrokeEraser = NO; }],
+                [self option:@"Ganze Striche" symbol:@"eraser.line.dashed" on:s.wholeStrokeEraser handler:^{ s.wholeStrokeEraser = YES; }],
+            ]];
+        case XSToolShape: {
+            NSArray *names = @[@"Linie", @"Pfeil", @"Rechteck", @"Ellipse"];
+            NSMutableArray *items = [NSMutableArray new];
+            for (NSInteger k = XSShapeLine; k <= XSShapeEllipse; k++) {
+                [items addObject:[self option:names[(NSUInteger)k] symbol:ShapeSymbol((XSShape)k) on:s.shape == k
+                                      handler:^{ s.shape = (XSShape)k; }]];
+            }
+            return [UIMenu menuWithTitle:@"Form" children:items];
+        }
+        case XSToolText: {
+            NSArray *names = @[@"Serifenlos (Sans)", @"Serif", @"Monospace"];
+            NSMutableArray *items = [NSMutableArray new];
+            for (NSInteger f = XSTextFontSans; f <= XSTextFontMono; f++) {
+                [items addObject:[self option:names[(NSUInteger)f] symbol:nil on:s.textFont == f handler:^{ s.textFont = (XSTextFont)f; }]];
+            }
+            return [UIMenu menuWithTitle:@"Schrift" children:items];
+        }
+        default:
+            return nil;
+    }
+}
+
+#pragma mark - Taps
+
+- (void)toolTapped:(UIButton *)b { _settings.tool = (XSTool)b.tag; [self changed]; }
+- (void)colorTapped:(UIButton *)b { [_settings setColorIndex:b.tag for:_settings.tool]; [self changed]; }
+- (void)sizeTapped:(UIButton *)b { [_settings setSizeIndex:b.tag for:_settings.tool]; [self changed]; }
+
 - (void)changed {
     [self refresh];
     [self.delegate paletteChanged:self];

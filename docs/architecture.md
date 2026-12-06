@@ -14,19 +14,23 @@ silent ([build.md](build.md)).
 ```
 app/App        main, app and scene delegate: the window, files handed to the app
 app/Library    the file management (XSLibrary), its grid and actions, thumbnails, folder picker, folder watcher
-app/Editor     the editor: scroll view of pages, tiled page views, the live ink canvas, the tool palette; its
-               categories: page navigator + full screen (+Pages), pictures (+Pictures), bars + export (+Commands)
+app/Editor     the editor: scroll view of pages, tiled page views, the tools (ink, eraser, lasso, shapes, text: one class
+               each behind XSEditorTool), the live ink canvas, the selection's chrome, the tool palette (docs/editor.md);
+               its categories: input (+Input), page navigator + full screen (+Pages), pictures (+Pictures), bars +
+               export (+Commands)
+app/Metrics    the editor measuring itself: signposts, counters, the debug overlay
 app/Pages      the page navigator and its bounded page thumbnails (docs/documents.md)
 app/Export     PDF and portable .xopp export, the "Teilen und exportieren" sheet
 app/Import     pictures from Photos, Files, the clipboard, drag and drop (decoding and the format written)
 app/Search     full-text search: the index kept up to date, handwriting recognition (Vision), the results
 app/Render     XSPageRenderer: Core Graphics drawing of a page's render list (shared by editor and thumbnails)
-app/Document   XSDocument (open .xopp, ink stores, undo, autosave), XSInkStore (the core's InkView), XSRenderList
+app/Document   XSDocument (open .xopp, ink stores, undo, autosave; the tools' edits in +Editing), XSRenderList
 app/Update     the optional update check against the portal and its banner
 app/Sync       the git sync: when (XSSyncCenter), the core's calls (XSGitBridge), setup and details sheets
 core/          the C++ core: base (errors, log, text, paths, a bounded cache), model (the .xopp document, page
-               edits, page ranges, portable copies, picture placement), io (gzip, files, XML), search (matching,
-               page texts, the full-text index), git (the sync on libgit2, docs/git-sync.md)
+               edits, page ranges, portable copies, picture placement; a page's ink layer InkStore and the tools'
+               logic: PageEditor, StrokeCut, ToolGeometry), io (gzip, files, XML), search (matching, page texts, the
+               full-text index), git (the sync on libgit2, docs/git-sync.md)
 ```
 
 Dependencies point downwards only: Library and Editor use Document and Render; Document uses the core; nothing in the
@@ -36,12 +40,15 @@ core knows UIKit. Files stay small (one job each, a few hundred lines at most).
 
 - The **document is the truth**: the .xopp XML tree of the core, which keeps every element, attribute,
   comment and whitespace it read. The app never re-encodes what it did not change.
-- A page's strokes that can be ink live in an `XSInkStore` (the core's `InkView`, as InkPages is on Windows);
+- A page's strokes that can be ink live in the core's `InkStore` (its `InkView`, as InkPages is on Windows);
   saving writes them back through the core's `PageInk`, which keeps each unchanged stroke's original element.
   Strokes ink cannot hold (filled, dashed, other caps) are drawn from the file and never touched.
 - Drawing uses the core's `StrokeShape` - the same description the Windows app's screen and PDF export draw - so a
   stroke looks the same on both. New strokes are written exactly as upstream Xournal++ writes a pen stroke: the
   tool's width at full pressure plus one width per segment (pressure), or one width (no pressure).
+- **Tools change the model through the core's `PageEditor`** (erase, select, move/scale, delete, copy/paste, texts):
+  every change returns what undoes it as plain data (`PageSwap`, `PagePlacement`), so undo/redo is exact - original
+  elements and their places come back - and the logic is unit-tested with snapshot round trips (`tools/core-test`).
 - **Why not PencilKit:** `PKStroke` resamples and smooths points, has its own ink models and widths, no per-segment
   widths, dashes or fills, and rewrites strokes it erases. Round-tripping .xopp through it would lose exactly what the
   format stores. A custom layer on Core Graphics keeps the file's data as it is.
@@ -61,10 +68,13 @@ core knows UIKit. Files stay small (one job each, a few hundred lines at most).
   existing tiles instead of re-rendering them; other changes re-render the tiles they touch.
 - **Pages:** only the pages in sight (and one beyond each end) have views. PDF pages are drawn by Core Graphics
   straight into tiles; nothing whole-document is held as pixels. A memory warning drops all tiles.
-- **Idle:** no timers or display links run while nothing happens (the autosave timer exists only for 2 s after a change).
+- **Idle:** no timers or display links run while nothing happens (the autosave timer exists only for 2 s after a change;
+  the hold-to-straighten timer only while the Pencil is down).
+- **Tiles under a stream of changes** (the eraser): a tile being rendered is never cancelled; it finishes and renders
+  once more, so erasing shows progress at the render rate instead of waiting for the Pencil to stop.
 
-Measuring (frame time, memory) on the iPad is the first thing to do once it is in hand: Instruments is not available
-here (no Xcode), so the numbers come from the app itself (signposts + a debug overlay, roadmap).
+Measuring (frame time, memory) on the iPad: Instruments is not available here (no Xcode), so the numbers come from the
+app itself - signposts and a debug overlay (three-finger long press, [editor.md](editor.md#measuring-on-the-ipad)).
 
 ## Saving
 

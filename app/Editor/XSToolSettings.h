@@ -1,0 +1,45 @@
+// XSToolSettings - what the user chose in the tool palette, kept across launches (NSUserDefaults): the tool, and for
+// each tool its own last color and size (pen, highlighter, shapes and text each remember theirs), the eraser's mode, the
+// shape, the text font, and whether holding the Pencil still straightens a stroke. Values are Xournal++'s.
+#import <UIKit/UIKit.h>
+
+NS_ASSUME_NONNULL_BEGIN
+
+typedef NS_ENUM(NSInteger, XSTool) { XSToolPen, XSToolHighlighter, XSToolEraser, XSToolLasso, XSToolShape, XSToolText };
+/// The order of xournal::ShapeKind.
+typedef NS_ENUM(NSInteger, XSShape) { XSShapeLine, XSShapeArrow, XSShapeRectangle, XSShapeEllipse };
+/// Pango's generic families, as Xournal++ writes them.
+typedef NS_ENUM(NSInteger, XSTextFont) { XSTextFontSans, XSTextFontSerif, XSTextFontMono };
+
+extern const NSInteger XSToolSizeSteps;   // sizes offered per tool (fine, medium, thick)
+
+@interface XSToolSettings : NSObject
+
+/// The settings as last saved (defaults: pen, black, medium).
++ (instancetype)load;
+
+@property (nonatomic) XSTool tool;
+/// The tool before the current one (Pencil double tap "switch to previous").
+@property (nonatomic, readonly) XSTool previousTool;
+@property (nonatomic) BOOL wholeStrokeEraser;
+@property (nonatomic) XSShape shape;
+@property (nonatomic) XSTextFont textFont;
+@property (nonatomic) BOOL holdToStraighten;
+
+/// The palette's colors for a tool (Xournal++'s pen colors; its usual highlighter colors), none for eraser and lasso.
+- (NSArray<UIColor *> *)colorsFor:(XSTool)tool;
+- (NSInteger)colorIndexFor:(XSTool)tool;
+- (void)setColorIndex:(NSInteger)index for:(XSTool)tool;
+/// The size step (0 ..< XSToolSizeSteps) of a tool and its value: a pen's or shape's Xournal++ width at full pressure,
+/// the highlighter's width, the eraser's radius, the text's font size (page units).
+- (NSInteger)sizeIndexFor:(XSTool)tool;
+- (void)setSizeIndex:(NSInteger)index for:(XSTool)tool;
+- (double)sizeOf:(XSTool)tool step:(NSInteger)step;
+
+/// The current color and size of a tool.
+- (UIColor *)colorFor:(XSTool)tool;
+- (double)sizeFor:(XSTool)tool;
+
+@end
+
+NS_ASSUME_NONNULL_END

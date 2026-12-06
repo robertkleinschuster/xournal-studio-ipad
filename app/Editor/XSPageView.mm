@@ -1,7 +1,10 @@
 #import "XSPageView.h"
 
 #import "XSDocument+Core.h"
+#import "XSMetrics.h"
 #include "XSPageRenderer.h"
+
+#import <QuartzCore/QuartzCore.h>
 
 #include <cmath>
 
@@ -37,7 +40,7 @@ static CGContextRef TileContext(CGFloat pixelsPerUnit, CGPoint origin) {
 @interface XSTile : NSObject
 @property (nonatomic) CALayer *layer;
 @property (nonatomic) NSOperation *operation;   // rendering, nil when done
-@property (nonatomic) NSUInteger generation;    // the page's change count it shows
+@property (nonatomic) BOOL dirty;               // the page changed while it was rendering: render again
 @property (nonatomic) CGRect units;             // the tile's area, page units
 @end
 @implementation XSTile
@@ -47,8 +50,8 @@ static CGContextRef TileContext(CGFloat pixelsPerUnit, CGPoint origin) {
     __weak XSDocument *_document;
     CGFloat _pixelsPerUnit;                         // the tiles' resolution (a power of two)
     NSMutableDictionary<NSValue *, XSTile *> *_tiles; // by (column, row)
-    NSUInteger _generation;
     CGRect _visible;
+    NSMutableArray<void (^)(void)> *_whenCurrent;
 }
 
 - (instancetype)initWithDocument:(XSDocument *)document page:(NSInteger)page unit:(CGFloat)unit {
@@ -56,6 +59,7 @@ static CGContextRef TileContext(CGFloat pixelsPerUnit, CGPoint origin) {
     if ((self = [super initWithFrame:CGRectMake(0, 0, size.width * unit, size.height * unit)])) {
         _document = document;
         _page = page;
+        _pageID = [document idOfPage:page];
         _unit = unit;
         _tiles = [NSMutableDictionary new];
         self.backgroundColor = UIColor.whiteColor;
@@ -70,8 +74,14 @@ static CGContextRef TileContext(CGFloat pixelsPerUnit, CGPoint origin) {
     return self;
 }
 
+- (NSInteger)currentIndex {
+    XSDocument *doc = _document;
+    return doc ? [doc indexOfPageID:_pageID] : NSNotFound;
+}
+
 - (void)dealloc {
     for (XSTile *t in _tiles.allValues) [t.operation cancel];
+    for (void (^b)(void) in _whenCurrent) dispatch_async(dispatch_get_main_queue(), b);
 }
 
 - (void)dropTiles {
@@ -81,6 +91,27 @@ static CGContextRef TileContext(CGFloat pixelsPerUnit, CGPoint origin) {
     }
     [_tiles removeAllObjects];
     _visible = CGRectZero;
+    [self checkCurrent];
+}
+
+- (BOOL)tilesCurrent {
+    for (XSTile *t in _tiles.allValues) if (t.operation || t.dirty) return NO;
+    return YES;
+}
+
+- (void)whenTilesCurrent:(void (^)(void))block {
+    if ([self tilesCurrent]) {
+        block();
+        return;
+    }
+    [_whenCurrent ?: (_whenCurrent = [NSMutableArray new]) addObject:[block copy]];
+}
+
+- (void)checkCurrent {
+    if (!_whenCurrent.count || ![self tilesCurrent]) return;
+    NSArray *blocks = _whenCurrent;
+    _whenCurrent = nil;
+    for (void (^b)(void) in blocks) b();
 }
 
 - (void)showRect:(CGRect)visible zoom:(CGFloat)zoom {
@@ -123,6 +154,7 @@ static CGContextRef TileContext(CGFloat pixelsPerUnit, CGPoint origin) {
         [_tiles[key].layer removeFromSuperlayer];
         [_tiles removeObjectForKey:key];
     }
+    [self checkCurrent];
 }
 
 - (void)loadTile:(NSValue *)key rect:(CGRect)units {
@@ -139,18 +171,19 @@ static CGContextRef TileContext(CGFloat pixelsPerUnit, CGPoint origin) {
         _tiles[key] = tile;
     }
     [tile.operation cancel];
+    tile.dirty = NO;
     XSDocument *doc = _document;
     if (!doc) return;
     xs::PageRenderPtr render = [doc renderOfPage:_page];
     CGPDFDocumentRef pdf = CGPDFDocumentRetain(doc.pdf);
     CGFloat ppu = _pixelsPerUnit;
-    NSUInteger generation = _generation;
     __weak XSPageView *weakSelf = self;
     __weak XSTile *weakTile = tile;
     NSBlockOperation *op = [NSBlockOperation new];
     __weak NSBlockOperation *weakOp = op;
     [op addExecutionBlock:^{
         if (weakOp.isCancelled) { CGPDFDocumentRelease(pdf); return; }
+        XSInterval measured = XSIntervalBegin(XSMetricTile);
         CGContextRef ctx = TileContext(ppu, units.origin);
         CGImageRef image = nullptr;
         if (ctx) {
@@ -159,14 +192,15 @@ static CGContextRef TileContext(CGFloat pixelsPerUnit, CGPoint origin) {
             CGContextRelease(ctx);
         }
         CGPDFDocumentRelease(pdf);
+        XSIntervalEnd(measured);
         dispatch_async(dispatch_get_main_queue(), ^{
             XSTile *t = weakTile;
             XSPageView *s = weakSelf;
             if (t && s && t.operation == weakOp && !weakOp.isCancelled) {
                 t.layer.contents = (__bridge id)image;
-                t.generation = generation;
                 t.operation = nil;
-                if (s->_generation != generation) [s loadTile:key rect:t.units]; // changed while drawing
+                if (t.dirty) [s loadTile:key rect:t.units]; // changed while drawing
+                [s checkCurrent];
             }
             if (image) CGImageRelease(image);
         });
@@ -175,21 +209,23 @@ static CGContextRef TileContext(CGFloat pixelsPerUnit, CGPoint origin) {
     [TileQueue() addOperation:op];
 }
 
-// A stroke added on top: drawn into the finished tiles it touches, at once; tiles still rendering start over.
+// A stroke added on top: drawn into the finished tiles it touches, at once. Other changes render the tiles they touch
+// again; a tile still rendering finishes and renders once more (never cancelled: a stream of changes - the eraser - still
+// shows its progress).
 - (void)pageChanged:(NSNotification *)n {
     if ([n.userInfo[XSPageKey] integerValue] != _page) return;
     CGRect rect = [n.userInfo[XSRectKey] CGRectValue];
     BOOL added = [n.userInfo[XSAddedKey] boolValue];
-    _generation++;
     XSDocument *doc = _document;
     xs::PageRenderPtr render = doc ? [doc renderOfPage:_page] : nullptr;
     for (NSValue *key in _tiles.allKeys) {
         XSTile *t = _tiles[key];
-        if (!CGRectIntersectsRect(t.units, rect)) {
-            if (!t.operation) t.generation = _generation;
+        if (!CGRectIntersectsRect(t.units, rect)) continue;
+        if (t.operation) {
+            t.dirty = YES;
             continue;
         }
-        if (added && !t.operation && t.layer.contents && render && !render->strokes.empty()) {
+        if (added && t.layer.contents && render && !render->strokes.empty()) {
             CGContextRef ctx = TileContext(_pixelsPerUnit, t.units.origin);
             if (ctx) {
                 CGImageRef old = (__bridge CGImageRef)t.layer.contents;
@@ -203,7 +239,6 @@ static CGContextRef TileContext(CGFloat pixelsPerUnit, CGPoint origin) {
                 CGContextRelease(ctx);
                 t.layer.contents = (__bridge id)image;
                 CGImageRelease(image);
-                t.generation = _generation;
                 continue;
             }
         }

@@ -1,0 +1,102 @@
+#import "XSToolSettings.h"
+
+const NSInteger XSToolSizeSteps = 3;
+static NSString *const kDefaultsKey = @"XSToolSettings";
+enum { kTools = XSToolText + 1 };
+
+// Xournal++'s pen widths (fine, medium, thick) and highlighter widths; eraser radii around the Windows app's default
+// (4); text sizes around Xournal++'s default (12).
+static const double kSizes[kTools][3] = {
+    {0.85, 1.41, 2.26},   // pen
+    {5.67, 8.5, 12.0},    // highlighter
+    {2, 4, 8},            // eraser
+    {0, 0, 0},            // lasso
+    {0.85, 1.41, 2.26},   // shapes
+    {12, 16, 24},         // text
+};
+
+static UIColor *RGB(int v) {
+    return [UIColor colorWithRed:((v >> 16) & 0xff) / 255.0 green:((v >> 8) & 0xff) / 255.0 blue:(v & 0xff) / 255.0 alpha:1];
+}
+
+@implementation XSToolSettings {
+    NSInteger _colors[kTools], _sizes[kTools];
+    NSArray<UIColor *> *_penColors, *_highlighterColors;
+}
+
++ (instancetype)load {
+    XSToolSettings *s = [self new];
+    NSDictionary *d = [NSUserDefaults.standardUserDefaults dictionaryForKey:kDefaultsKey];
+    if (!d) return s;
+    NSArray *colors = d[@"colors"], *sizes = d[@"sizes"];
+    for (NSInteger t = 0; t < kTools; t++) {
+        if ((NSInteger)colors.count > t) s->_colors[t] = MAX(0, MIN(5, [colors[(NSUInteger)t] integerValue]));
+        if ((NSInteger)sizes.count > t) s->_sizes[t] = MAX(0, MIN(XSToolSizeSteps - 1, [sizes[(NSUInteger)t] integerValue]));
+    }
+    s->_tool = (XSTool)MAX(0, MIN(kTools - 1, [d[@"tool"] integerValue]));
+    s->_previousTool = (XSTool)MAX(0, MIN(kTools - 1, [d[@"previous"] integerValue]));
+    s->_wholeStrokeEraser = [d[@"wholeStrokes"] boolValue];
+    s->_shape = (XSShape)MAX(0, MIN(XSShapeEllipse, [d[@"shape"] integerValue]));
+    s->_textFont = (XSTextFont)MAX(0, MIN(XSTextFontMono, [d[@"font"] integerValue]));
+    s->_holdToStraighten = d[@"straighten"] ? [d[@"straighten"] boolValue] : YES;
+    return s;
+}
+
+- (instancetype)init {
+    if ((self = [super init])) {
+        _penColors = @[RGB(0x000000), RGB(0x3333cc), RGB(0xff0000), RGB(0x008000), RGB(0xff8000), RGB(0x808080)];
+        _highlighterColors = @[RGB(0xffff00), RGB(0x00ff00), RGB(0x00c0ff), RGB(0xff55ff), RGB(0xff8000), RGB(0xff0000)];
+        for (NSInteger t = 0; t < kTools; t++) _sizes[t] = 1;
+        _sizes[XSToolText] = 0;
+        _previousTool = XSToolPen;
+        _holdToStraighten = YES;
+    }
+    return self;
+}
+
+- (void)save {
+    NSMutableArray *colors = [NSMutableArray new], *sizes = [NSMutableArray new];
+    for (NSInteger t = 0; t < kTools; t++) {
+        [colors addObject:@(_colors[t])];
+        [sizes addObject:@(_sizes[t])];
+    }
+    [NSUserDefaults.standardUserDefaults setObject:@{
+        @"colors": colors, @"sizes": sizes, @"tool": @(_tool), @"previous": @(_previousTool),
+        @"wholeStrokes": @(_wholeStrokeEraser), @"shape": @(_shape), @"font": @(_textFont), @"straighten": @(_holdToStraighten),
+    } forKey:kDefaultsKey];
+}
+
+- (void)setTool:(XSTool)tool {
+    if (tool == _tool) return;
+    _previousTool = _tool;
+    _tool = tool;
+    [self save];
+}
+
+- (void)setWholeStrokeEraser:(BOOL)v { _wholeStrokeEraser = v; [self save]; }
+- (void)setShape:(XSShape)v { _shape = v; [self save]; }
+- (void)setTextFont:(XSTextFont)v { _textFont = v; [self save]; }
+- (void)setHoldToStraighten:(BOOL)v { _holdToStraighten = v; [self save]; }
+
+- (NSArray<UIColor *> *)colorsFor:(XSTool)tool {
+    switch (tool) {
+        case XSToolHighlighter: return _highlighterColors;
+        case XSToolPen: case XSToolShape: case XSToolText: return _penColors;
+        default: return @[];
+    }
+}
+
+- (NSInteger)colorIndexFor:(XSTool)tool { return _colors[tool]; }
+- (void)setColorIndex:(NSInteger)index for:(XSTool)tool { _colors[tool] = MAX(0, MIN(5, index)); [self save]; }
+- (NSInteger)sizeIndexFor:(XSTool)tool { return _sizes[tool]; }
+- (void)setSizeIndex:(NSInteger)index for:(XSTool)tool { _sizes[tool] = MAX(0, MIN(XSToolSizeSteps - 1, index)); [self save]; }
+- (double)sizeOf:(XSTool)tool step:(NSInteger)step { return kSizes[tool][MAX(0, MIN(XSToolSizeSteps - 1, step))]; }
+
+- (UIColor *)colorFor:(XSTool)tool {
+    NSArray *colors = [self colorsFor:tool];
+    return colors.count ? colors[(NSUInteger)_colors[tool]] : UIColor.labelColor;
+}
+
+- (double)sizeFor:(XSTool)tool { return kSizes[tool][_sizes[tool]]; }
+
+@end

@@ -7,7 +7,8 @@ built on a C++ core that started as the Windows app's and is now this app's own.
 - **Lossless .xopp:** a document model that keeps everything it read (an XML tree), tested with a byte-exact round
   trip ([docs/core-origin.md](docs/core-origin.md)); strokes keep their pressure widths, tools, layers, colors.
 - **Apple Pencil first:** every Pencil sample, predicted touches, pressure where the Pencil has it, tiled rendering
-  for low latency and bounded memory ([docs/architecture.md](docs/architecture.md)).
+  for low latency and bounded memory ([docs/architecture.md](docs/architecture.md)); pen, highlighter, exact eraser,
+  lasso (move, scale, copy, paste), shapes, texts - all written as Xournal++ writes them ([docs/editor.md](docs/editor.md)).
 - **The app is the file management:** its own library of folders and notes - new, rename in place, duplicate, move,
   delete with undo, favorites, recents, search, thumbnails, import - with the Files app only as a bridge
   ([docs/library.md](docs/library.md)).

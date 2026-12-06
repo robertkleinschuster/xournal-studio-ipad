@@ -55,7 +55,8 @@ namespace xournal
         /// The edit a text is now (its content with \n line ends).
         TextEdit ToEdit() const;
 
-        /// The Pango family written for a Windows family (Arial = Xournal++'s default "Sans").
+        /// The Pango family written for a Windows family: the generic ones as Pango names them (Arial = Xournal++'s
+        /// default "Sans", Times New Roman = "Serif", Courier New = "Monospace"), any other as it is.
         static std::wstring PangoFamily(std::wstring const& windowsFamily);
 
         /// The paragraphs: split where DirectWrite starts a new line (CR LF, LF, CR, NEL, LS, PS).

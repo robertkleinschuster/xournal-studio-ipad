@@ -12,6 +12,7 @@
 #import <ImageIO/ImageIO.h>
 #import <UIKit/UIKit.h>
 
+#include <algorithm>
 #include <map>
 #include <memory>
 
@@ -29,15 +30,6 @@ static NSError *ErrorFrom(std::exception const &e) {
 }
 
 static std::filesystem::path PathOf(NSURL *url) { return std::filesystem::path(url.fileSystemRepresentation); }
-
-// An erased stroke, for undo: its entry and its place in the drawing order.
-struct XSRemoved {
-    StrokeId id;
-    xs::InkStore::Entry entry;
-    size_t index;
-};
-
-static CGRect CGRectFrom(xournal::Rect r) { return CGRectMake(r.x, r.y, r.width, r.height); }
 
 // Decodes a picture element's data (PNG/JPEG through ImageIO; a <teximage>'s one-page PDF as a PDF document).
 static std::shared_ptr<xs::Picture> Decode(XmlElement const &e) {
@@ -141,11 +133,11 @@ static std::shared_ptr<xs::Picture> Decode(XmlElement const &e) {
 // The page's strokes that can be ink go into its store; PageInk keeps their elements for writing back.
 - (xs::PageSlotPtr)slotFor:(XoppPage &)page {
     auto slot = std::make_shared<xs::PageSlot>();
-    slot->ink = std::make_unique<xs::InkStore>();
+    slot->ink = std::make_unique<InkStore>();
     slot->id = _nextPageID++;
     std::vector<std::pair<StrokeId, XmlElementPtr>> attached;
     for (auto &record : page.Ink().ReadStrokes()) {
-        attached.push_back({slot->ink->AddFromFile(std::move(record.ink), *record.element), record.element});
+        attached.push_back({slot->ink->AddFromElement(std::move(record.ink), *record.element), record.element});
     }
     page.Ink().Attach(*slot->ink, attached);
     return slot;
@@ -172,8 +164,8 @@ static std::shared_ptr<xs::Picture> Decode(XmlElement const &e) {
 #pragma mark - Rendering
 
 - (xs::PageRenderPtr)renderOfPage:(NSInteger)index {
-    auto &cached = _slots.at((size_t)index)->render;
-    if (cached) return cached;
+    auto &slot = *_slots.at((size_t)index);
+    if (slot.render) return slot.render;
     XoppPage &page = *_doc->Pages()[(size_t)index];
     auto r = std::make_shared<xs::PageRender>();
     r->width = page.Width(), r->height = page.Height();
@@ -181,19 +173,53 @@ static std::shared_ptr<xs::Picture> Decode(XmlElement const &e) {
     if (page.IsPdf()) r->pdfPage = page.PdfPageIndex();
     else if (!page.IsImageBackground())
         r->rulings = BackgroundRuling::For(page.Style(), page.BackgroundConfig(), r->paper, r->width, r->height);
-    for (auto const &e : page.Images().List()) {
-        auto &picture = _pictures[e.get()];
-        if (!picture) picture = Decode(*e);
-        r->pictures.push_back({picture, XoppImage::GetPlacement(*e), XoppImage::GetBounds(*e)});
-    }
     for (auto const &e : page.DrawnStrokes()) {            // strokes ink can't hold (filled, dashed, ...), from the file
         if (auto shape = Strokes::ReadShape(*e)) r->strokes.push_back(*shape);
     }
-    auto const &store = *_slots[(size_t)index]->ink;
-    for (StrokeId id : store.Order()) r->strokes.push_back(store.Get(id).shape);
-    for (auto const &e : page.Texts()) r->texts.push_back(XoppText::Read(*e));
-    cached = r;
+    [self addContentOf:index to:*r only:nullptr except:slot.hidden.Empty() ? nullptr : &slot.hidden];
+    slot.render = r;
     return r;
+}
+
+- (xs::PageRenderPtr)renderOfSelection:(Selection const &)selection onPage:(NSInteger)index {
+    XoppPage &page = *_doc->Pages().at((size_t)index);
+    auto r = std::make_shared<xs::PageRender>();
+    r->width = page.Width(), r->height = page.Height();
+    [self addContentOf:index to:*r only:&selection except:nullptr];
+    return r;
+}
+
+static bool Holds(Selection const *s, StrokeId id) {
+    return std::find(s->strokes.begin(), s->strokes.end(), id) != s->strokes.end();
+}
+static bool Holds(Selection const *s, XmlElementPtr const &e) {
+    return std::find(s->items.begin(), s->items.end(), e) != s->items.end();
+}
+
+// The decoded picture of an element, cached while the element lives.
+- (std::shared_ptr<xs::Picture>)pictureOf:(XmlElementPtr const &)e {
+    std::erase_if(_pictures, [](auto const &entry) { return entry.second.element.expired(); });
+    auto &cached = _pictures[e.get()];
+    if (!cached.picture || cached.element.lock() != e) cached = {e, Decode(*e)};
+    return cached.picture;
+}
+
+// Pictures, ink and texts, bottom to top: all of them, `only` those of a selection, or all `except` one.
+- (void)addContentOf:(NSInteger)index to:(xs::PageRender &)r only:(Selection const *)only except:(Selection const *)except {
+    XoppPage &page = *_doc->Pages()[(size_t)index];
+    for (auto const &e : page.Images().List()) {
+        if ((only && !Holds(only, e)) || (except && Holds(except, e))) continue;
+        r.pictures.push_back({[self pictureOf:e], XoppImage::GetPlacement(*e), XoppImage::GetBounds(*e)});
+    }
+    auto const &store = *_slots[(size_t)index]->ink;
+    for (StrokeId id : store.Order()) {
+        if ((only && !Holds(only, id)) || (except && Holds(except, id))) continue;
+        r.strokes.push_back(store.Get(id).shape);
+    }
+    for (auto const &e : page.Texts()) {
+        if ((only && !Holds(only, e)) || (except && Holds(except, e))) continue;
+        r.texts.push_back(XoppText::Read(*e));
+    }
 }
 
 - (void)releaseRenderOfPage:(NSInteger)index { _slots.at((size_t)index)->render = nullptr; }
@@ -208,6 +234,30 @@ static std::shared_ptr<xs::Picture> Decode(XmlElement const &e) {
         userInfo:@{XSPageKey: @(index), XSRectKey: [NSValue valueWithCGRect:rect], XSAddedKey: @(added)}];
 }
 
+- (void)displayChanged:(NSInteger)index rect:(CGRect)rect {
+    _slots.at((size_t)index)->render = nullptr;
+    [[NSNotificationCenter defaultCenter] postNotificationName:XSDocumentPageDidChange object:self
+        userInfo:@{XSPageKey: @(index), XSRectKey: [NSValue valueWithCGRect:rect], XSAddedKey: @NO}];
+}
+
+- (XoppPage &)xoppPage:(NSInteger)index { return *_doc->Pages().at((size_t)index); }
+- (InkStore &)inkOfPage:(NSInteger)index { return *_slots.at((size_t)index)->ink; }
+- (PageEditor)editorOfPage:(NSInteger)index { return PageEditor([self xoppPage:index], [self inkOfPage:index]); }
+
+- (void)hide:(Selection const &)selection onPage:(NSInteger)index {
+    _slots.at((size_t)index)->hidden = selection;
+    [self displayChanged:index rect:XSCGRect([self boundsOfSelection:selection onPage:index])];
+}
+
+- (void)unhidePage:(NSInteger)index {
+    if (index < 0 || index >= self.pageCount) return;
+    auto &slot = *_slots[(size_t)index];
+    if (slot.hidden.Empty()) return;
+    Selection was = std::move(slot.hidden);
+    slot.hidden = {};
+    [self displayChanged:index rect:XSCGRect([self boundsOfSelection:was onPage:index])];
+}
+
 - (void)pagesChangedShowing:(NSInteger)index {
     _changes++;
     [self scheduleAutosave];
@@ -216,73 +266,16 @@ static std::shared_ptr<xs::Picture> Decode(XmlElement const &e) {
 
 #pragma mark - Editing
 // Undo steps name their page by its identity: pages may have moved, been inserted or removed in between (the step
-// that removed a page is undone before any step on it, so the page is there again when it runs).
+// that removed a page is undone before any step on it, so the page is there again when it runs). The tools' edits:
+// XSDocument+Editing.mm.
 
 - (BOOL)addStroke:(StrokeInk const &)ink toPage:(NSInteger)index {
     auto &store = *_slots.at((size_t)index)->ink;
     auto id = store.AddNew(ink);
     if (!id) return NO;
-    StrokeId added = *id;
-    [self registerUndoForAdded:added page:index];
-    [self pageChanged:index rect:CGRectFrom(store.Get(added).bounds) added:YES];
+    [self registerSwap:PageSwap{{*id}, {}, {}, {}} page:index name:@"Strich"];
+    [self pageChanged:index rect:XSCGRect(store.Get(*id).bounds) added:YES];
     return YES;
-}
-
-- (void)registerUndoForAdded:(StrokeId)idValue page:(NSInteger)index {
-    __weak XSDocument *weakSelf = self;
-    StrokeId id = idValue;
-    uint64_t page = [self idOfPage:index];
-    [_undoManager registerUndoWithTarget:self handler:^(XSDocument *target) {
-        XSDocument *s = weakSelf;
-        NSInteger now = [s indexOfPageID:page];
-        if (now != NSNotFound) [s eraseStrokes:{id} onPage:now];
-    }];
-    [_undoManager setActionName:@"Strich"];
-}
-
-- (std::vector<StrokeId>)strokesNear:(xournal::Point)point radius:(double)radius onPage:(NSInteger)index {
-    return _slots.at((size_t)index)->ink->Near(point, radius);
-}
-
-- (void)eraseStrokes:(std::vector<StrokeId> const &)ids onPage:(NSInteger)index {
-    if (ids.empty()) return;
-    auto &store = *_slots.at((size_t)index)->ink;
-    auto removed = std::make_shared<std::vector<XSRemoved>>();
-    CGRect area = CGRectNull;
-    for (StrokeId id : ids) {
-        auto [entry, place] = store.Remove(id);
-        area = CGRectUnion(area, CGRectFrom(entry.bounds));
-        removed->push_back({id, std::move(entry), place});
-    }
-    __weak XSDocument *weakSelf = self;
-    uint64_t page = [self idOfPage:index];
-    [_undoManager registerUndoWithTarget:self handler:^(XSDocument *target) {
-        XSDocument *s = weakSelf;
-        NSInteger now = [s indexOfPageID:page];
-        if (now != NSNotFound) [s restore:removed page:now];
-    }];
-    [_undoManager setActionName:@"Radieren"];
-    [self pageChanged:index rect:area added:NO];
-}
-
-// Puts erased strokes back at their places (in reverse: each index was taken after the ones before were removed).
-- (void)restore:(std::shared_ptr<std::vector<XSRemoved>>)removed page:(NSInteger)index {
-    auto &store = *_slots.at((size_t)index)->ink;
-    CGRect area = CGRectNull;
-    std::vector<StrokeId> ids;
-    for (auto it = removed->rbegin(); it != removed->rend(); ++it) {
-        area = CGRectUnion(area, CGRectFrom(it->entry.bounds));
-        store.Restore(it->id, it->entry, it->index);
-        ids.push_back(it->id);
-    }
-    __weak XSDocument *weakSelf = self;
-    uint64_t page = [self idOfPage:index];
-    [_undoManager registerUndoWithTarget:self handler:^(XSDocument *target) {
-        XSDocument *s = weakSelf;
-        NSInteger now = [s indexOfPageID:page];
-        if (now != NSNotFound) [s eraseStrokes:ids onPage:now];
-    }];
-    [self pageChanged:index rect:area added:NO];
 }
 
 #pragma mark - Saving

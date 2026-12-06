@@ -180,7 +180,14 @@ namespace xournal
 
     std::wstring XoppText::PangoFamily(std::wstring const& windowsFamily)
     {
-        return EqualsIgnoreCase(windowsFamily, L"Arial") ? L"Sans" : windowsFamily;
+        // The inverse of WindowsFamily for Pango's generic families: what Xournal++ writes and finds on every system.
+        if (EqualsIgnoreCase(windowsFamily, L"Arial"))
+            return L"Sans";
+        if (EqualsIgnoreCase(windowsFamily, L"Times New Roman"))
+            return L"Serif";
+        if (EqualsIgnoreCase(windowsFamily, L"Courier New"))
+            return L"Monospace";
+        return windowsFamily;
     }
 
     std::vector<std::wstring> XoppText::Paragraphs() const

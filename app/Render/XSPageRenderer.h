@@ -8,11 +8,21 @@
 
 #include "XSRenderList.h"
 
+#include <CoreText/CoreText.h>
+
 namespace xs
 {
     /// Everything of the page that intersects `clip` (page units).
     void DrawPage(CGContextRef ctx, PageRender const& page, CGPDFDocumentRef pdf, CGRect clip);
 
+    /// Pictures, strokes and texts of the list that intersect `clip` (no paper): DrawPage's content, and a lifted selection.
+    void DrawContent(CGContextRef ctx, PageRender const& page, CGRect clip);
+
     /// One stroke (used to add a new stroke to tiles that are already drawn).
     void DrawStroke(CGContextRef ctx, xournal::StrokeShape const& shape);
+
+    /// The font a text is drawn with (Core Text; the caller releases it).
+    CTFontRef CreateFont(xournal::XoppText const& text);
+    /// The area a text covers on the page as it is drawn (its lines' widths, line height x lines, placed by its transform).
+    xournal::Rect MeasureText(xournal::XoppText const& text);
 }

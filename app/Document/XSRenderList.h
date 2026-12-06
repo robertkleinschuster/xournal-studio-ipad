@@ -49,7 +49,4 @@ namespace xs
     };
 
     using PageRenderPtr = std::shared_ptr<PageRender const>;
-
-    /// The area a stroke covers (its points widened by its widths), page units.
-    xournal::Rect StrokeBounds(xournal::StrokeShape const& shape);
 }
