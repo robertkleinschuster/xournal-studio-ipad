@@ -46,6 +46,23 @@ namespace xournal::git
     /// fetch or push with that error.
     using CredentialProvider = std::function<Credential(std::string const& url, std::string const& userNameFromUrl)>;
 
+    /// What "Änderungen verwerfen" does for a file or folder (full paths below the caller's root). A rename (in the
+    /// index) is its old path restored and its new path removed. The Windows app's DiscardPlan.
+    struct DiscardPlan
+    {
+        /// Files of the last commit: they get its content back (modified ones) or come back (deleted ones).
+        std::vector<path> restore;
+        /// Of those, the ones on disk now: their current content is overwritten (the app keeps a copy in its trash).
+        std::vector<path> overwritten;
+        /// New files on disk - not in the last commit: nothing to go back to, they go to the app's trash (the app's
+        /// part; Discard takes them out of the index).
+        std::vector<path> remove;
+        /// New files that are only in the index (deleted on disk): Discard takes them out of the index, nothing else.
+        std::vector<path> unstage;
+
+        bool Empty() const { return restore.empty() && remove.empty() && unstage.empty(); }
+    };
+
     /// When the sync happens: the commit's time and the time zone offset its message and signature use.
     struct Moment
     {
@@ -135,5 +152,15 @@ namespace xournal::git
         /// Fetches the remote of HEAD's upstream branch (only remote-tracking references change). False when there is
         /// no upstream branch. `cancelled` is asked during the transfer; yes stops it (SyncError, ECANCELED).
         bool Fetch(path const& root, CredentialProvider const& credentials, std::function<bool()> const& cancelled = {});
+
+        /// What discarding the changes of `item` - a file, or a folder with everything in it (the root: the whole
+        /// workspace) - would do. Empty when it has no changes. No network.
+        DiscardPlan PlanDiscard(path const& root, path const& item);
+
+        /// Carries out the git part of a plan: the `restore` files get their content of the last commit (HEAD) back, in
+        /// the index too (git checkout HEAD -- files; deleted ones come back); the `remove` and `unstage` files are taken
+        /// out of the index if they were added there (files on disk stay - moving them to the trash first is the
+        /// caller's, as are the copies of the `overwritten` ones).
+        void Discard(path const& root, DiscardPlan const& plan);
     }
 }
