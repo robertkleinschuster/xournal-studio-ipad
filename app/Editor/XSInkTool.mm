@@ -8,6 +8,8 @@
 
 #import <QuartzCore/QuartzCore.h>
 
+#include "xournal/model/ShapeRecognizer.h"
+
 static const NSTimeInterval kHoldToStraighten = 0.5;
 static const CGFloat kStillDistance = 3;   // screen points the Pencil may wander while held still
 
@@ -18,6 +20,7 @@ static const CGFloat kStillDistance = 3;   // screen points the Pencil may wande
     UITouch *_touch;
     NSTimer *_hold;          // exists only while the Pencil is down
     CGPoint _still;          // where the Pencil was when it last moved noticeably (page view points)
+    BOOL _recognize;         // this stroke may become a shape (Stift, "Formen erkennen")
 }
 
 - (instancetype)initWithHost:(id<XSEditorHost>)host {
@@ -33,6 +36,7 @@ static const CGFloat kStillDistance = 3;   // screen points the Pencil may wande
     XSTool tool = settings.tool;
     _touch = touch;
     _page = page;
+    _recognize = tool == XSToolPen && settings.recognizeShapes;
     _canvas = [[XSInkCanvas alloc] initWithFrame:page.bounds];
     _canvas.unitsPerPoint = 1 / page.unit;
     _canvas.contentScaleFactor = page.traitCollection.displayScale * host.zoomScale;
@@ -81,10 +85,14 @@ static const CGFloat kStillDistance = 3;   // screen points the Pencil may wande
 - (void)pencilEnded:(UITouch *)touch event:(UIEvent *)event cancelled:(BOOL)cancelled {
     if (touch != _touch) return;
     if (!cancelled) {
+        BOOL straightened = _canvas.straightened;
         xournal::StrokeInk ink = [_canvas finish:touch event:event];
         XSInterval measured = XSIntervalBegin(XSMetricCommit);
         id<XSEditorHost> host = _host;
-        [host.document addStroke:ink toPage:_page.page];   // drawn into the idle tiles at once
+        std::optional<xournal::StrokeInk> shape;
+        if (_recognize && !straightened) shape = [self shapeOf:ink];
+        if (shape) [host.document addStroke:ink recognizedAs:*shape toPage:_page.page];
+        else [host.document addStroke:ink toPage:_page.page];   // drawn into the idle tiles at once
         XSIntervalEnd(measured);
         [host toolChangedDocument];
         // a tile that was still rendering shows the stroke only after its next render: the canvas stays until then
@@ -93,6 +101,21 @@ static const CGFloat kStillDistance = 3;   // screen points the Pencil may wande
         [_page whenTilesCurrent:^{ [canvas removeFromSuperview]; }];
     }
     [self finish];
+}
+
+// The clean shape the stroke was drawn as: one stroke of the pen's width without pressure, as the shape tools write.
+- (std::optional<xournal::StrokeInk>)shapeOf:(xournal::StrokeInk const &)ink {
+    std::vector<xournal::Point> points;
+    points.reserve(ink.samples.size());
+    for (auto const &s : ink.samples) points.push_back(s.position);
+    auto recognized = xournal::RecognizeShape(points);
+    if (!recognized) return std::nullopt;
+    xournal::StrokeInk shape;
+    for (auto const &p : recognized->points) shape.samples.push_back({p, 0.5f});
+    shape.look = ink.look;
+    shape.look.size = [_host.settings sizeFor:XSToolPen];
+    shape.look.ignorePressure = true;
+    return shape;
 }
 
 // Not meant to write (a finger that turned into a scroll, a palm): nothing is written.

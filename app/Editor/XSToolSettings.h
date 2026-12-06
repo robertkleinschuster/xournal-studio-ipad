@@ -1,6 +1,7 @@
 // XSToolSettings - what the user chose in the tool palette, kept across launches (NSUserDefaults): the tool, and for
 // each tool its own last color and size (pen, pencil, highlighter, shapes and text each remember theirs), the eraser's mode, the
-// shape, the text font, and whether holding the Pencil still straightens a stroke. Values are Xournal++'s.
+// shape, the text font, whether holding the Pencil still straightens a stroke and whether the pen recognizes shapes.
+// Values are Xournal++'s.
 #import <UIKit/UIKit.h>
 
 NS_ASSUME_NONNULL_BEGIN
@@ -27,6 +28,9 @@ extern const NSInteger XSToolSizeSteps;   // sizes offered per tool (fine, mediu
 @property (nonatomic) XSShape shape;
 @property (nonatomic) XSTextFont textFont;
 @property (nonatomic) BOOL holdToStraighten;
+/// Stift: a stroke drawn as a line, rectangle, triangle, circle, ellipse or arrow becomes that shape (core
+/// ShapeRecognizer); off by default, as in Xournal++.
+@property (nonatomic) BOOL recognizeShapes;
 
 /// The palette's colors for a tool (Xournal++'s pen colors; its usual highlighter colors; graphite greys and three
 /// colored leads for the pencil), none for eraser and lasso.

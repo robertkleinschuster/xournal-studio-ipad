@@ -47,4 +47,7 @@ namespace xournal
     /// two points, an arrow line and head as one polyline (the head grows with the pen's width), a rectangle closed, an
     /// ellipse in the box closed exactly.
     std::vector<Point> ShapeOutline(ShapeKind kind, Point start, Point end, double penWidth);
+
+    /// An ellipse around `center` with radii `rx` (along `angle`, radians) and `ry`, closed exactly in 73 points.
+    std::vector<Point> EllipseOutline(Point center, double rx, double ry, double angle = 0);
 }

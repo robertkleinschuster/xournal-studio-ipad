@@ -40,6 +40,7 @@ static UIColor *RGB(int v) {
     s->_shape = (XSShape)MAX(0, MIN(XSShapeEllipse, [d[@"shape"] integerValue]));
     s->_textFont = (XSTextFont)MAX(0, MIN(XSTextFontMono, [d[@"font"] integerValue]));
     s->_holdToStraighten = d[@"straighten"] ? [d[@"straighten"] boolValue] : YES;
+    s->_recognizeShapes = [d[@"recognizeShapes"] boolValue];
     return s;
 }
 
@@ -65,6 +66,7 @@ static UIColor *RGB(int v) {
     [NSUserDefaults.standardUserDefaults setObject:@{
         @"colors": colors, @"sizes": sizes, @"tool": @(_tool), @"previous": @(_previousTool),
         @"wholeStrokes": @(_wholeStrokeEraser), @"shape": @(_shape), @"font": @(_textFont), @"straighten": @(_holdToStraighten),
+        @"recognizeShapes": @(_recognizeShapes),
     } forKey:kDefaultsKey];
 }
 
@@ -79,6 +81,7 @@ static UIColor *RGB(int v) {
 - (void)setShape:(XSShape)v { _shape = v; [self save]; }
 - (void)setTextFont:(XSTextFont)v { _textFont = v; [self save]; }
 - (void)setHoldToStraighten:(BOOL)v { _holdToStraighten = v; [self save]; }
+- (void)setRecognizeShapes:(BOOL)v { _recognizeShapes = v; [self save]; }
 
 - (NSArray<UIColor *> *)colorsFor:(XSTool)tool {
     switch (tool) {

@@ -256,6 +256,19 @@ namespace xournal
         return { s, PageSwap{ s.strokes, {}, items, {} } };
     }
 
+    std::optional<PageSwap> PageEditor::ReplaceStroke(StrokeId id, StrokeInk with)
+    {
+        if (!ink.Contains(id) || with.samples.empty()) return std::nullopt;
+        RemovedStroke old = RemoveStroke(id);
+        auto added = ink.AddNew(std::move(with));
+        if (!added)
+        {
+            ink.Restore(old.id, std::move(old.entry), old.index);
+            return std::nullopt;
+        }
+        return PageSwap{ { *added }, { std::move(old) }, {}, {} };
+    }
+
     PageSwap PageEditor::AddItem(XmlElementPtr item)
     {
         page.AddToTopLayer({ item });

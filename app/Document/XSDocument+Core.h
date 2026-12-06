@@ -22,6 +22,9 @@
 
 /// Adds a stroke on top of the page (undoable); NO for one that draws nothing.
 - (BOOL)addStroke:(xournal::StrokeInk const &)ink toPage:(NSInteger)index;
+/// Adds a stroke as drawn and replaces it by its recognized shape: two undo steps, so the first undo brings the stroke
+/// back as it was drawn ("Formerkennung"), the second takes it away. NO when nothing was added.
+- (BOOL)addStroke:(xournal::StrokeInk const &)ink recognizedAs:(xournal::StrokeInk const &)shape toPage:(NSInteger)index;
 
 /// The eraser along `centers` (page units, one input event's way): exact or whole strokes, recorded in `drag`; a drag
 /// is one undo step (-endErasing:onPage:).

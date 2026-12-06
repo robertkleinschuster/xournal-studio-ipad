@@ -236,6 +236,39 @@ namespace xournal::tests
         EXPECT_EQ(L"0 0 10 0", e.Strokes()[0]->Value());
     }
 
+    TEST(PageEditor, ARecognizedShapeReplacesTheStrokeAndUndoBringsItBack)
+    {
+        Editing e;
+        StrokeInk drawn;
+        drawn.samples = { { { 0, 60 }, 0.4f }, { { 20, 61 }, 0.6f }, { { 40, 60 }, 0.7f } };
+        drawn.look.size = 2;
+        drawn.look.ignorePressure = false;
+        auto id = e.ink.AddNew(drawn);
+        ASSERT_TRUE(id);
+        auto order = e.ink.Order();
+        StrokeInk line;
+        line.samples = { { { 0, 60 }, 0.5f }, { { 40, 60 }, 0.5f } };
+        line.look.size = 2;
+        auto editor = e.Editor();
+        auto undo = editor.ReplaceStroke(*id, line);
+        ASSERT_TRUE(undo);
+        EXPECT_FALSE(e.ink.Contains(*id));
+        EXPECT_EQ(order.size(), e.ink.Order().size());
+        EXPECT_EQ(L"0 60 40 60", e.Strokes().back()->Value()); // written on top, without pressure
+        EXPECT_EQ(std::wstring::npos, e.Strokes().back()->AttributeOr(L"width", L"").find(L' ')); // one width
+        // one step back: the stroke as drawn, in its place; and forward again
+        auto redo = editor.Apply(*undo);
+        EXPECT_EQ(order, e.ink.Order());
+        EXPECT_EQ(drawn, e.ink.Get(*id).ink);
+        editor.Apply(redo);
+        EXPECT_FALSE(e.ink.Contains(*id));
+        EXPECT_EQ(L"0 60 40 60", e.Strokes().back()->Value());
+        // nothing to replace: nothing happens
+        EXPECT_FALSE(editor.ReplaceStroke(*id, line));
+        EXPECT_FALSE(editor.ReplaceStroke(e.ink.Order().back(), StrokeInk{}));
+        EXPECT_EQ(L"0 60 40 60", e.Strokes().back()->Value());
+    }
+
     TEST(PageEditor, TextsAreAddedEditedAndRemoved)
     {
         Editing e(R"(<page width="200" height="200"><background type="solid" color="#ffffffff" style="plain"/><layer/></page>)");

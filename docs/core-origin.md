@@ -30,7 +30,9 @@ app's own (Core Foundation folding, a persistent index; the Windows module is bu
 OCR); the PDF export uses Core Graphics instead of the Windows app's qpdf-based `PdfExport` ([documents.md](documents.md)). `core/git` (milestone 2) is a port of
 `services/git` at the same commit - `GitSync`, `Upstream`, `SyncStatus`, `LibGit2`, the Credential Manager's target
 names - with iPad additions (setup, conflict resolution, per-item state); what was matched, and how, is in
-[git-sync.md](git-sync.md). `Discard` was not ported.
+[git-sync.md](git-sync.md). `Discard` was ported in milestone 4. `ShapeRecognizer` (milestone 5) is this app's own
+reimplementation of Xournal++'s shape recognizer (GPL-2.0-or-later, as this app): the same measure and procedure and
+upstream's thresholds, written anew - no upstream code was copied ([editor.md](editor.md#freehand-shapes-formen-erkennen)).
 
 ## Compatibility is tested, not assumed
 

@@ -108,6 +108,10 @@ namespace xournal
         /// Copies of the clip's elements placed by `m` on the page: their selection and the swap that removes them.
         std::pair<Selection, PageSwap> Paste(XmlElement const& clip, Matrix const& m);
 
+        /// Replaces a stroke by a new one on top (a drawn stroke by its recognized shape); returns the swap that puts the
+        /// old one back in its place (and takes the new one away), or nothing when either is not possible.
+        std::optional<PageSwap> ReplaceStroke(StrokeId id, StrokeInk with);
+
         /// A new text (XoppText::Create's element) on the top layer; returns the swap that removes it.
         PageSwap AddItem(XmlElementPtr item);
 

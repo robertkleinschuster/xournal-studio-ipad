@@ -8,9 +8,9 @@ and zoom - or write, see [Input](#input-pencil-fingers-palm-rejection). When the
 
 | Tool | What it does | Options (tap again) | Written as |
 |---|---|---|---|
-| Stift | ink with pressure (Pencil 1st gen) or constant width (USB-C) | "Halten begradigt den Strich" | `<stroke tool="pen">`, per-segment widths with pressure |
-| Bleistift | graphite colors; tilted, it shades wider (see below) | the same | `<stroke tool="pen">`, per-segment widths carrying pressure and tilt |
-| Textmarker | one width, translucent | the same | `<stroke tool="highlighter">` with alpha 0x7f |
+| Stift | ink with pressure (Pencil 1st gen) or constant width (USB-C) | "Halten begradigt den Strich", "Formen erkennen" | `<stroke tool="pen">`, per-segment widths with pressure |
+| Bleistift | graphite colors; tilted, it shades wider (see below) | "Halten begradigt den Strich" | `<stroke tool="pen">`, per-segment widths carrying pressure and tilt |
+| Textmarker | one width, translucent | "Halten begradigt den Strich" | `<stroke tool="highlighter">` with alpha 0x7f |
 | Radierer | exact: cuts strokes at its circle; or whole strokes | "Genau (an der Kontur)" / "Ganze Striche" | pieces of the stroke (see below) |
 | Lasso | draw around things to select them, or tap one | - | moved/scaled elements in place |
 | Formen | line, arrow, rectangle, ellipse dragged out | the shape | one pen stroke of even width, as Xournal++'s shape tools |
@@ -94,8 +94,41 @@ Shapes are previewed while dragging and written as one ordinary stroke without p
 points, an ellipse in 73, an arrow as line and head in one polyline whose head grows with the width - core
 `ShapeOutline`). Holding the Pencil still for half a second while writing with the pen or highlighter turns the stroke
 into a straight line from its start, whose end then follows the Pencil; it is written as a two-point stroke without
-pressure. (Xournal++'s freehand shape recognizer - rectangles, circles from drawn ink - is not part of this; the explicit
-shape tool covers it.)
+pressure.
+
+## Freehand shapes ("Formen erkennen")
+
+An option of the Stift (off by default, as in Xournal++, where the shape recognizer is a pen option too): when the
+Pencil lifts, a stroke drawn as a **line, rectangle, triangle, quadrilateral, circle, ellipse or arrow** becomes that
+shape, drawn clean and written as the shape tools write theirs - one pen stroke of the pen's width, without pressure (a
+rectangle or polygon closed, a circle or ellipse in 73 points, an arrow as shaft and head in one polyline). Anything
+else stays as written. **Undo brings the stroke back as drawn** in one step ("Rückgängig: Formerkennung"); a second undo
+takes it away.
+
+The recognizer is core `ShapeRecognizer` (pure, deterministic, tested), a reimplementation of Xournal++'s
+(`src/core/control/shaperecognizer`, after the original Xournal's): the stroke's inertia - its moments as a curve, whose
+normalized determinant is 0 on a line and 1 on a circle - decides, by these rules in this order, with upstream's
+thresholds:
+
+| Rule | What it takes |
+|---|---|
+| size | the stroke spans at least 40 points (about 14 mm) and has three points or more: handwriting stays handwriting |
+| straight pieces | split into at most 4 pieces, each with determinant < 0.015 (upstream's polygon fitting, breaks balanced) |
+| rectangle | 4 pieces, corners within 15° of a right angle, gaps at most 20 % of the neighbouring pieces' half lengths; slant = the sides' mean, snapped to the page within 5° |
+| arrow | 3-4 pieces: the longest is the shaft (drawn first or last), the others the head's legs at its tip (a leg there and back counts once); one leg per side, at most 0.8 of the shaft's half length, 5°-50° to the shaft, mirror images within 30° and a length ratio of 2, meeting the shaft's line within -0.3..0.7 leg half lengths beyond the tip, the leg's end within 0.3 of that point and 0.25 of the shaft's line |
+| triangle, quadrilateral | 3 or 4 pieces whose consecutive lines (the last with the first) cross within 20 % of the pieces' half lengths of both ends |
+| line | 1 piece: between its ends, snapped horizontal/vertical within 5° |
+| circle | determinant >= 0.95 and the mean deviation from the radius below 10 % |
+| ellipse | this app's addition: determinant >= 0.36 (axes at most 3:1), going at least 90 % around its center, the mean deviation from the ellipse on the inertia's axes below 10 %; axes snapped within 5° |
+
+Recognition is of one stroke at a time (upstream can also join consecutive strokes into a rectangle or an arrow). The
+tests (`tests/core/ShapeRecognizerTests.cpp`) draw every shape as a hand does - sampled like the Pencil, wobbling,
+rounded corners, gaps and overshoots, twelve variations each - and check that **none of the 3800 real handwritten
+strokes of the example notebooks** becomes a shape.
+
+**With holding to straighten:** holding decides first. A stroke straightened by holding the Pencil still is a line
+already and is never recognized; recognition looks only at strokes that were not straightened, when the Pencil lifts.
+(Holding still at a corner for half a second therefore makes a line, as before - draw the corners without pausing.)
 
 ## Pencil double tap
 

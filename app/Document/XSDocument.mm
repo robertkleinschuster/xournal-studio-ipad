@@ -6,6 +6,7 @@
 #include "xournal/model/DocumentNames.h"
 #include "xournal/model/Snapshot.h"
 #include "xournal/model/Strokes.h"
+#include "xournal/model/ToolGeometry.h"
 #include "xournal/model/XoppDocument.h"
 #include "xournal/model/XoppFormat.h"
 
@@ -275,6 +276,20 @@ static bool Holds(Selection const *s, XmlElementPtr const &e) {
     if (!id) return NO;
     [self registerSwap:PageSwap{{*id}, {}, {}, {}} page:index name:@"Strich"];
     [self pageChanged:index rect:XSCGRect(store.Get(*id).bounds) added:YES];
+    return YES;
+}
+
+- (BOOL)addStroke:(StrokeInk const &)ink recognizedAs:(StrokeInk const &)shape toPage:(NSInteger)index {
+    auto &store = *_slots.at((size_t)index)->ink;
+    auto id = store.AddNew(ink);
+    if (!id) return NO;
+    [self registerSwap:PageSwap{{*id}, {}, {}, {}} page:index name:@"Strich"];
+    xournal::Rect area = store.Get(*id).bounds;
+    if (auto undo = [self editorOfPage:index].ReplaceStroke(*id, shape)) {
+        area = Union(area, store.Get(undo->removeStrokes.front()).bounds);
+        [self registerSwap:std::move(*undo) page:index name:@"Formerkennung"];
+    }
+    [self pageChanged:index rect:XSCGRect(area) added:NO];   // the drawn stroke never reached the tiles
     return YES;
 }
 

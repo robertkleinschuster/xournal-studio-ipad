@@ -342,12 +342,18 @@ static NSString *const kSizeNames[] = {@"Fein", @"Mittel", @"Dick"};
     switch (tool) {
         case XSToolPen:
         case XSToolPencil:
-        case XSToolHighlighter:
-            return [UIMenu menuWithTitle:@"" children:@[
+        case XSToolHighlighter: {
+            NSMutableArray *items = [NSMutableArray arrayWithObject:
                 [self option:@"Halten begradigt den Strich" symbol:@"line.diagonal" on:s.holdToStraighten handler:^{
                     s.holdToStraighten = !s.holdToStraighten;
-                }],
-            ]];
+                }]];
+            if (tool == XSToolPen) {   // Xournal++'s shape recognizer, a pen option there too
+                [items addObject:[self option:@"Formen erkennen" symbol:@"square.on.circle" on:s.recognizeShapes handler:^{
+                    s.recognizeShapes = !s.recognizeShapes;
+                }]];
+            }
+            return [UIMenu menuWithTitle:@"" children:items];
+        }
         case XSToolEraser:
             return [UIMenu menuWithTitle:@"Radierer" children:@[
                 [self option:@"Genau (an der Kontur)" symbol:@"eraser" on:!s.wholeStrokeEraser handler:^{ s.wholeStrokeEraser = NO; }],

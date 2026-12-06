@@ -119,21 +119,19 @@ namespace xournal
         return Matrix::Scale(s, anchor);
     }
 
-    namespace
+    std::vector<Point> EllipseOutline(Point c, double rx, double ry, double angle)
     {
-        constexpr int EllipseSteps = 72;
-
-        std::vector<Point> Ellipse(Point c, double rx, double ry)
+        constexpr int Steps = 72;
+        double ca = std::cos(angle), sa = std::sin(angle);
+        std::vector<Point> points;
+        for (int i = 0; i <= Steps; ++i)
         {
-            std::vector<Point> points;
-            for (int i = 0; i <= EllipseSteps; ++i)
-            {
-                double t = 2 * std::numbers::pi * i / EllipseSteps;
-                points.push_back({ c.x + rx * std::cos(t), c.y + ry * std::sin(t) });
-            }
-            points.back() = points.front(); // closed exactly
-            return points;
+            double t = 2 * std::numbers::pi * i / Steps;
+            double u = rx * std::cos(t), v = ry * std::sin(t);
+            points.push_back({ c.x + u * ca - v * sa, c.y + u * sa + v * ca });
         }
+        points.back() = points.front(); // closed exactly
+        return points;
     }
 
     std::vector<Point> ShapeOutline(ShapeKind kind, Point start, Point end, double penWidth)
@@ -143,7 +141,7 @@ namespace xournal
         case ShapeKind::Line: return { start, end };
         case ShapeKind::Rectangle: return { start, { end.x, start.y }, end, { start.x, end.y }, start };
         case ShapeKind::Ellipse:
-            return Ellipse({ (start.x + end.x) / 2, (start.y + end.y) / 2 }, std::abs(end.x - start.x) / 2, std::abs(end.y - start.y) / 2);
+            return EllipseOutline({ (start.x + end.x) / 2, (start.y + end.y) / 2 }, std::abs(end.x - start.x) / 2, std::abs(end.y - start.y) / 2);
         case ShapeKind::Arrow:
         {
             double length = std::hypot(end.x - start.x, end.y - start.y);
