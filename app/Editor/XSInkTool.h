@@ -5,8 +5,10 @@
 //
 // Stift with "Formen erkennen" (off by default, as in Xournal++): when the Pencil lifts, a stroke drawn as a line,
 // rectangle, triangle, quadrilateral, circle, ellipse or arrow becomes that shape (core ShapeRecognizer), written as the
-// shape tools write theirs - one stroke of the pen's width, without pressure. Undo brings the stroke back as drawn in one
-// step. A stroke straightened by holding is already a line: it is never recognized (holding decides first).
+// shape tools write theirs - one stroke of the pen's width, without pressure; consecutive strokes join into one shape
+// (core ShapeQueue: four lines one by one make a rectangle) until another page, tool, palette change, undo or redo, or
+// a stroke that is not recognized. Undo brings the stroke - and the strokes it joined - back as they were in one step.
+// A stroke straightened by holding is already a line: it is never recognized (holding decides first).
 #import "XSEditorTool.h"
 
 NS_ASSUME_NONNULL_BEGIN

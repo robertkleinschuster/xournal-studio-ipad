@@ -279,18 +279,25 @@ static bool Holds(Selection const *s, XmlElementPtr const &e) {
     return YES;
 }
 
-- (BOOL)addStroke:(StrokeInk const &)ink recognizedAs:(StrokeInk const &)shape toPage:(NSInteger)index {
+- (std::optional<StrokeId>)addStroke:(StrokeInk const &)ink recognizedAs:(StrokeInk const &)shape
+                             joining:(std::vector<StrokeId> const &)joined toPage:(NSInteger)index {
     auto &store = *_slots.at((size_t)index)->ink;
     auto id = store.AddNew(ink);
-    if (!id) return NO;
+    if (!id) return std::nullopt;
     [self registerSwap:PageSwap{{*id}, {}, {}, {}} page:index name:@"Strich"];
     xournal::Rect area = store.Get(*id).bounds;
-    if (auto undo = [self editorOfPage:index].ReplaceStroke(*id, shape)) {
-        area = Union(area, store.Get(undo->removeStrokes.front()).bounds);
+    std::vector<StrokeId> replaced = joined;
+    replaced.push_back(*id);
+    auto undo = [self editorOfPage:index].ReplaceStrokes(replaced, shape);
+    std::optional<StrokeId> written;
+    if (undo) {
+        written = undo->removeStrokes.front();
+        area = Union(area, store.Get(*written).bounds);
+        for (auto const &old : undo->restoreStrokes) area = Union(area, old.entry.bounds);
         [self registerSwap:std::move(*undo) page:index name:@"Formerkennung"];
     }
     [self pageChanged:index rect:XSCGRect(area) added:NO];   // the drawn stroke never reached the tiles
-    return YES;
+    return written;
 }
 
 #pragma mark - Saving

@@ -8,8 +8,8 @@ built on a C++ core that started as the Windows app's and is now this app's own.
   trip ([docs/core-origin.md](docs/core-origin.md)); strokes keep their pressure widths, tools, layers, colors.
 - **Apple Pencil first:** every Pencil sample, predicted touches, pressure where the Pencil has it, tiled rendering
   for low latency and bounded memory ([docs/architecture.md](docs/architecture.md)); pen, a pencil that shades with
-  tilt, highlighter, exact eraser, lasso (move, scale, copy, paste), shapes - also drawn freehand and recognized, as
-  Xournal++'s recognizer does -, texts - all written as Xournal++ writes them; palm rejection, finger drawing on demand,
+  tilt, highlighter, exact eraser, lasso (move, scale, copy, paste), shapes - also drawn freehand and recognized, in
+  one stroke or several, as Xournal++'s recognizer does -, texts - all written as Xournal++ writes them; palm rejection, finger drawing on demand,
   two-finger undo ([docs/editor.md](docs/editor.md)).
 - **iPhone too:** the viewer, light editing with a finger and quick notes.
 - **The app is the file management:** its own library of folders and notes - new, rename in place, duplicate, move,

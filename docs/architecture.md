@@ -29,7 +29,7 @@ app/Update     the optional update check against the portal and its banner
 app/Sync       the git sync: when (XSSyncCenter), the core's calls (XSGitBridge), setup and details sheets
 core/          the C++ core: base (errors, log, text, paths, a bounded cache), model (the .xopp document, page
                edits, page ranges, portable copies, picture placement; a page's ink layer InkStore and the tools'
-               logic: PageEditor, StrokeCut, ToolGeometry, ShapeRecognizer), io (gzip, files, XML), search
+               logic: PageEditor, StrokeCut, ToolGeometry, ShapeRecognizer, ShapeQueue), io (gzip, files, XML), search
                (matching, page texts, the full-text index), git (the sync on libgit2, docs/git-sync.md)
 ```
 

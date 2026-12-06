@@ -8,7 +8,7 @@
 
 #import <QuartzCore/QuartzCore.h>
 
-#include "xournal/model/ShapeRecognizer.h"
+#include "xournal/model/ShapeQueue.h"
 
 static const NSTimeInterval kHoldToStraighten = 0.5;
 static const CGFloat kStillDistance = 3;   // screen points the Pencil may wander while held still
@@ -21,10 +21,15 @@ static const CGFloat kStillDistance = 3;   // screen points the Pencil may wande
     NSTimer *_hold;          // exists only while the Pencil is down
     CGPoint _still;          // where the Pencil was when it last moved noticeably (page view points)
     BOOL _recognize;         // this stroke may become a shape (Stift, "Formen erkennen")
+    xournal::ShapeQueue _shapes;   // the lines drawn last, for shapes of several strokes
+    NSInteger _shapesPage;   // the page they are on
 }
 
 - (instancetype)initWithHost:(id<XSEditorHost>)host {
-    if ((self = [super init])) _host = host;
+    if ((self = [super init])) {
+        _host = host;
+        _shapesPage = -1;
+    }
     return self;
 }
 
@@ -89,10 +94,11 @@ static const CGFloat kStillDistance = 3;   // screen points the Pencil may wande
         xournal::StrokeInk ink = [_canvas finish:touch event:event];
         XSInterval measured = XSIntervalBegin(XSMetricCommit);
         id<XSEditorHost> host = _host;
-        std::optional<xournal::StrokeInk> shape;
-        if (_recognize && !straightened) shape = [self shapeOf:ink];
-        if (shape) [host.document addStroke:ink recognizedAs:*shape toPage:_page.page];
-        else [host.document addStroke:ink toPage:_page.page];   // drawn into the idle tiles at once
+        if (_recognize && !straightened) [self recognize:ink];
+        else {
+            [self forgetShapes];   // not a recognized stroke: the next one starts afresh
+            [host.document addStroke:ink toPage:_page.page];   // drawn into the idle tiles at once
+        }
         XSIntervalEnd(measured);
         [host toolChangedDocument];
         // a tile that was still rendering shows the stroke only after its next render: the canvas stays until then
@@ -100,28 +106,58 @@ static const CGFloat kStillDistance = 3;   // screen points the Pencil may wande
         _canvas = nil;
         [_page whenTilesCurrent:^{ [canvas removeFromSuperview]; }];
     }
-    [self finish];
+    [self endStroke];
 }
 
-// The clean shape the stroke was drawn as: one stroke of the pen's width without pressure, as the shape tools write.
-- (std::optional<xournal::StrokeInk>)shapeOf:(xournal::StrokeInk const &)ink {
+// The stroke as its shape - alone or joined with the lines drawn just before it (core ShapeQueue) - or as drawn.
+- (void)recognize:(xournal::StrokeInk const &)ink {
+    XSDocument *document = _host.document;
+    NSInteger page = _page.page;
+    if (page != _shapesPage) [self forgetShapes];
+    _shapesPage = page;
     std::vector<xournal::Point> points;
     points.reserve(ink.samples.size());
     for (auto const &s : ink.samples) points.push_back(s.position);
-    auto recognized = xournal::RecognizeShape(points);
-    if (!recognized) return std::nullopt;
+    auto recognized = _shapes.Recognize(points);   // nothing: the queue is empty again
+    if (!recognized) {
+        [document addStroke:ink toPage:page];
+        return;
+    }
+    auto written = [document addStroke:ink recognizedAs:[self inkOf:recognized->shape like:ink] joining:recognized->joined
+                                toPage:page];
+    if (written) _shapes.Written(*recognized, *written);
+    else [self forgetShapes];
+}
+
+// A clean shape as the shape tools write theirs: one stroke of the pen's width without pressure.
+- (xournal::StrokeInk)inkOf:(xournal::RecognizedShape const &)recognized like:(xournal::StrokeInk const &)ink {
     xournal::StrokeInk shape;
-    for (auto const &p : recognized->points) shape.samples.push_back({p, 0.5f});
+    for (auto const &p : recognized.points) shape.samples.push_back({p, 0.5f});
     shape.look = ink.look;
     shape.look.size = [_host.settings sizeFor:XSToolPen];
     shape.look.ignorePressure = true;
     return shape;
 }
 
-// Not meant to write (a finger that turned into a scroll, a palm): nothing is written.
-- (void)abandon { [self finish]; }
+// The lines drawn before no longer join the next stroke: another page or tool, undo or redo, a stroke that was not
+// recognized, the palette changed.
+- (void)forgetShapes {
+    _shapes.Reset();
+    _shapesPage = -1;
+}
 
+- (void)settingsChanged { [self forgetShapes]; }
+
+// Not meant to write (a finger that turned into a scroll, a palm): nothing is written.
+- (void)abandon { [self endStroke]; }
+
+// Another tool, undo, redo, pages moved, leaving the note: nothing stays open, and the next stroke joins nothing.
 - (void)finish {
+    [self endStroke];
+    [self forgetShapes];
+}
+
+- (void)endStroke {
     [_hold invalidate];
     _hold = nil;
     [_canvas removeFromSuperview];

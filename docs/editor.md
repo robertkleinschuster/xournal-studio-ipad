@@ -58,7 +58,8 @@ finger the pencil draws its plain width. A reopened pencil stroke is a pen strok
 
 Compact width (iPhone, narrow Split View, Slide Over) opens notes in the **viewer**. "Bearbeiten" in the bar switches
 to light editing: a palette at the bottom with Stift, Textmarker, Radierer, one button for color and size (a menu), undo
-and redo; one finger writes, two fingers scroll and zoom; "Fertig" goes back to viewing. **"Schnellnotiz"** (the round
+and redo; the current tool tapped again shows its options as in the full editor (the Stift: "Halten begradigt den
+Strich" and "Formen erkennen", which works for finger strokes too); one finger writes, two fingers scroll and zoom; "Fertig" goes back to viewing. **"Schnellnotiz"** (the round
 button in the library's corner, and the app icon's quick action) makes a new note in the folder shown and opens it
 ready to write. The pages' width depends only on the size class, so switching modes never moves them. Page editing,
 pictures and pasting stay in regular width (the full editor).
@@ -103,7 +104,8 @@ Pencil lifts, a stroke drawn as a **line, rectangle, triangle, quadrilateral, ci
 shape, drawn clean and written as the shape tools write theirs - one pen stroke of the pen's width, without pressure (a
 rectangle or polygon closed, a circle or ellipse in 73 points, an arrow as shaft and head in one polyline). Anything
 else stays as written. **Undo brings the stroke back as drawn** in one step ("Rückgängig: Formerkennung"); a second undo
-takes it away.
+takes it away. Shapes can also be drawn in **several strokes** - four lines one by one, a triangle in three, a shaft
+and then its head ([below](#shapes-of-several-strokes)).
 
 The recognizer is core `ShapeRecognizer` (pure, deterministic, tested), a reimplementation of Xournal++'s
 (`src/core/control/shaperecognizer`, after the original Xournal's): the stroke's inertia - its moments as a curve, whose
@@ -121,10 +123,34 @@ thresholds:
 | circle | determinant >= 0.95 and the mean deviation from the radius below 10 % |
 | ellipse | this app's addition: determinant >= 0.36 (axes at most 3:1), going at least 90 % around its center, the mean deviation from the ellipse on the inertia's axes below 10 %; axes snapped within 5° |
 
-Recognition is of one stroke at a time (upstream can also join consecutive strokes into a rectangle or an arrow). The
-tests (`tests/core/ShapeRecognizerTests.cpp`) draw every shape as a hand does - sampled like the Pencil, wobbling,
+The tests (`tests/core/ShapeRecognizerTests.cpp`) draw every shape as a hand does - sampled like the Pencil, wobbling,
 rounded corners, gaps and overshoots, twelve variations each - and check that **none of the 3800 real handwritten
 strokes of the example notebooks** becomes a shape.
+
+### Shapes of several strokes
+
+As in Xournal++, consecutive strokes join into one shape. Core `ShapeQueue` keeps the lines recognized last (up to
+three, oldest first) and tries each new stroke together with them, by these rules (deterministic, the same thresholds
+as above):
+
+| Rule | What happens |
+|---|---|
+| a shape by itself | a stroke recognized alone as anything but a line (rectangle, arrow, circle, ...) is that shape - never joined |
+| joined | else the stroke's straight pieces (at most 4) after the last k queued lines, k from as many as fit down to 1, 3 or 4 pieces in all, are tried as one stroke's pieces: rectangle, arrow, triangle/quadrilateral; each stroke counts forwards or reversed, whichever makes the gaps between the strokes (the last back to the first) smallest in sum (ties: forwards first); the last stroke must span at least 10 points (about 3.5 mm) |
+| line | else a stroke recognized alone as a line is that line and joins the queue (the fourth line pushes the oldest out) |
+| nothing | else the stroke stays as written |
+
+The queue is emptied by a shape (joined or not), by a stroke that is not recognized (also a highlighter stroke or one
+straightened by holding), and by the editor on another page, another tool, a change in the palette, undo and redo - only
+strokes drawn one right after the other join. So every stroke but the last one of a joined shape is a line by itself
+(at least 40 points); the last one may be small and have several pieces: an arrow's head drawn as one "V" after the
+shaft. A head whose legs are drawn as two short strokes does not join (the first short leg is no line by itself and
+empties the queue).
+
+**Undo** of a joined shape brings back every stroke it replaced as it was - the earlier lines (as their clean lines)
+and the last stroke as drawn - each in its place, in one step ("Rückgängig: Formerkennung"; core
+`PageEditor::ReplaceStrokes`); the next undo takes the last stroke away, the ones after that undo the earlier lines'
+recognition one by one.
 
 **With holding to straighten:** holding decides first. A stroke straightened by holding the Pencil still is a line
 already and is never recognized; recognition looks only at strokes that were not straightened, when the Pencil lifts.

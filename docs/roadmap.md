@@ -78,8 +78,23 @@ drag and drop, Cmd-V) and Vision's quality on real handwriting on the iPad; OCR 
   could be added to the tests), the moment the clean shape replaces the stroke, OCR on photos of text (whiteboards,
   book pages) and how long a note full of photos takes to be read; on the iPhone a toast while light editing.
 
+## Milestone 6: shapes of several strokes (done)
+
+- Multi-stroke shapes ([editor.md](editor.md#shapes-of-several-strokes)): consecutive strokes join into one recognized
+  shape, as in Xournal++ - four lines drawn one by one become a rectangle, three a triangle, a shaft and then its head
+  (one "V") an arrow. Core `ShapeQueue`: the last three recognized lines are queued and tried with each new stroke by
+  the one-stroke rules (each stroke oriented so the gaps between them are smallest); deterministic, documented and
+  tested with hand-drawn strokes, and against every real handwritten stroke of the example notebooks drawn right after
+  a line. The queue empties on another page, tool or palette change, undo, redo and any stroke not recognized. Undo of
+  a joined shape brings back every stroke it replaced, as it was, in one step (core `PageEditor::ReplaceStrokes`).
+- iPhone light editing: "Formen erkennen" (and "Halten begradigt den Strich") in the compact palette's Stift options -
+  the Stift tapped again, as in the full editor (finger strokes are recognized too); the option names are in the
+  button's VoiceOver hint.
+- To check on the iPad: a rectangle drawn as four lines in different directions and orders, a triangle in three
+  lines, an arrow as shaft then "V"; that one undo brings back all of a joined shape's strokes; that drawing text right
+  after a line (on the iPhone too, with a finger) never joins it; on the iPhone the Stift's options while light editing.
+
 ## Then
 
 - An end-to-end push check against a real GitHub repository.
-- Multi-stroke shapes (Xournal++ joins consecutive strokes into a rectangle or an arrow).
 - TestFlight/App Store packaging (needs an asset catalog, which needs `actool` - not available without Xcode).

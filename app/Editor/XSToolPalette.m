@@ -5,7 +5,7 @@
 // symbol, name, hint (VoiceOver) of a tool
 static NSArray<NSString *> *ToolInfo(XSTool tool) {
     switch (tool) {
-        case XSToolPen: return @[@"pencil.tip", @"Stift", @"Nochmal tippen: Optionen"];
+        case XSToolPen: return @[@"pencil.tip", @"Stift", @"Nochmal tippen: Optionen (Halten begradigt, Formen erkennen)"];
         case XSToolPencil: return @[@"pencil", @"Bleistift", @"Schräg gehalten schattiert er breiter; nochmal tippen: Optionen"];
         case XSToolHighlighter: return @[@"highlighter", @"Textmarker", @"Nochmal tippen: Optionen"];
         case XSToolEraser: return @[@"eraser", @"Radierer", @"Nochmal tippen: genau oder ganze Striche"];

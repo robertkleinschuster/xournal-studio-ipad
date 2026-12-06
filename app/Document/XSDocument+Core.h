@@ -8,6 +8,7 @@
 #include "xournal/model/PageEditor.h"
 #include "xournal/model/XoppText.h"
 
+#include <optional>
 #include <vector>
 
 @interface XSDocument (Core)
@@ -22,9 +23,12 @@
 
 /// Adds a stroke on top of the page (undoable); NO for one that draws nothing.
 - (BOOL)addStroke:(xournal::StrokeInk const &)ink toPage:(NSInteger)index;
-/// Adds a stroke as drawn and replaces it by its recognized shape: two undo steps, so the first undo brings the stroke
-/// back as it was drawn ("Formerkennung"), the second takes it away. NO when nothing was added.
-- (BOOL)addStroke:(xournal::StrokeInk const &)ink recognizedAs:(xournal::StrokeInk const &)shape toPage:(NSInteger)index;
+/// Adds a stroke as drawn and replaces it - with the strokes it joins (consecutive strokes recognized as one shape,
+/// core ShapeQueue) - by its recognized shape: two undo steps, so the first undo brings the stroke and the joined ones
+/// back as they were ("Formerkennung"), the second takes the stroke away. The shape's stroke; nothing when the shape
+/// was not written (a joined stroke is gone; the stroke stays as drawn) or nothing was added.
+- (std::optional<xournal::StrokeId>)addStroke:(xournal::StrokeInk const &)ink recognizedAs:(xournal::StrokeInk const &)shape
+                                      joining:(std::vector<xournal::StrokeId> const &)joined toPage:(NSInteger)index;
 
 /// The eraser along `centers` (page units, one input event's way): exact or whole strokes, recorded in `drag`; a drag
 /// is one undo step (-endErasing:onPage:).

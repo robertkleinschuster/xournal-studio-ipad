@@ -32,7 +32,9 @@ OCR); the PDF export uses Core Graphics instead of the Windows app's qpdf-based 
 names - with iPad additions (setup, conflict resolution, per-item state); what was matched, and how, is in
 [git-sync.md](git-sync.md). `Discard` was ported in milestone 4. `ShapeRecognizer` (milestone 5) is this app's own
 reimplementation of Xournal++'s shape recognizer (GPL-2.0-or-later, as this app): the same measure and procedure and
-upstream's thresholds, written anew - no upstream code was copied ([editor.md](editor.md#freehand-shapes-formen-erkennen)).
+upstream's thresholds, written anew - no upstream code was copied ([editor.md](editor.md#freehand-shapes-formen-erkennen));
+`ShapeQueue` (milestone 6), joining consecutive strokes into one shape, follows upstream's idea (a queue of the last
+recognized segments) with its own rules, also written anew.
 
 ## Compatibility is tested, not assumed
 
