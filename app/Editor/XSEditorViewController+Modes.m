@@ -10,9 +10,13 @@
 #import "XSEditorViewController+Private.h"
 
 #import "XSInputPolicy.h"
+#import "XSToast.h"
 #import "XSToolPalette.h"
 
 @interface XSEditorViewController (ModesPalette) <XSToolPaletteDelegate>
+@end
+
+@interface XSEditorViewController (ModesToast) <XSToastPlacement>
 @end
 
 @implementation XSEditorViewController (Modes)
@@ -117,5 +121,12 @@
 
 - (void)paletteUndo:(XSToolPalette *)palette { [self undo]; }
 - (void)paletteRedo:(XSToolPalette *)palette { [self redo]; }
+
+@end
+
+@implementation XSEditorViewController (ModesToast)
+
+// Toasts (sync messages, "kein Bild") stay above the compact palette while light editing shows it.
+- (nullable UIView *)toastAvoidedView { return _compactPalette.hidden ? nil : _compactPalette; }
 
 @end

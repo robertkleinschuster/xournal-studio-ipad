@@ -32,7 +32,7 @@ screen; export without leaving the app (vector PDF of all pages, the page in sig
 its PDF; share sheet, "In Dateien sichern", "In der Bibliothek sichern"); pictures onto a page or as a new note
 (Photos, Files, clipboard, drag and drop); full-text search across the library (typed texts, PDF text, handwriting
 recognised on the device, cached per page). Open: checking the editing side (sidebar, insert/move/delete, pictures,
-drag and drop, Cmd-V) and Vision's quality on real handwriting on the iPad; OCR of pictures as a fourth search source.
+drag and drop, Cmd-V) and Vision's quality on real handwriting on the iPad; OCR of pictures (done in milestone 5).
 
 ## Milestone 3a: editor tools (done)
 
@@ -61,8 +61,25 @@ drag and drop, Cmd-V) and Vision's quality on real handwriting on the iPad; OCR 
 - To check on the iPad: palm rejection and the pencil's tilt feel with the Apple Pencil 1st gen, two/three-finger taps,
   Split View and Slide Over widths, the background sync over a night (iOS decides when it runs).
 
+## Milestone 5: shapes, pictures in search, polish (done)
+
+- Freehand shape recognition ([editor.md](editor.md#freehand-shapes-formen-erkennen)): "Formen erkennen" on the Stift
+  (off by default, as in Xournal++); a drawn line, rectangle, triangle, quadrilateral, circle, ellipse or arrow becomes
+  a clean stroke. Core `ShapeRecognizer`: Xournal++'s recognizer reimplemented (inertia, polygon fitting, upstream's
+  thresholds; the ellipse is this app's addition), every rule documented and tested with hand-drawn strokes and against
+  the example notebooks' real handwriting. Undo brings the stroke back as drawn in one step (core
+  `PageEditor::ReplaceStroke`); holding the Pencil still to straighten decides first.
+- OCR of pictures as the fourth search source ([documents.md](documents.md#full-text-search-coresearch-appsearch)):
+  Vision on every `<image>` of a page, cached per page by a key of the pictures' data (`PictureKey`), on the
+  handwriting's queue with the same one-at-a-time background scheduling; hits name "Bild" and open the picture's page.
+- Polish: toasts stay above the compact (iPhone) palette while light editing shows it (`XSToastPlacement`); before,
+  they covered it.
+- To check on the iPad: the recognizer's feel with real Pencil strokes (thresholds are upstream's; real recordings
+  could be added to the tests), the moment the clean shape replaces the stroke, OCR on photos of text (whiteboards,
+  book pages) and how long a note full of photos takes to be read; on the iPhone a toast while light editing.
+
 ## Then
 
-- Freehand shape recognition (drawn rectangles and circles become clean ones, as Xournal++'s recognizer).
-- OCR of pictures as a fourth search source; an end-to-end push check against a real GitHub repository.
+- An end-to-end push check against a real GitHub repository.
+- Multi-stroke shapes (Xournal++ joins consecutive strokes into a rectangle or an arrow).
 - TestFlight/App Store packaging (needs an asset catalog, which needs `actool` - not available without Xcode).

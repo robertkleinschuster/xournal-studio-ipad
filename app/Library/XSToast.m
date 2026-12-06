@@ -4,6 +4,18 @@ static const NSTimeInterval kShownFor = 5;
 
 @implementation XSToast
 
+// The view a toast in `view` stays above: named by the view controller whose view it is (a navigation controller asks
+// its top one), only while it is shown inside `view`.
++ (nullable UIView *)avoidedIn:(UIView *)view {
+    UIResponder *r = view.nextResponder;
+    if (![r isKindOfClass:UIViewController.class]) return nil;
+    UIViewController *c = (UIViewController *)r;
+    if ([c isKindOfClass:UINavigationController.class]) c = ((UINavigationController *)c).topViewController;
+    if (![c conformsToProtocol:@protocol(XSToastPlacement)]) return nil;
+    UIView *avoided = [(id<XSToastPlacement>)c toastAvoidedView];
+    return avoided && !avoided.hidden && avoided.window && [avoided isDescendantOfView:view] ? avoided : nil;
+}
+
 + (void)show:(NSString *)text in:(UIView *)view action:(NSString *)action handler:(void (^)(void))handler {
     for (UIView *v in view.subviews) if (v.tag == 0x7057) [v removeFromSuperview];
     UIVisualEffectView *bar = [[UIVisualEffectView alloc] initWithEffect:[UIBlurEffect effectWithStyle:UIBlurEffectStyleSystemThickMaterial]];
@@ -42,9 +54,15 @@ static const NSTimeInterval kShownFor = 5;
         [row.leadingAnchor constraintEqualToAnchor:bar.contentView.leadingAnchor constant:18],
         [row.trailingAnchor constraintEqualToAnchor:bar.contentView.trailingAnchor constant:-18],
         [bar.centerXAnchor constraintEqualToAnchor:view.safeAreaLayoutGuide.centerXAnchor],
-        [bar.bottomAnchor constraintEqualToAnchor:view.safeAreaLayoutGuide.bottomAnchor constant:-16],
+        [bar.bottomAnchor constraintLessThanOrEqualToAnchor:view.safeAreaLayoutGuide.bottomAnchor constant:-16],
         [bar.widthAnchor constraintLessThanOrEqualToAnchor:view.safeAreaLayoutGuide.widthAnchor constant:-32],
     ]];
+    // as low as it may be: at the bottom, or right above what it must not cover
+    NSLayoutConstraint *low = [bar.bottomAnchor constraintEqualToAnchor:view.safeAreaLayoutGuide.bottomAnchor constant:-16];
+    low.priority = UILayoutPriorityDefaultHigh;
+    low.active = YES;
+    UIView *avoided = [self avoidedIn:view];
+    if (avoided) [bar.bottomAnchor constraintLessThanOrEqualToAnchor:avoided.topAnchor constant:-8].active = YES;
     UIAccessibilityPostNotification(UIAccessibilityAnnouncementNotification, text);
     __weak UIView *weakBar = bar;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(kShownFor * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{

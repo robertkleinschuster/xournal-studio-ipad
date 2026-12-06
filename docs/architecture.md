@@ -22,15 +22,15 @@ app/Metrics    the editor measuring itself: signposts, counters, the debug overl
 app/Pages      the page navigator and its bounded page thumbnails (docs/documents.md)
 app/Export     PDF and portable .xopp export, the "Teilen und exportieren" sheet
 app/Import     pictures from Photos, Files, the clipboard, drag and drop (decoding and the format written)
-app/Search     full-text search: the index kept up to date, handwriting recognition (Vision), the results
+app/Search     full-text search: the index kept up to date, handwriting and picture recognition (Vision), the results
 app/Render     XSPageRenderer: Core Graphics drawing of a page's render list (shared by editor and thumbnails)
 app/Document   XSDocument (open .xopp, ink stores, undo, autosave; the tools' edits in +Editing), XSRenderList
 app/Update     the optional update check against the portal and its banner
 app/Sync       the git sync: when (XSSyncCenter), the core's calls (XSGitBridge), setup and details sheets
 core/          the C++ core: base (errors, log, text, paths, a bounded cache), model (the .xopp document, page
                edits, page ranges, portable copies, picture placement; a page's ink layer InkStore and the tools'
-               logic: PageEditor, StrokeCut, ToolGeometry), io (gzip, files, XML), search (matching, page texts, the
-               full-text index), git (the sync on libgit2, docs/git-sync.md)
+               logic: PageEditor, StrokeCut, ToolGeometry, ShapeRecognizer), io (gzip, files, XML), search
+               (matching, page texts, the full-text index), git (the sync on libgit2, docs/git-sync.md)
 ```
 
 Dependencies point downwards only: Library and Editor use Document and Render; Document uses the core; nothing in the
