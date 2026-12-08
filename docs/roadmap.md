@@ -113,4 +113,4 @@ drag and drop, Cmd-V) and Vision's quality on real handwriting on the iPad; OCR 
   extension: SwiftUI, so a Swift toolchain this Mac does not have yet).
 
 - An end-to-end push check against a real GitHub repository.
-- TestFlight/App Store packaging (needs an asset catalog, which needs `actool` - not available without Xcode).
+- TestFlight: built and uploaded from the 10.9 Mac ([testflight.md](testflight.md)); App Store release later.

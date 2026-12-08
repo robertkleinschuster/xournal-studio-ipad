@@ -1,0 +1,49 @@
+# The app icon's asset catalog (res/ios/Assets.car) for TestFlight/App Store builds (docs/testflight.md). App Store
+# Connect refuses an app without one, and only Xcode's actool compiles it - not available on the OS X 10.9 Mac that
+# builds the app. So this runs on a macOS runner whenever res/icon.svg changes (or by hand) and commits the result;
+# tools/ios testflight checks that it belongs to the current icon.
+name: Asset catalog
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [res/icon.svg, .github/workflows/asset-catalog.yml]
+permissions:
+  contents: write
+jobs:
+  compile:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Render the icon (1024 px, no alpha channel)
+        run: |
+          brew install librsvg
+          mkdir -p build/AppIcon.xcassets/AppIcon.appiconset
+          rsvg-convert -w 1024 -h 1024 res/icon.svg -o build/AppIcon.xcassets/AppIcon.appiconset/icon-1024.png
+          # colour type 2 = RGB: the App Store refuses an icon with an alpha channel
+          python3 -c "import sys;d=open(sys.argv[1],'rb').read();sys.exit(0 if d[25]==2 else 'icon has an alpha channel')" build/AppIcon.xcassets/AppIcon.appiconset/icon-1024.png
+          echo '{"info":{"author":"xcode","version":1}}' > build/AppIcon.xcassets/Contents.json
+          cat > build/AppIcon.xcassets/AppIcon.appiconset/Contents.json <<'JSON'
+          {"images":[{"filename":"icon-1024.png","idiom":"universal","platform":"ios","size":"1024x1024"}],
+           "info":{"author":"xcode","version":1}}
+          JSON
+      - name: Compile with actool
+        run: |
+          xcodebuild -version
+          mkdir -p build/out
+          xcrun actool build/AppIcon.xcassets --compile build/out --platform iphoneos --minimum-deployment-target 26.0 \
+            --target-device iphone --target-device ipad --app-icon AppIcon \
+            --output-partial-info-plist build/out/partial.plist --output-format human-readable-text
+          ls -la build/out
+      - name: Commit res/ios
+        run: |
+          rm -rf res/ios && mkdir -p res/ios
+          cp -R build/out/. res/ios/
+          plutil -convert xml1 res/ios/partial.plist
+          shasum -a 256 res/icon.svg | cut -d' ' -f1 > res/ios/icon.sha256
+          xcodebuild -version | tr '\n' ' ' > res/ios/actool-xcode.txt
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add res/ios
+          git diff --cached --quiet || git commit -m "Asset catalog for res/icon.svg (actool, $(xcodebuild -version | head -1))"
+          git push

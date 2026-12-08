@@ -4,6 +4,9 @@
 #   tools/ios build              compile into build/ios/XournalStudio.app, sign, pack build/ios/XournalStudio.ipa
 #   tools/ios publish [NOTES]    build, then hand it to the development portal (devportal publish)
 #   tools/ios profile            register the App ID and make its development profile (devportal profile create)
+#   tools/ios testflight         App Store signed build (asset catalog, privacy manifest), uploaded to TestFlight
+#                                through the App Store Connect API (devportal testflight upload; docs/testflight.md)
+#   tools/ios store-profile      once: Apple Distribution certificate + App Store profile (devportal testflight setup)
 #
 # Needs: clang-22 + ld64.lld (MacPorts), the iOS SDK (XS_IOS_SDK), rcodesign, devportal, and outside the repo (it is
 # public): the signing key + Apple Development certificate (XS_SIGNING_PEM), the profile (XS_PROFILE), and the portal's
@@ -17,6 +20,12 @@ OUT=build/ios
 SDK="${XS_IOS_SDK:-$HOME/Developer/SDKs/iPhoneOS27.2.sdk}"
 PEM="${XS_SIGNING_PEM:-$HOME/.config/sofa-ios/dev-key.pem}"
 PROFILE="${XS_PROFILE:-$HOME/.config/dev-portal/profiles/xournalstudio-dev.mobileprovision}"
+# TestFlight/App Store: the distribution certificate devportal made (its key never leaves this Mac) and the App Store profile
+STORE_PEM="${XS_STORE_PEM:-$HOME/.config/dev-portal/distribution.pem}"
+STORE_PROFILE="${XS_STORE_PROFILE:-$HOME/.config/dev-portal/profiles/xournalstudio-appstore.mobileprovision}"
+# What Xcode 27.2 writes into an app's Info.plist (App Store Connect reads the SDK and Xcode from these): the SDK's
+# own build, and Xcode's from the archive the SDK came from (Xcode.app/Contents/version.plist).
+XCODE_VERSION=2720 XCODE_BUILD=27B52
 PORTAL_JSON="$HOME/.config/dev-portal/portal.json"
 BUNDLE_ID=tools.robs.xournalstudio
 CLANG=/opt/local/bin/clang-mp-22
@@ -29,7 +38,7 @@ GIT2=build/deps/libgit2-ios   # tools/libgit2 ios: the pinned libgit2, static, a
 die() { echo "ios: $*" >&2; exit 1; }
 need() { [ -e "$1" ] || die "missing $1${2:+ - $2}"; }
 
-profile_plist() { openssl smime -inform der -verify -noverify -in "$PROFILE" 2>/dev/null; }
+profile_plist() { openssl smime -inform der -verify -noverify -in "${1:-$PROFILE}" 2>/dev/null; }
 plist_get() { python3 -I -c 'import plistlib,sys; d=plistlib.loads(sys.stdin.buffer.read()); print(eval("d"+sys.argv[1]))' "$1"; }
 
 # --- compiling: one object per source, only when it or a header changed, JOBS at a time ---
@@ -85,11 +94,21 @@ icons() { # res/icon.svg as the PNGs iOS asks for (CFBundleIcons; no asset catal
   cp "$cache/icon152.png" "$1/AppIcon76x76@2x~ipad.png"; cp "$cache/icon167.png" "$1/AppIcon83.5x83.5@2x~ipad.png"
 }
 
+# build [store]: the development build for the portal, or (store) the App Store/TestFlight build - signed with the
+# distribution certificate and App Store profile, with the asset catalog and Xcode's Info.plist keys, no update check.
 build() {
-  need "$SDK" "the iOS SDK"; need "$PEM" "signing key + certificate"; need "$PROFILE" "tools/ios profile"
+  local mode="${1:-dev}" pem="$PEM" profile="$PROFILE"
+  if [ "$mode" = store ]; then
+    pem="$STORE_PEM" profile="$STORE_PROFILE"
+    need "$pem" "tools/ios store-profile"; need "$profile" "tools/ios store-profile"
+    need res/ios/Assets.car "the asset catalog: GitHub Actions 'Asset catalog' (.github/workflows/asset-catalog.yml)"
+    [ "$(shasum -a 256 res/icon.svg | cut -d' ' -f1)" = "$(cat res/ios/icon.sha256)" ] \
+      || die "res/ios/Assets.car is for an older res/icon.svg: push the icon, the workflow compiles it, then git pull"
+  fi
+  need "$SDK" "the iOS SDK"; need "$pem" "signing key + certificate"; need "$profile" "tools/ios profile"
   local appid team bundle
-  appid=$(profile_plist | plist_get "['Entitlements']['application-identifier']")
-  team=$(profile_plist | plist_get "['TeamIdentifier'][0]")
+  appid=$(profile_plist "$profile" | plist_get "['Entitlements']['application-identifier']")
+  team=$(profile_plist "$profile" | plist_get "['TeamIdentifier'][0]")
   bundle=${appid#"$team".}
   [ "$bundle" = "$BUNDLE_ID" ] || die "the profile is for $bundle, not $BUNDLE_ID"
   [ -f "$GIT2/lib/libgit2.a" ] || XS_IOS_SDK="$SDK" tools/libgit2 ios
@@ -102,30 +121,58 @@ build() {
   local version build portal="" entry=""
   version=$(sed -n 's/^version //p' app/build.conf)
   build=$(git rev-list --count HEAD 2>/dev/null || echo 1)
-  [ -f "$PORTAL_JSON" ] && portal=$(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1])).get("url",""))' "$PORTAL_JSON")
+  # the portal's update check only in the portal's builds (a TestFlight build updates through TestFlight)
+  [ "$mode" = dev ] && [ -f "$PORTAL_JSON" ] && portal=$(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1])).get("url",""))' "$PORTAL_JSON")
   [ -n "$portal" ] && entry="<key>DevPortalURL<\/key><string>$(printf '%s' "$portal" | sed 's/[&/\]/\\&/g')<\/string>"
   sed -e "s/__BUNDLE_ID__/$bundle/" -e "s/__VERSION__/$version/" -e "s/__BUILD__/$build/" -e "s/__MIN_IOS__/$MIN_IOS/" \
       -e "s/__PORTAL_ENTRY__/$entry/" app/Info.plist > "$OUT/Info.plist"
   plutil -lint "$OUT/Info.plist" >/dev/null || die "Info.plist"
+  if [ "$mode" = store ]; then
+    store_info "$OUT/Info.plist"
+    cp res/ios/Assets.car res/ios/*.png "$app/"
+  else
+    icons "$app"
+  fi
   plutil -convert binary1 -o "$app/Info.plist" "$OUT/Info.plist"
-  icons "$app"
+  cp res/PrivacyInfo.xcprivacy "$app/"
   # the app's page in the Settings app (the measurements switch)
   mkdir -p "$app/Settings.bundle"
   plutil -convert binary1 -o "$app/Settings.bundle/Root.plist" res/Settings.bundle/Root.plist
-  cp "$PROFILE" "$app/embedded.mobileprovision"
+  cp "$profile" "$app/embedded.mobileprovision"
+  local debug="<key>get-task-allow</key><true/>"
+  [ "$mode" = store ] && debug="<key>get-task-allow</key><false/><key>beta-reports-active</key><true/>"
   cat > "$OUT/entitlements.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
   <key>application-identifier</key><string>$appid</string>
   <key>com.apple.developer.team-identifier</key><string>$team</string>
-  <key>get-task-allow</key><true/>
+  $debug
   <key>keychain-access-groups</key><array><string>$appid</string></array>
 </dict></plist>
 EOF
-  rcodesign sign --pem-file "$PEM" -e "$OUT/entitlements.plist" "$app" >"$OUT/sign.log" 2>&1 || { cat "$OUT/sign.log"; die "signing failed"; }
+  rcodesign sign --pem-file "$pem" -e "$OUT/entitlements.plist" "$app" >"$OUT/sign.log" 2>&1 || { cat "$OUT/sign.log"; die "signing failed"; }
   (cd "$OUT" && rm -rf Payload "$APP.ipa" && mkdir Payload && cp -R "$APP.app" Payload/ && zip -qr "$APP.ipa" Payload && rm -rf Payload)
   echo "ios: build/ios/$APP.ipa ($bundle $version ($build), $(du -h "$OUT/$APP.ipa" | cut -f1))${portal:+, update check: $portal}"
+}
+
+# The App Store build's Info.plist: the asset catalog's icon keys (actool's partial plist) instead of the loose PNGs,
+# the keys Xcode writes (SDK, Xcode, platform), and the export compliance answer: only the encryption iOS itself
+# provides (HTTPS for the git sync) - exempt, so TestFlight asks nothing.
+store_info() {
+  python3 -I - "$1" res/ios/partial.plist "$SDK" "$XCODE_VERSION" "$XCODE_BUILD" <<'PY'
+import plistlib, sys
+path, partial, sdk, xcode, xcode_build = sys.argv[1:6]
+info = plistlib.load(open(path, "rb"))
+for k in ("CFBundleIcons", "CFBundleIcons~ipad"): info.pop(k, None)
+info.update(plistlib.load(open(partial, "rb")))
+v = plistlib.load(open(sdk + "/System/Library/CoreServices/SystemVersion.plist", "rb"))
+info.update({"DTPlatformName": "iphoneos", "DTPlatformVersion": v["ProductVersion"], "DTPlatformBuild": v["ProductBuildVersion"],
+             "DTSDKName": "iphoneos" + v["ProductVersion"], "DTSDKBuild": v["ProductBuildVersion"],
+             "DTXcode": xcode, "DTXcodeBuild": xcode_build, "DTCompiler": "com.apple.compilers.llvm.clang.1_0",
+             "ITSAppUsesNonExemptEncryption": False})
+plistlib.dump(info, open(path, "wb"))
+PY
 }
 
 profile() {
@@ -142,5 +189,11 @@ case "$cmd" in
     notes="${1:-}"
     if [ -n "$notes" ]; then devportal publish "$OUT/$APP.ipa" --notes "$notes"; else devportal publish "$OUT/$APP.ipa"; fi ;;
   profile) profile ;;
+  store-profile)
+    devportal testflight setup "$BUNDLE_ID" --name "Xournal Studio App Store" --out "$STORE_PROFILE" ;;
+  testflight)
+    [ -z "$(git status --porcelain)" ] || die "commit first: the build number is the commit count"
+    build store
+    devportal testflight upload "$OUT/$APP.ipa" ;;
   *) die "unknown command $cmd" ;;
 esac
