@@ -1,7 +1,8 @@
 #!/bin/bash
 # ios -- build, sign and publish Xournal Studio for iPad/iPhone on this Mac without Xcode (docs/build.md).
 #
-#   tools/ios build              compile into build/ios/XournalStudio.app, sign, pack build/ios/XournalStudio.ipa
+#   tools/ios build [store]      compile into build/ios/XournalStudio.app, sign, pack build/ios/XournalStudio.ipa
+#                                (store: the App Store/TestFlight build, not uploaded)
 #   tools/ios publish [NOTES]    build, then hand it to the development portal (devportal publish)
 #   tools/ios profile            register the App ID and make its development profile (devportal profile create)
 #   tools/ios testflight         App Store signed build (asset catalog, privacy manifest), uploaded to TestFlight
@@ -183,7 +184,7 @@ profile() {
 cmd="${1:-build}"; shift || true
 mkdir -p "$OUT"
 case "$cmd" in
-  build) build ;;
+  build) build "${1:-dev}" ;;   # tools/ios build store: the TestFlight build, not uploaded
   publish)
     build
     notes="${1:-}"
