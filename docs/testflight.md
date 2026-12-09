@@ -18,12 +18,23 @@ UserDefaults, file timestamps and boot time). The TestFlight build has no update
 ```sh
 tools/ios store-profile      # once (and yearly): certificate + "Xournal Studio App Store" profile
 tools/ios testflight         # clean tree only (the build number is the commit count): build store, upload, wait
-devportal testflight status tools.robs.xournalstudio   # app record, certificate, groups, recent uploads
+tools/ios testflight-public  # external testers: test information, public link, newest build to beta review
+devportal testflight status tools.robs.xournalstudio   # app record, certificate, groups, link, uploads, review
 ```
 
 After processing, the internal group "Intern" (made on the first upload; gets every build; team members as testers,
-no review) offers the build in the TestFlight app. External testers (a public link for fellow students) need Apple's
-beta review once per version - set up in App Store Connect.
+no review) offers the build in the TestFlight app.
+
+## External testers: the public link
+
+`tools/ios testflight-public` (`devportal testflight public`) writes the test information from `res/testflight.json`
+(description, feedback address, "What to Test", notes for the reviewer; public, testers read it) and the privacy
+policy's URL ([privacy.md](privacy.md) on GitHub), the beta review's contact from `~/.config/dev-portal/contact.json`
+(name, phone, e-mail: only Apple sees it, so never in the repo), makes the external group "Öffentlich" with a public
+link (no limit: Apple's 10,000) once, puts the newest build into it and submits it to Apple's beta review. The link
+exists at once; it offers a build after the review approved it (the first of a version: about a day; later builds of
+the same version mostly without a person). Once `contact.json` exists, `tools/ios testflight` does the same for every
+new build.
 
 ## Once, by hand
 

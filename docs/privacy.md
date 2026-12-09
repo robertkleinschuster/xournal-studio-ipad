@@ -1,0 +1,18 @@
+# Datenschutz – Xournal Studio (iPad und iPhone)
+
+Stand: 9. Dezember 2026
+
+Xournal Studio sammelt keine Daten. Es gibt kein Benutzerkonto, keine Werbung, keine Analyse und kein Tracking.
+
+- **Notizen und Aufgaben** bleiben auf dem Gerät, in der Mediathek der App (ihrem Ordner „Dokumente“). Texterkennung
+  (Handschrift, Text in Bildern) läuft auf dem Gerät.
+- **Git-Synchronisierung** gibt es nur, wenn du sie selbst einrichtest: Die App überträgt dann die Dateien des Ordners
+  an das Git-Repository, dessen Adresse du angibst (z. B. auf GitHub), und nur dorthin. Benutzername und Token liegen
+  im Schlüsselbund des Geräts. Für diese Daten gilt die Datenschutzerklärung des Anbieters, den du wählst.
+- **Teilen und Exportieren** (PDF, Teilen-Menü) geschieht nur, wenn du es auslöst, und nur an das Ziel, das du wählst.
+
+**TestFlight:** Wenn du eine Testversion über TestFlight verwendest, sendet Apple Absturzberichte und das Feedback,
+das du in TestFlight abschickst, an den Entwickler; welche Daten Apple dabei verarbeitet, regelt Apples
+[TestFlight-Datenschutzerklärung](https://testflight.apple.com/privacy).
+
+Fragen: testflight@robk.cc
