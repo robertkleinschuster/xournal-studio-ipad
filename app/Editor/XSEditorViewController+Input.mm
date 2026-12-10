@@ -6,9 +6,10 @@
 //    scrolls nor zooms); when the Pencil touches while a finger writes, that finger was the palm - its stroke is taken
 //    back (XSEditorTool -abandon); a second finger takes a writing finger's stroke back (it is a scroll, zoom or tap);
 //    the first Pencil touch on a device turns finger writing off unless the user chose otherwise.
-//  - Gestures: a two-finger tap undoes, a three-finger tap redoes (it waits for the three-finger long press, which
-//    toggles the measurements - XSDebugOverlay - to fail); a finger tap places a text with the text tool, else follows a
-//    PDF link; a finger held on PDF text selects it (+Pdf).
+//  - Gestures: a finger tap places a text with the text tool, else follows a PDF link; a finger held on PDF text
+//    selects it (+Pdf); a three-finger long press toggles the measurements (XSDebugOverlay). Undo and redo are the bar's
+//    buttons only (user, 2026-12-10: the two/three-finger taps fired by accident when zooming and from the resting hand
+//    - removed: "es reicht der Button").
 //  - Pencil hover (M2 iPads and later; never reported on the iPad 10th generation): where the Pencil would write
 //    (XSHoverIndicator). The Pencil's double tap (UIPencilInteraction: 2nd generation and Pro). The keyboard.
 #import "XSEditorViewController+Private.h"
@@ -21,8 +22,6 @@
 #import "XSPageView.h"
 #import "XSPicturePicker.h"
 #import "XSToolPalette.h"
-
-#import <QuartzCore/QuartzCore.h>
 
 @implementation XSEditorViewController (Input)
 
@@ -37,28 +36,6 @@
     measure.minimumPressDuration = 0.8;
     measure.allowedTouchTypes = @[@(UITouchTypeDirect)];
     [self.view addGestureRecognizer:measure];
-
-    UITapGestureRecognizer *redo = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(threeFingerTap:)];
-    redo.numberOfTouchesRequired = 3;
-    redo.allowedTouchTypes = @[@(UITouchTypeDirect)];
-    redo.delegate = self;
-    [redo requireGestureRecognizerToFail:measure];
-    [self.view addGestureRecognizer:redo];
-    _redoTap = redo;
-    UITapGestureRecognizer *undo = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(twoFingerTap:)];
-    undo.numberOfTouchesRequired = 2;
-    undo.allowedTouchTypes = @[@(UITouchTypeDirect)];
-    undo.delegate = self;
-    [undo requireGestureRecognizerToFail:redo];
-    [self.view addGestureRecognizer:undo];
-    _undoTap = undo;
-    // TestFlight feedback 2026-12-10 ("Beim Zoomen wird rückgängig gemacht"): a pinch or a pan that began is never also
-    // an undo or redo tap - the taps wait until the scroll view's gestures have failed (they do at once on a lift
-    // without movement, so a real tap is not delayed noticeably).
-    for (UITapGestureRecognizer *t in @[undo, redo]) {
-        [t requireGestureRecognizerToFail:_scroll.pinchGestureRecognizer];
-        [t requireGestureRecognizerToFail:_scroll.panGestureRecognizer];
-    }
 
     UIHoverGestureRecognizer *hover = [[UIHoverGestureRecognizer alloc] initWithTarget:self action:@selector(hovered:)];
     hover.allowedTouchTypes = @[@(UITouchTypePencil)];
@@ -88,21 +65,9 @@
     return n;
 }
 
-// The Pencil was just used: a tap of the resting hand around it is no undo (TestFlight feedback 2026-12-10,
-// "Unabsichtliche Löschung von Zeichen": the palm's two contacts lifting after a character were taken as two fingers).
-static const CFTimeInterval kNoTapAroundPencil = 1.0;
-// A contact this large is a palm or the side of the hand, never a fingertip of an undo/redo tap (UIKit's majorRadius:
-// a fingertip is about 10-20 points).
-static const CGFloat kPalmRadius = 32;
-
 - (void)touchBegan:(UITouch *)touch event:(UIEvent *)event {
     BOOL isPencil = touch.type == UITouchTypePencil;
     if (isPencil) {
-        _pencilActive = CACurrentMediaTime();
-        // a tap the hand began just before the Pencil came down is cancelled (turning a recognizer off ends its gesture)
-        for (UITapGestureRecognizer *t in @[_undoTap, _redoTap]) {
-            if (t.state == UIGestureRecognizerStatePossible && t.numberOfTouches > 0) { t.enabled = NO; t.enabled = YES; }
-        }
         if (!XSInputPolicy.shared.pencilSeen) {   // the first Pencil on this device: fingers scroll from now on (automatic)
             [XSInputPolicy.shared notePencil];
             [self applyInputPolicy];
@@ -128,12 +93,10 @@ static const CGFloat kPalmRadius = 32;
 }
 
 - (void)touchMoved:(UITouch *)touch event:(UIEvent *)event {
-    if (touch.type == UITouchTypePencil) _pencilActive = CACurrentMediaTime();
     if (touch == _writingTouch) [self.tool pencilMoved:touch event:event];
 }
 
 - (void)touchEnded:(UITouch *)touch event:(UIEvent *)event cancelled:(BOOL)cancelled {
-    if (touch.type == UITouchTypePencil) _pencilActive = CACurrentMediaTime();
     if (touch != _writingTouch) return;
     if (cancelled && touch.type == UITouchTypeDirect) {   // the scroll view took the finger: a scroll, not a stroke
         [self abandonWriting:event];
@@ -176,26 +139,11 @@ static const CGFloat kPalmRadius = 32;
 
 - (BOOL)gestureRecognizerShouldBegin:(UIGestureRecognizer *)g {
     if (g == _pdfHold) return [self pdfHoldShouldBeginAt:[g locationInView:_content]];   // PDF text (+Pdf)
-    UITapGestureRecognizer *tap = [g isKindOfClass:UITapGestureRecognizer.class] ? (UITapGestureRecognizer *)g : nil;
-    if (tap.numberOfTouchesRequired >= 2) {   // undo / redo: not while or right after the Pencil writes (a resting hand)
-        return [self editable] && !_scrollHeld && CACurrentMediaTime() - _pencilActive > kNoTapAroundPencil;
-    }
     // single finger taps: the text tool, a PDF link, dropping the PDF text selection - when fingers write, the
     // finger's own touch writes (and places the text)
     if ([self fingerWrites]) return NO;
     return [self.tool respondsToSelector:@selector(fingerTapAt:onPage:)] || [self hasPdfSelection] ||
            [self pdfLinkAt:[g locationInView:_content]] != nil;
-}
-
-- (BOOL)gestureRecognizer:(UIGestureRecognizer *)g shouldReceiveTouch:(UITouch *)touch {
-    if (g == _undoTap || g == _redoTap) return touch.majorRadius < kPalmRadius;   // a palm is no finger of a tap
-    return YES;
-}
-
-- (BOOL)gestureRecognizer:(UIGestureRecognizer *)g shouldRecognizeSimultaneouslyWithGestureRecognizer:(UIGestureRecognizer *)other {
-    // the undo and redo taps are not blocked by the scroll view's pan and pinch (they fail as soon as the fingers move)
-    return [g isKindOfClass:UITapGestureRecognizer.class] && ((UITapGestureRecognizer *)g).numberOfTouchesRequired >= 2 &&
-           (other == _scroll.panGestureRecognizer || other == _scroll.pinchGestureRecognizer);
 }
 
 - (void)fingerTapped:(UITapGestureRecognizer *)tap {
@@ -211,22 +159,6 @@ static const CGFloat kPalmRadius = 32;
     }
     XSPdfLink *link = [self pdfLinkAt:[tap locationInView:_content]];
     if (link) [self followPdfLink:link];
-}
-
-- (void)twoFingerTap:(UITapGestureRecognizer *)g {
-    BOOL could = self.document.undoManager.canUndo;
-    NSString *name = self.document.undoManager.undoActionName;
-    [self undo];
-    [self showHUD:could ? (name.length ? [NSString stringWithFormat:@"Rückgängig: %@", name] : @"Rückgängig")
-                        : @"Nichts rückgängig zu machen"];
-}
-
-- (void)threeFingerTap:(UITapGestureRecognizer *)g {
-    BOOL could = self.document.undoManager.canRedo;
-    NSString *name = self.document.undoManager.redoActionName;
-    [self redo];
-    [self showHUD:could ? (name.length ? [NSString stringWithFormat:@"Wiederholt: %@", name] : @"Wiederholt")
-                        : @"Nichts zu wiederholen"];
 }
 
 - (void)toggleMeasurements:(UILongPressGestureRecognizer *)g {

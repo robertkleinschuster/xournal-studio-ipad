@@ -34,10 +34,8 @@ NS_ASSUME_NONNULL_BEGIN
     XSDebugOverlay *_debugOverlay;
     __weak UITouch *_writingTouch; // the touch routed to the tool (one at a time): the Pencil, or a writing finger
     BOOL _scrollHeld;              // the scroll view's gestures are off while the Pencil writes (a resting palm)
-    CFTimeInterval _pencilActive;  // when the Pencil last touched, moved or lifted (CACurrentMediaTime): no undo tap near it
-    UITapGestureRecognizer *_undoTap, *_redoTap;   // two and three fingers
     XSHoverIndicator *_hover;      // where the hovering Pencil would write (Pencil hover: M2 iPads and later)
-    UILabel *_hud;                 // a short confirmation in the middle (undo by two fingers, finger drawing)
+    UILabel *_hud;                 // a short confirmation in the middle (finger drawing, PDF links, copied text)
     UILabel *_pageLabel;
     NSMutableDictionary<NSNumber *, XSPageView *> *_pageViews;
     NSArray<NSValue *> *_frames;   // each page's frame in the content, zoom 1

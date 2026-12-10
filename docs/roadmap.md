@@ -158,8 +158,8 @@ drag and drop, Cmd-V) and Vision's quality on real handwriting on the iPad; OCR 
 - 2026-12-10 12:55 and 12:57, iPad: "Unabsichtliche Löschung von Zeichen, wenn man am Bildschirm ankommt" and "Beim
   Zoomen wird rückgängig gemacht" - the screenshots: the last character gone and redo enabled, i.e. an undo fired.
   Cause: the two-finger undo tap ran alongside pinch and pan and was only blocked while the Pencil was down - a short
-  pinch, or the resting hand lifting right after a character, was an undo. **Done** (build 40+,
-  [editor.md](editor.md#input-pencil-fingers-palm-rejection)).
+  pinch, or the resting hand lifting right after a character, was an undo. **Done:** the undo/redo taps are removed,
+  the bar's buttons remain (user: "es reicht der Button"; build 41+).
 
 ## Then
 
