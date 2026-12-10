@@ -119,8 +119,7 @@ static std::shared_ptr<xs::Picture> Decode(XmlElement const &e) {
         _writer = dispatch_queue_create("xournal.save", DISPATCH_QUEUE_SERIAL);
         _nextPageID = 1;
         for (auto const &page : _doc->Pages()) _slots.push_back([self slotFor:*page]);
-        if (_doc->PdfPath()) _pdf = CGPDFDocumentCreateWithURL((__bridge CFURLRef)[NSURL fileURLWithPath:
-            [NSString stringWithUTF8String:_doc->PdfPath()->c_str()]]);
+        if (_doc->PdfPath()) _pdf = CGPDFDocumentCreateWithURL((__bridge CFURLRef)self.pdfURL);
     }
     return self;
 }
@@ -148,6 +147,22 @@ static std::shared_ptr<xs::Picture> Decode(XmlElement const &e) {
 - (CGPDFDocumentRef)pdf { return _pdf; }
 - (NSInteger)pdfPageCount { return _pdf ? (NSInteger)CGPDFDocumentGetNumberOfPages(_pdf) : 0; }
 - (BOOL)hasUnsavedChanges { return _changes != _saved; }
+
+- (NSURL *)pdfURL {
+    if (!_doc->PdfPath()) return nil;
+    return [NSURL fileURLWithPath:[NSString stringWithUTF8String:_doc->PdfPath()->c_str()]];
+}
+
+- (NSInteger)pdfPageOfPage:(NSInteger)index {
+    auto const &page = *_doc->Pages().at((size_t)index);
+    return page.IsPdf() ? page.PdfPageIndex() : -1;
+}
+
+- (NSInteger)pageShowingPdfPage:(NSInteger)pdfPage {
+    auto const &pages = _doc->Pages();
+    for (size_t i = 0; i < pages.size(); i++) if (pages[i]->IsPdf() && pages[i]->PdfPageIndex() == pdfPage) return (NSInteger)i;
+    return NSNotFound;
+}
 
 - (CGSize)sizeOfPage:(NSInteger)index {
     auto const &p = _doc->Pages().at((size_t)index);

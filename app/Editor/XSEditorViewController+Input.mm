@@ -7,7 +7,8 @@
 //    back (XSEditorTool -abandon); a second finger takes a writing finger's stroke back (it is a scroll, zoom or tap);
 //    the first Pencil touch on a device turns finger writing off unless the user chose otherwise.
 //  - Gestures: a two-finger tap undoes, a three-finger tap redoes (it waits for the three-finger long press, which
-//    toggles the measurements - XSDebugOverlay - to fail); a finger tap places a text with the text tool.
+//    toggles the measurements - XSDebugOverlay - to fail); a finger tap places a text with the text tool, else follows a
+//    PDF link; a finger held on PDF text selects it (+Pdf).
 //  - Pencil hover (M2 iPads and later; never reported on the iPad 10th generation): where the Pencil would write
 //    (XSHoverIndicator). The Pencil's double tap (UIPencilInteraction: 2nd generation and Pro). The keyboard.
 #import "XSEditorViewController+Private.h"
@@ -56,6 +57,7 @@
     UIPencilInteraction *pencil = [UIPencilInteraction new];
     pencil.delegate = self;
     [self.view addInteraction:pencil];
+    [self installPdfInput];
 }
 
 - (void)applyInputPolicy {
@@ -148,10 +150,14 @@
 #pragma mark - Gestures
 
 - (BOOL)gestureRecognizerShouldBegin:(UIGestureRecognizer *)g {
+    if (g == _pdfHold) return [self pdfHoldShouldBeginAt:[g locationInView:_content]];   // PDF text (+Pdf)
     UITapGestureRecognizer *tap = [g isKindOfClass:UITapGestureRecognizer.class] ? (UITapGestureRecognizer *)g : nil;
     if (tap.numberOfTouchesRequired >= 2) return [self editable] && !_scrollHeld;   // undo / redo
-    // only the text tool takes single finger taps - when fingers write, the finger's own touch places the text
-    return [self.tool respondsToSelector:@selector(fingerTapAt:onPage:)] && ![self fingerWrites];
+    // single finger taps: the text tool, a PDF link, dropping the PDF text selection - when fingers write, the
+    // finger's own touch writes (and places the text)
+    if ([self fingerWrites]) return NO;
+    return [self.tool respondsToSelector:@selector(fingerTapAt:onPage:)] || [self hasPdfSelection] ||
+           [self pdfLinkAt:[g locationInView:_content]] != nil;
 }
 
 - (BOOL)gestureRecognizer:(UIGestureRecognizer *)g shouldRecognizeSimultaneouslyWithGestureRecognizer:(UIGestureRecognizer *)other {
@@ -161,9 +167,18 @@
 }
 
 - (void)fingerTapped:(UITapGestureRecognizer *)tap {
+    if ([self hasPdfSelection]) {   // a tap ends the selection, and does nothing else
+        [self clearPdfSelection];
+        return;
+    }
     id<XSEditorTool> tool = self.tool;
     XSPageView *page = [self pageAtContentPoint:[tap locationInView:_content]];
-    if (page && [tool respondsToSelector:@selector(fingerTapAt:onPage:)]) [tool fingerTapAt:[tap locationInView:page] onPage:page];
+    if (page && [tool respondsToSelector:@selector(fingerTapAt:onPage:)]) {
+        [tool fingerTapAt:[tap locationInView:page] onPage:page];
+        return;
+    }
+    XSPdfLink *link = [self pdfLinkAt:[tap locationInView:_content]];
+    if (link) [self followPdfLink:link];
 }
 
 - (void)twoFingerTap:(UITapGestureRecognizer *)g {

@@ -1,4 +1,5 @@
 #include "XSPageRenderer.h"
+#include "XSPdfPlacement.h"
 
 #include "xournal/base/Text.h"
 
@@ -59,25 +60,12 @@ namespace xs
             }
         }
 
-        // A PDF page into the box (0, 0, w, h) of page units, y down: its crop box, turned by /Rotate, scaled to fit.
+        // A PDF page into the box (0, 0, w, h) of page units, y down (XSPdfPageTransform), clipped to its crop box.
         void DrawPdfPage(CGContextRef ctx, CGPDFPageRef pdfPage, double w, double h)
         {
             CGContextSaveGState(ctx);
-            CGContextTranslateCTM(ctx, 0, h);
-            CGContextScaleCTM(ctx, 1, -1);
-            CGAffineTransform t = CGPDFPageGetDrawingTransform(pdfPage, kCGPDFCropBox, CGRectMake(0, 0, w, h), 0, true);
-            CGRect box = CGPDFPageGetBoxRect(pdfPage, kCGPDFCropBox);
-            int rotation = CGPDFPageGetRotationAngle(pdfPage);
-            double bw = rotation % 180 ? box.size.height : box.size.width, bh = rotation % 180 ? box.size.width : box.size.height;
-            // GetDrawingTransform never scales up; scale it to fill the page as Xournal does
-            double s = std::min(w / bw, h / bh);
-            if (s > 1)
-            {
-                CGContextScaleCTM(ctx, s, s);
-                t = CGPDFPageGetDrawingTransform(pdfPage, kCGPDFCropBox, CGRectMake(0, 0, w / s, h / s), 0, true);
-            }
-            CGContextConcatCTM(ctx, t);
-            CGContextClipToRect(ctx, box);
+            CGContextConcatCTM(ctx, XSPdfPageTransform(pdfPage, w, h));
+            CGContextClipToRect(ctx, CGPDFPageGetBoxRect(pdfPage, kCGPDFCropBox));
             CGContextDrawPDFPage(ctx, pdfPage);
             CGContextRestoreGState(ctx);
         }

@@ -44,6 +44,12 @@ typedef NS_ENUM(NSInteger, XSNewPage) {
 
 /// Pages of the background PDF (0: none or missing).
 @property (nonatomic, readonly) NSInteger pdfPageCount;
+/// The background PDF's file (nil: the note has none; it may be missing).
+@property (nonatomic, readonly, nullable) NSURL *pdfURL;
+/// The background PDF's page a page shows (0-based; -1: not a PDF page).
+- (NSInteger)pdfPageOfPage:(NSInteger)index;
+/// The first page showing the PDF's page `pdfPage` (NSNotFound: none does).
+- (NSInteger)pageShowingPdfPage:(NSInteger)pdfPage;
 
 - (CGSize)sizeOfPage:(NSInteger)index;
 /// A page's identity: stays with the page when pages move (thumbnails, undo).

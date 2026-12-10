@@ -8,7 +8,8 @@
 #import "XSEditorTool.h"
 #import "XSToolSettings.h"
 
-@class XSDebugOverlay, XSHoverIndicator, XSPageView, XSToolPalette, XSPageNavigator, XSPicturePicker;
+@class XSDebugOverlay, XSHoverIndicator, XSPageView, XSToolPalette, XSPageNavigator, XSPicturePicker, XSPdfBackground,
+    XSPdfLink, XSPdfSelectionView;
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -47,6 +48,14 @@ NS_ASSUME_NONNULL_BEGIN
     BOOL _sidebarShown, _fullScreen;
     UIButton *_exitFullScreen;
     XSPicturePicker *_picturePicker; // while a picture is being chosen (+Pictures)
+    // the background PDF (+Pdf): read once when first needed; the text selection while one is shown
+    XSPdfBackground *_pdfBackground;
+    BOOL _pdfLoaded;
+    UILongPressGestureRecognizer *_pdfHold;
+    UIEditMenuInteraction *_pdfMenu;
+    XSPdfSelectionView *_pdfSelection;
+    CGPoint _pdfAnchor;            // where the selection started (page units)
+    uint64_t _pdfAnchorPage;
 }
 /// Lays the pages out again (pages inserted, removed, moved; the width changed).
 - (void)relayout;
@@ -109,6 +118,19 @@ NS_ASSUME_NONNULL_BEGIN
 - (UIMenu *)pictureMenu;
 /// The clipboard's pictures onto the page in sight (the menu; Cmd-V when the clipboard holds no copy of this app's).
 - (void)pastePictures;
+@end
+
+@interface XSEditorViewController (Pdf) <UIEditMenuInteractionDelegate>
+- (void)installPdfInput;
+/// "Inhaltsverzeichnis" when the background PDF has an outline (nil: none).
+- (nullable UIBarButtonItem *)outlineItem;
+/// The PDF link under a point of the content (nil: none) and following it.
+- (nullable XSPdfLink *)pdfLinkAt:(CGPoint)contentPoint;
+- (void)followPdfLink:(XSPdfLink *)link;
+/// Whether a finger held here starts selecting PDF text (a word is under it, fingers do not write).
+- (BOOL)pdfHoldShouldBeginAt:(CGPoint)contentPoint;
+- (BOOL)hasPdfSelection;
+- (void)clearPdfSelection;
 @end
 
 @interface XSEditorViewController (Tasks)

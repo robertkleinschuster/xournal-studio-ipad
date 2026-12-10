@@ -25,8 +25,9 @@
                                                                     arrayByAddingObject:[self discardMenuElement]]]];
     more.title = @"Mehr";
     more.accessibilityLabel = @"Mehr";
+    UIBarButtonItem *outline = [self outlineItem];   // the background PDF's table of contents (+Pdf)
     self.navigationItem.leftItemsSupplementBackButton = YES;
-    self.navigationItem.leftBarButtonItems = @[full];
+    self.navigationItem.leftBarButtonItems = outline ? @[full, outline] : @[full];
     if (![self fullEditor]) {
         // compact width: the viewer, or light editing (its palette has undo and redo)
         UIBarButtonItem *edit;
