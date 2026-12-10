@@ -1,3 +1,4 @@
+#import "XSTaskReminders.h"
 #import "XSAppDelegate.h"
 
 #import "XSBackgroundSync.h"
@@ -12,6 +13,8 @@
     [XSBackgroundSync registerTasks];   // before launching ends, as BGTaskScheduler requires
     [XSSyncCenter.shared start];   // the library's git workspaces: sync now and on the app's life cycle
     [XSExporter removeOldExports];   // what earlier shares left in Caches/Export
+    [XSTaskReminders.shared start];   // due tasks as notifications (when switched on); before launching ends: a tap
+                                      // that launched the app reaches the delegate
     return YES;
 }
 

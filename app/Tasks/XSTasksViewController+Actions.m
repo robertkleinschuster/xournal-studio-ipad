@@ -3,6 +3,7 @@
 #import "XSTasksViewController+Private.h"
 
 #import "XSTaskEditViewController.h"
+#import "XSTaskReminders.h"
 #import "XSToast.h"
 
 static NSString *AxisName(XSTaskGrouping axis) {
@@ -53,8 +54,15 @@ static NSString *AxisSymbol(XSTaskGrouping axis) {
                                           handler:^(UIAction *x) { [weakSelf confirmArchive]; }];
     archive.subtitle = @"in die done.txt daneben";
 
+    BOOL remind = XSTaskReminders.shared.enabled;
+    UIAction *reminders = [UIAction actionWithTitle:@"Erinnerungen" image:[UIImage systemImageNamed:remind ? @"bell.fill" : @"bell"]
+                                         identifier:nil handler:^(UIAction *x) { [weakSelf toggleReminders]; }];
+    reminders.subtitle = @"zur Uhrzeit, sonst um 8 Uhr";
+    reminders.state = remind ? UIMenuElementStateOn : UIMenuElementStateOff;
+
     NSMutableArray *top = [NSMutableArray arrayWithObjects:group, [self filterMenu], nil];
     [top addObject:[UIMenu menuWithTitle:@"" image:nil identifier:nil options:UIMenuOptionsDisplayInline children:@[showDone, archive]]];
+    [top addObject:[UIMenu menuWithTitle:@"" image:nil identifier:nil options:UIMenuOptionsDisplayInline children:@[reminders]]];
     UIMenu *lists = [self listsMenu];
     if (lists) [top addObject:lists];
     return [UIMenu menuWithChildren:top];
@@ -106,6 +114,30 @@ static NSString *AxisSymbol(XSTaskGrouping axis) {
                               identifier:nil options:0 children:items];
     menu.subtitle = self.list.name;
     return menu;
+}
+
+// "Erinnerungen": on asks iOS for the permission; refused, the way to the Settings app is offered.
+- (void)toggleReminders {
+    __weak XSTasksViewController *weakSelf = self;
+    BOOL on = !XSTaskReminders.shared.enabled;
+    [XSTaskReminders.shared setEnabled:on done:^(BOOL ok) {
+        XSTasksViewController *s = weakSelf;
+        [s reload];   // the menu shows the new state
+        if (ok) {
+            [XSToast show:on ? @"Erinnerungen an: fällige Aufgaben melden sich zur Uhrzeit, sonst um 8 Uhr" : @"Erinnerungen aus"
+                       in:s.view.window ?: s.view action:nil handler:nil];
+            return;
+        }
+        UIAlertController *a = [UIAlertController alertControllerWithTitle:@"Mitteilungen sind nicht erlaubt"
+            message:@"Erlaube Xournal Studio Mitteilungen in den Einstellungen, damit fällige Aufgaben sich melden."
+            preferredStyle:UIAlertControllerStyleAlert];
+        [a addAction:[UIAlertAction actionWithTitle:@"Abbrechen" style:UIAlertActionStyleCancel handler:nil]];
+        [a addAction:[UIAlertAction actionWithTitle:@"Einstellungen" style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) {
+            [UIApplication.sharedApplication openURL:[NSURL URLWithString:UIApplicationOpenNotificationSettingsURLString]
+                                             options:@{} completionHandler:nil];
+        }]];
+        [s presentViewController:a animated:YES completion:nil];
+    }];
 }
 
 - (void)confirmArchive {

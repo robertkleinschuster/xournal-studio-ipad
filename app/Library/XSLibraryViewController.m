@@ -6,6 +6,7 @@
 #import "XSSearchResultsViewController.h"
 #import "XSSyncCenter.h"
 #import "XSTaskList.h"
+#import "XSTaskReminders.h"
 #import "XSTasksViewController.h"
 #import "XSToast.h"
 #import "XSUpdateBanner.h"
@@ -120,6 +121,7 @@ static NSString *const kSortKey = @"sort";
     [self installQuickNoteButton];
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(reload) name:XSLibraryDidChange object:nil];
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(updateTasksBadge) name:XSTaskListDidChange object:nil];
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(reminderOpened) name:XSTaskReminderOpened object:nil];
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(updateTasksBadge)
                                                  name:UIApplicationSignificantTimeChangeNotification object:nil];
     [self observeSync];
@@ -210,6 +212,22 @@ static NSString *const kSortKey = @"sort";
 }
 
 - (void)showTasks { [self showTasksOf:[XSTaskList fileForFolder:_folder]]; }
+
+- (void)viewDidAppear:(BOOL)animated {
+    [super viewDidAppear:animated];
+    [self reminderOpened];
+}
+
+// A reminder was tapped (XSTaskReminders): its list, above the library's root (only the root library answers; also
+// when the tap launched the app, from viewDidAppear).
+- (void)reminderOpened {
+    if (!self.navigationController || self.navigationController.viewControllers.firstObject != self) return;
+    NSURL *file = [XSTaskReminders.shared takeOpenedFile];
+    if (!file) return;
+    [self dismissViewControllerAnimated:NO completion:nil];
+    [self.navigationController popToRootViewControllerAnimated:NO];
+    [self showTasksOf:file];
+}
 
 - (void)showTasksOf:(NSURL *)file {
     if (_grid.editing) [self toggleSelecting];
