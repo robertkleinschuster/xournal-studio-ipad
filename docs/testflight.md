@@ -17,7 +17,9 @@ UserDefaults, file timestamps and boot time). The TestFlight build has no update
 
 ```sh
 tools/ios store-profile      # once (and yearly): certificate + "Xournal Studio App Store" profile
-tools/ios testflight         # clean tree only (the build number is the commit count): build store, upload, wait
+tools/ios testflight "NOTES" # clean tree only (the build number is the commit count): build store, upload, wait;
+                             # NOTES (German, required): what the build changed or fixed - its "What to Test" starts
+                             # with "Neu in diesem Build:" and them, then res/testflight.json's general text
 tools/ios testflight-public  # external testers: test information, public link, newest build to beta review
 devportal testflight status tools.robs.xournalstudio   # app record, certificate, groups, link, uploads, review
 ```

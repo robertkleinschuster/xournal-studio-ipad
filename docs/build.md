@@ -15,7 +15,7 @@ tools/libgit2 ios|mac            # libgit2 1.9.7, pinned + checksummed (both too
 tools/ios profile                # once: App ID tools.robs.xournalstudio + "Xournal Studio Development" profile
 tools/ios build                  # build/ios/XournalStudio.ipa
 tools/ios publish "Neu: …"       # build + devportal publish (notes shown in the portal and the app's banner)
-tools/ios testflight             # App Store signed build to TestFlight (docs/testflight.md)
+tools/ios testflight "NOTES"     # App Store signed build to TestFlight, NOTES = what changed (docs/testflight.md)
 ```
 
 - Deployment target **iOS 26**: the core parses numbers with `std::from_chars` for `double`, which Apple's libc++

@@ -5,10 +5,11 @@
 #                                (store: the App Store/TestFlight build, not uploaded)
 #   tools/ios publish [NOTES]    build, then hand it to the development portal (devportal publish)
 #   tools/ios profile            register the App ID and make its development profile (devportal profile create)
-#   tools/ios testflight         App Store signed build (asset catalog, privacy manifest), uploaded to TestFlight
-#                                through the App Store Connect API (devportal testflight upload; docs/testflight.md)
+#   tools/ios testflight NOTES   App Store signed build (asset catalog, privacy manifest), uploaded to TestFlight
+#                                through the App Store Connect API (devportal testflight upload; docs/testflight.md);
+#                                NOTES (required, German): what the build changed or fixed - the start of its "What to Test"
 #   tools/ios store-profile      once: Apple Distribution certificate + App Store profile (devportal testflight setup)
-#   tools/ios testflight-public  external testers through a public link: res/testflight.json's test information, the
+#   tools/ios testflight-public [NOTES]  external testers through a public link: res/testflight.json's test information, the
 #                                group "Öffentlich", the newest build submitted to beta review (devportal testflight public)
 #
 # Needs: clang-22 + ld64.lld (MacPorts), the iOS SDK (XS_IOS_SDK), rcodesign, devportal, and outside the repo (it is
@@ -188,7 +189,7 @@ profile() {
 
 cmd="${1:-build}"; shift || true
 mkdir -p "$OUT"
-public() { devportal testflight public "$BUNDLE_ID" --info res/testflight.json; }
+public() { devportal testflight public "$BUNDLE_ID" --info res/testflight.json ${1:+--notes "$1"}; }
 case "$cmd" in
   build) build "${1:-dev}" ;;   # tools/ios build store: the TestFlight build, not uploaded
   publish)
@@ -199,11 +200,13 @@ case "$cmd" in
   store-profile)
     devportal testflight setup "$BUNDLE_ID" --name "Xournal Studio App Store" --out "$STORE_PROFILE" ;;
   testflight)
+    notes="${1:-}"
+    [ -n "$notes" ] || die "testflight NOTES: what this build changed or fixed (the testers' \"What to Test\")"
     [ -z "$(git status --porcelain)" ] || die "commit first: the build number is the commit count"
     build store
     devportal testflight upload "$OUT/$APP.ipa"
     # Once the public link is set up (the review's contact is there), every new build goes to it as well
-    if [ -f "$HOME/.config/dev-portal/contact.json" ]; then public; fi ;;
-  testflight-public) public ;;
+    if [ -f "$HOME/.config/dev-portal/contact.json" ]; then public "$notes"; fi ;;
+  testflight-public) public "${1:-}" ;;
   *) die "unknown command $cmd" ;;
 esac
