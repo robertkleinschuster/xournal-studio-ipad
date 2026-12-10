@@ -105,6 +105,10 @@ typedef NS_ENUM(NSInteger, XSNewPage) {
 /// Puts a picture (encoded PNG/JPEG data of that many pixels) on a page, covering `bounds` (page units), on top
 /// (undoable).
 - (void)addPicture:(NSData *)data pixelSize:(CGSize)pixels bounds:(CGRect)bounds toPage:(NSInteger)index;
+/// "PDF-Bereich als Bild kopieren": the part `rect` (page units) of the page's background PDF as a picture - the app's
+/// clipboard data (an <image> the rectangle's size; pasted with the lasso's "Einfügen") and the PNG (for other apps
+/// and "Bild aus Zwischenablage"). Nil when the page shows no PDF page there.
+- (nullable NSData *)clipOfPdfArea:(CGRect)rect onPage:(NSInteger)index png:(NSData *_Nullable *_Nullable)png;
 @end
 
 NS_ASSUME_NONNULL_END

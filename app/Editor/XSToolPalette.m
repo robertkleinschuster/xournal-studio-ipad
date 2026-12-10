@@ -234,6 +234,8 @@ static NSString *const kSizeNames[] = {@"Fein", @"Mittel", @"Dick"};
     [_toolButtons[@(XSToolShape)] setImage:[self symbol:ShapeSymbol(s.shape)] forState:UIControlStateNormal];
     [_toolButtons[@(XSToolEraser)] setImage:[self symbol:s.wholeStrokeEraser ? @"eraser.line.dashed" : @"eraser"]
                                    forState:UIControlStateNormal];
+    [_toolButtons[@(XSToolLasso)] setImage:[self symbol:s.rectangleSelection ? @"rectangle.dashed" : @"lasso"]
+                                  forState:UIControlStateNormal];
     if (_compact) [self refreshCompact];
     else [self refreshRegular];
 }
@@ -358,6 +360,11 @@ static NSString *const kSizeNames[] = {@"Fein", @"Mittel", @"Dick"};
             return [UIMenu menuWithTitle:@"Radierer" children:@[
                 [self option:@"Genau (an der Kontur)" symbol:@"eraser" on:!s.wholeStrokeEraser handler:^{ s.wholeStrokeEraser = NO; }],
                 [self option:@"Ganze Striche" symbol:@"eraser.line.dashed" on:s.wholeStrokeEraser handler:^{ s.wholeStrokeEraser = YES; }],
+            ]];
+        case XSToolLasso:
+            return [UIMenu menuWithTitle:@"Auswählen" children:@[
+                [self option:@"Lasso" symbol:@"lasso" on:!s.rectangleSelection handler:^{ s.rectangleSelection = NO; }],
+                [self option:@"Rechteck" symbol:@"rectangle.dashed" on:s.rectangleSelection handler:^{ s.rectangleSelection = YES; }],
             ]];
         case XSToolShape: {
             NSArray *names = @[@"Linie", @"Pfeil", @"Rechteck", @"Ellipse"];

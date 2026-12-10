@@ -31,6 +31,8 @@ extern const NSInteger XSToolSizeSteps;   // sizes offered per tool (fine, mediu
 /// Stift: a stroke drawn as a line, rectangle, triangle, circle, ellipse or arrow becomes that shape (core
 /// ShapeRecognizer); off by default, as in Xournal++.
 @property (nonatomic) BOOL recognizeShapes;
+/// Auswählen: a rectangle dragged from corner to corner instead of a lasso drawn around (as the Windows app offers).
+@property (nonatomic) BOOL rectangleSelection;
 
 /// The palette's colors for a tool (Xournal++'s pen colors; its usual highlighter colors; graphite greys and three
 /// colored leads for the pencil), none for eraser and lasso.

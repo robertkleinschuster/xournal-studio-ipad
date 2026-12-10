@@ -2,9 +2,11 @@
 
 #import "XSDocument+Core.h"
 #import "XSPageView.h"
+#import "XSToolSettings.h"
 #include "XSPageRenderer.h"
 
 #import <QuartzCore/QuartzCore.h>
+#import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 
 #include "xournal/model/ToolGeometry.h"
 
@@ -39,11 +41,16 @@ using xournal::Matrix;
     UIEditMenuInteraction *_menu;
     XSPageView *_pastePage;
     xournal::Point _pastePoint;
+    CAShapeLayer *_areaLayer;
+    CGRect _pdfArea;                      // a rectangle that selected nothing on a PDF page: "PDF-Bereich als Bild kopieren"
     BOOL _deselecting;                    // the lasso started on a selection's outside: a tap only deselects
 }
 
 - (instancetype)initWithHost:(id<XSEditorHost>)host {
-    if ((self = [super init])) _host = host;
+    if ((self = [super init])) {
+        _host = host;
+        _pdfArea = CGRectNull;
+    }
     return self;
 }
 
@@ -104,7 +111,13 @@ using xournal::Matrix;
         return;
     }
     if (!_lassoLayer) return;
-    for (UITouch *t in [event coalescedTouchesForTouch:touch] ?: @[touch]) _lasso.push_back([self unitsOf:t inPage:_page]);
+    if (_host.settings.rectangleSelection) {
+        // corner to corner: the lasso is the rectangle's outline (the same rule selects: wholly inside)
+        xournal::Point a = _lasso[0], b = [self unitsOf:touch inPage:_page];
+        _lasso = {a, {b.x, a.y}, b, {a.x, b.y}};
+    } else {
+        for (UITouch *t in [event coalescedTouchesForTouch:touch] ?: @[touch]) _lasso.push_back([self unitsOf:t inPage:_page]);
+    }
     UIBezierPath *path = [UIBezierPath bezierPath];
     CGFloat unit = _page.unit;
     for (size_t i = 0; i < _lasso.size(); i++) {
@@ -140,6 +153,10 @@ using xournal::Matrix;
         if (selection.Empty() && !_deselecting) [self offerPasteAt:_lasso[0]];
     } else {
         selection = [host.document selectInLasso:_lasso onPage:[self index]];
+        if (selection.Empty() && host.settings.rectangleSelection && [host.document pdfPageOfPage:[self index]] >= 0) {
+            CGRect area = CGRectStandardize(CGRectMake(_lasso[0].x, _lasso[0].y, _lasso[2].x - _lasso[0].x, _lasso[2].y - _lasso[0].y));
+            [self offerPdfArea:area];
+        }
     }
     _lasso.clear();
     if (selection.Empty()) {
@@ -328,7 +345,48 @@ using xournal::Matrix;
     [_host toolChangedDocument];
 }
 
+// The rectangle over the PDF stays shown while the menu offers to copy it.
+- (void)offerPdfArea:(CGRect)area {
+    _pdfArea = area;
+    _pastePage = _page;
+    id<XSEditorHost> host = _host;
+    if (!_menu) {
+        _menu = [[UIEditMenuInteraction alloc] initWithDelegate:self];
+        [host.overlayView addInteraction:_menu];
+    }
+    CGFloat u = _page.unit;
+    CGRect onPage = CGRectMake(area.origin.x * u, area.origin.y * u, area.size.width * u, area.size.height * u);
+    CAShapeLayer *mark = [CAShapeLayer layer];
+    mark.path = [UIBezierPath bezierPathWithRect:onPage].CGPath;
+    mark.fillColor = [UIColor.tintColor colorWithAlphaComponent:0.08].CGColor;
+    mark.strokeColor = UIColor.tintColor.CGColor;
+    mark.lineWidth = 1.5 / MAX(0.01, host.zoomScale);
+    mark.zPosition = XSToolLayerZ + 1;
+    [_page.layer addSublayer:mark];
+    _areaLayer = mark;
+    CGRect r = [_page convertRect:onPage toView:host.overlayView];
+    [_menu presentEditMenuWithConfiguration:[UIEditMenuConfiguration configurationWithIdentifier:nil
+                                                                                    sourcePoint:CGPointMake(CGRectGetMidX(r), CGRectGetMinY(r))]];
+}
+
+- (void)copyPdfArea {
+    XSPageView *page = _pastePage;
+    if (!page) return;
+    NSData *png = nil;
+    NSData *clip = [_host.document clipOfPdfArea:_pdfArea onPage:page.currentIndex png:&png];
+    if (!clip) return;
+    UIPasteboard.generalPasteboard.items = @[@{XSClipPasteboardType: clip, UTTypePNG.identifier: png}];
+}
+
+- (void)editMenuInteraction:(UIEditMenuInteraction *)interaction willDismissMenuForConfiguration:(UIEditMenuConfiguration *)configuration
+                   animator:(id<UIEditMenuInteractionAnimating>)animator {
+    [_areaLayer removeFromSuperlayer];
+    _areaLayer = nil;
+    _pdfArea = CGRectNull;
+}
+
 - (void)offerPasteAt:(xournal::Point)p {
+    _pdfArea = CGRectNull;
     if (![UIPasteboard.generalPasteboard containsPasteboardTypes:@[XSClipPasteboardType]]) return;
     id<XSEditorHost> host = _host;
     if (!_menu) {
@@ -344,6 +402,11 @@ using xournal::Matrix;
 - (UIMenu *)editMenuInteraction:(UIEditMenuInteraction *)interaction menuForConfiguration:(UIEditMenuConfiguration *)configuration
                suggestedActions:(NSArray<UIMenuElement *> *)suggestedActions {
     __weak XSLassoTool *weakSelf = self;
+    if (!CGRectIsNull(_pdfArea)) {
+        return [UIMenu menuWithChildren:@[[UIAction actionWithTitle:@"PDF-Bereich als Bild kopieren"
+                                                              image:[UIImage systemImageNamed:@"doc.on.doc"]
+                                                         identifier:nil handler:^(UIAction *a) { [weakSelf copyPdfArea]; }]]];
+    }
     XSPageView *page = _pastePage;
     xournal::Point p = _pastePoint;
     return [UIMenu menuWithChildren:@[[UIAction actionWithTitle:@"Einfügen" image:[UIImage systemImageNamed:@"doc.on.clipboard"]

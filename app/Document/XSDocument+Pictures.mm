@@ -2,7 +2,14 @@
 // Pictures are written as upstream writes them: <image> with left/top/right/bottom and the encoded data (base64).
 #import "XSDocument+Internal.h"
 
+#import "XSPdfPlacement.h"
+
+#import <ImageIO/ImageIO.h>
+#import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
+
 #include "xournal/io/DocumentFile.h"
+#include "xournal/io/XmlText.h"
+#include "xournal/model/XoppClip.h"
 #include "xournal/model/XoppFormat.h"
 #include "xournal/model/XoppImage.h"
 
@@ -79,6 +86,53 @@ static std::span<std::uint8_t const> Bytes(NSData *data) {
         [s.undoManager registerUndoWithTarget:s handler:^(XSDocument *t) { [t takePictures:images fromPage:pageID bounds:bounds]; }];
     }];
     [self pageChanged:index rect:bounds added:NO];
+}
+
+static const CGFloat kAreaPixelsPerUnit = 4;   // about 290 dpi: sharp when pasted at its size
+static const CGFloat kAreaMaxPixels = 4096;
+
+- (NSData *)clipOfPdfArea:(CGRect)rect onPage:(NSInteger)index png:(NSData **)png {
+    if (index < 0 || index >= self.pageCount || !self.pdf) return nil;
+    NSInteger pdfPage = [self pdfPageOfPage:index];
+    if (pdfPage < 0 || pdfPage >= self.pdfPageCount) return nil;
+    CGSize size = [self sizeOfPage:index];
+    rect = CGRectIntersection(CGRectStandardize(rect), CGRectMake(0, 0, size.width, size.height));
+    if (CGRectIsEmpty(rect) || rect.size.width < 1 || rect.size.height < 1) return nil;
+    CGFloat ppu = MIN(kAreaPixelsPerUnit, kAreaMaxPixels / MAX(rect.size.width, rect.size.height));
+    size_t w = (size_t)ceil(rect.size.width * ppu), h = (size_t)ceil(rect.size.height * ppu);
+    CGColorSpaceRef rgb = CGColorSpaceCreateDeviceRGB();
+    CGContextRef ctx = CGBitmapContextCreate(nullptr, w, h, 8, 0, rgb, (uint32_t)kCGImageAlphaNoneSkipLast);
+    CGColorSpaceRelease(rgb);
+    if (!ctx) return nil;
+    CGContextSetRGBFillColor(ctx, 1, 1, 1, 1);   // the PDF's paper
+    CGContextFillRect(ctx, CGRectMake(0, 0, w, h));
+    CGContextTranslateCTM(ctx, 0, h);            // page units, y down, the rectangle at the origin
+    CGContextScaleCTM(ctx, ppu, -ppu);
+    CGContextTranslateCTM(ctx, -rect.origin.x, -rect.origin.y);
+    CGPDFPageRef page = CGPDFDocumentGetPage(self.pdf, (size_t)pdfPage + 1);
+    CGContextConcatCTM(ctx, XSPdfPageTransform(page, size.width, size.height));
+    CGContextClipToRect(ctx, CGPDFPageGetBoxRect(page, kCGPDFCropBox));
+    CGContextDrawPDFPage(ctx, page);
+    CGImageRef image = CGBitmapContextCreateImage(ctx);
+    CGContextRelease(ctx);
+    if (!image) return nil;
+    NSMutableData *data = [NSMutableData data];
+    CGImageDestinationRef dest = CGImageDestinationCreateWithData((__bridge CFMutableDataRef)data,
+                                                                  (__bridge CFStringRef)UTTypePNG.identifier, 1, nullptr);
+    BOOL ok = NO;
+    if (dest) {
+        CGImageDestinationAddImage(dest, image, nullptr);
+        ok = CGImageDestinationFinalize(dest);
+        CFRelease(dest);
+    }
+    CGImageRelease(image);
+    if (!ok) return nil;
+    if (png) *png = data;
+    // a picture as Windows' "PDF-Bereich als Bild kopieren" pastes it: an upstream <image> of the rectangle's size
+    xournal::Rect bounds{rect.origin.x, rect.origin.y, rect.size.width, rect.size.height};
+    auto element = XoppImage::Create(bounds, Bytes(data), (int)w, (int)h);
+    auto bytes = io::SerializeXml(*XoppClip::Create(bounds, {element}));
+    return [NSData dataWithBytes:bytes.data() length:bytes.size()];
 }
 
 @end
