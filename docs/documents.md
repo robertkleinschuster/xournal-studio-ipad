@@ -11,7 +11,10 @@ other apps, never required. All of it runs on the device.
 - **Editing** (regular width only - the iPhone is the viewer): a page's menu inserts before/after it - "Leere Seite"
   (the document's ruling: the last ruled page's background as written, graph paper when there is none), "Wie Seite n
   (Hintergrund)" (that page's background exactly, also a PDF page or a picture), "PDF-Seite …" (a page of the note's
-  PDF, its size) - or deletes it; "+" in the navigator inserts after the page in sight; pages are moved by dragging.
+  PDF, its size) - or deletes it; **Hintergrund** changes a page's paper (Leer, Kariert, Liniert, Gepunktet - as the
+  Windows app's Seite -> Hintergrund only the `style` attribute: color and ruling parameters stay; not offered on PDF
+  and picture pages; undoable, unlike on Windows); "+" in the navigator inserts after the page in sight; pages are
+  moved by dragging.
   Every edit is one undo step (the editor's undo button, and "Widerrufen" after a delete). "Seite anfügen" in the
   editor's "+" uses the document's ruling too.
 - **Model:** `core/model/PageEdits` (tested). A page moves with its element, ink and references; what depends on the

@@ -131,9 +131,16 @@ namespace xournal::git
 
     SyncResult GitSync::Pull(path const& root, CredentialProvider const& credentials, Moment now)
     {
+        return detail::PullWith(root, credentials, now, {});
+    }
+
+    SyncResult detail::PullWith(path const& root, CredentialProvider const& credentials, Moment now,
+        rebase::Resolver const& resolver)
+    {
         std::lock_guard network(upstream::NetworkLock());
         Library library;
         Repository repo = Open(root);
+        rebase::RecoverInterrupted(repo.get());
         branch::Track(repo.get()); // no upstream branch: nothing to pull
         Remote remote = upstream::RemoteOf(repo.get(), Head(repo.get()).get());
         upstream::Fetch(remote.get(), credentials);
@@ -153,7 +160,7 @@ namespace xournal::git
                     "Holen allein ändert nur, was auf dem Server neu ist.");
             }
             Signature signature = branch::MakeSignature(repo.get(), now);
-            rebase::OntoUpstream(repo.get(), tracking, signature.get(), {});
+            rebase::OntoUpstream(repo.get(), tracking, signature.get(), resolver);
         }
         else
         {
@@ -168,6 +175,8 @@ namespace xournal::git
     {
         Library library;
         Repository repo = Open(root);
+        rebase::RecoverInterrupted(repo.get());
+        branch::RequireBranch(repo.get()); // never a commit on a detached HEAD (it would be lost)
         if (!branch::IsDirty(repo.get()))
         {
             return false;
@@ -187,6 +196,7 @@ namespace xournal::git
         std::lock_guard network(upstream::NetworkLock());
         Library library;
         Repository repo = Open(root);
+        rebase::RecoverInterrupted(repo.get());
         branch::Track(repo.get()); // no upstream branch: nowhere to push
         Remote remote = upstream::RemoteOf(repo.get(), Head(repo.get()).get());
         upstream::Fetch(remote.get(), credentials);
@@ -219,6 +229,7 @@ namespace xournal::git
         std::lock_guard network(upstream::NetworkLock());
         Library library;
         Repository repo = Open(root);
+        rebase::RecoverInterrupted(repo.get());
         branch::Track(repo.get()); // no upstream branch: nothing is committed
         Signature signature = branch::MakeSignature(repo.get(), now);
 

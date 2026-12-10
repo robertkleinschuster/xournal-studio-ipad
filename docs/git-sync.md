@@ -39,7 +39,7 @@ decides whether two clients get along is identical:
 | Pull only | fast-forward, or rebase with a clean working tree; never commits | `GitSync::Pull`, the same ("Pull") |
 | Commit only, push only | git's own commands | `GitSync::Commit` (the user's message; empty: the sync's), `GitSync::Push` (fetches first; refused when the server has commits this device has not - never rebases) |
 | Status | `GetStatus` / `WithFolders`, ahead/behind from the local references, the sync button's texts (`SyncStatus`) | the same functions and texts (`SyncState.h`), plus a per-item state (below) |
-| Sign-in | the Credential Manager's `git:https://host` (Git for Windows' entries), user name + password/token | the Keychain, generic password with service `git:https://host` - the same target names (`GitCredentials::Targets`) |
+| Sign-in | the Credential Manager's `git:https://host` (Git for Windows' entries), user name + password/token | the Keychain, generic password; stored per repository (`git:https://host/owner/repo`, git's name with `credential.useHttpPath`) so each workspace keeps its own fine-grained token, and looked up there first, then under the Windows names (`git:https://user@host`, `git:https://host`; `GitCredentials::Targets`, tested) |
 | LFS | not supported (libgit2 has no LFS) | not supported, for the same reason: pointer files stay pointer files on both |
 | `.gitattributes` | none written; the repository's own are honoured by libgit2 | none written; honoured the same way. `.xopp` (gzip) and PDF contain NUL bytes, so git treats them as binary without attributes - no line-ending conversion on either side |
 | Line endings, names | `core.autocrlf` as the user's git sets it | no autocrlf (libgit2's default); notes are binary anyway. libgit2 is built with iconv, so `core.precomposeunicode` works for names with umlauts |
@@ -62,7 +62,9 @@ The Windows app opens a folder git already manages. On the iPad there is no git,
 - The form asks for the address, user name and token (GitHub: a fine-grained personal access token with
   "Contents: Read and write" for the repository), and name and e-mail for the commits (remembered). The token goes
   into the Keychain (`kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`: readable by the background push, not in
-  backups); "Anmeldung ändern …" in a workspace's details replaces it.
+  backups); "Anmeldung ändern …" in a workspace's details replaces it - that workspace's only (review 2026-12-10: one
+  token per host was overwritten by the next workspace's sign-in). After a changed sign-in a manual workspace is only
+  fetched (the new token is tried, nothing committed).
 
 ## Manual or automatic (user, 2026-12-10)
 
@@ -74,14 +76,26 @@ never committed or pushed, and it moves with the folder.
 
 - **Off (manual):** nothing is committed or uploaded without the user. At launch and in front the workspace is only
   fetched (the status shows "↓2"; a failed fetch is logged, not shown). No retries, no background runs, closing a note
-  only refreshes the badges.
+  only refreshes the badges. Whatever else would start a sync there - a retry or 5 s timer planned before the switch
+  was turned off, a run joined behind another, a changed sign-in - is a fetch (`XSSyncCenter run:` without work); a
+  conflict is resolved by pulling (`Conflicts::ResolveByPulling`: nothing committed, nothing pushed; tested).
 - **On:** the triggers below, as before.
 
 The steps, the same in the menus and the sheet (`XSSyncSheetViewController gitActionsFor:` / `perform:on:from:`,
 `XSSyncCenter perform:on:message:completion:`): **Synchronisieren** (commit, pull, push), **Commit …** (asks for the
-message; the placeholder is the sync's "Sync from iPad (…)"), **Pull**, **Push**, **Fetch**. Each holds the open notes
-as a sync does (saved before, a note a pull changed goes to its editor) and is refused while another step of the
-workspace runs - a manual step is never queued behind another.
+message; the placeholder is the sync's "Sync from iPad (…)"), **Pull**, **Push**, **Fetch**. Sync, commit and pull hold
+the open notes as a sync does (saved before, a note a pull changed goes to its editor); fetch and push touch no file and
+hold nothing, so writing goes on. A step is refused while another step of the workspace runs - a manual step is never
+queued behind another. A pull over a note changed here that the server changed too is refused naming the note ("Holen
+geht nicht: … wurde hier geändert und auf dem Server auch"); a workspace on no branch (detached HEAD) or without a
+commit says so, and a commit there is refused (it would be lost); a fetch without an upstream branch says there is
+nothing to fetch.
+
+Every step starts by repairing what an interrupted one left: a rebase the app was stopped in (HEAD detached, the
+server's files in the working tree) is aborted first, so the branch and the user's files are as before
+(`rebase::RecoverInterrupted`, tested). No transfer hangs: libgit2 gives up after 15 s without a connection and 60 s
+without a byte (`GIT_OPT_SET_SERVER_CONNECT_TIMEOUT` / `_SERVER_TIMEOUT`), so notes held by a step are never held
+by a dead network.
 
 ## When (automatic)
 
@@ -165,7 +179,9 @@ the iPad offers its three answers to a note changed on two devices, for all conf
 | Meine behalten | mine at the path; the other version stays in the history |
 | Version vom anderen Gerät übernehmen | the other version; mine stays in the history |
 
-The result is pushed like any sync - the Windows app sees an ordinary linear history with the copy as a new file.
+The result is pushed like any sync - the Windows app sees an ordinary linear history with the copy as a new file. In a
+workspace synced by hand the answer is a pull (`Conflicts::ResolveByPulling`): the user's other changes stay
+uncommitted and nothing is uploaded until they push.
 
 ## What is not synced
 

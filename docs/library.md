@@ -26,6 +26,21 @@ git sync when it is a repository. Its changes by other apps reach the library li
 `NSFilePresenter` per folder). Notes are read coordinated (`NSFileCoordinator`), so a file a provider keeps in the
 cloud only is brought to the device before it opens.
 
+An open note watches its own file too (`XSDocument watchFile`, an `NSFilePresenter`; the app's own saves are
+coordinated with it and never count): when another app or device writes it while it is open, an unchanged note is
+loaded again ("Anderswo geändert – neu geladen"), and one with unsaved writing asks as a git pull does - **Meine als
+Kopie speichern**, **Neu laden (meine verwerfen)**, **Meine behalten** - with saves held until the answer, so the
+autosave never silently replaces the other version (review 2026-12-10). A note moved by another app follows its new
+place.
+
+## Error log
+
+As the Windows app's `errors.log`: the app keeps its log on the device (`app/App/XSDiagnostics`) - the core's and the
+app's lines in `Library/Logs/xournal.log`, every error also in `Library/Logs/errors.log` (each kept as the last two of
+2 MB), an Objective-C exception that ends the app with its call stack, and the crash and hang reports iOS hands over on
+a later launch (MetricKit) as JSON in `Library/Logs/Diagnosen`. Nothing leaves the device by itself: **Fehlerprotokoll
+teilen …** (the library's Sortieren menu) shares the files where the user chooses ([privacy.md](privacy.md)).
+
 The opened folder itself is never renamed, moved, duplicated or deleted from the app: its menu has only **Aus der
 Bibliothek entfernen** (the bookmark is forgotten, the folder and its files stay) and, in a repository, the sync's
 actions. Settings that name files in it (recents, favorites, the last task list) keep their absolute paths; the

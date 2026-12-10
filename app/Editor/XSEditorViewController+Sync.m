@@ -39,6 +39,37 @@
     [self presentViewController:ask animated:YES completion:nil];
 }
 
+// The same three answers as for a pull, for a note in a folder of the Files app (iCloud Drive, another app) that was
+// written elsewhere while open (review 2026-12-10: the autosave silently replaced the other version).
+- (void)documentChangedOutside {
+    if (!self.view.window || self.presentedViewController) return;
+    [self finishTool];
+    XSDocument *doc = self.document;
+    if (!doc.hasUnsavedChanges) {
+        [self reopenWithMessage:@"Anderswo geändert – neu geladen."];
+        return;
+    }
+    [doc holdSaves];   // no save over the other version while asking (released by the answer)
+    UIAlertController *ask = [UIAlertController alertControllerWithTitle:@"Anderswo geändert"
+        message:@"Eine andere App oder ein anderes Gerät hat diese Notiz geändert, während du geschrieben hast."
+        preferredStyle:UIAlertControllerStyleAlert];
+    __weak XSEditorViewController *weakSelf = self;
+    UIAlertAction *copy = [UIAlertAction actionWithTitle:@"Meine als Kopie speichern" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
+        [weakSelf saveMineAsCopy];
+    }];
+    [ask addAction:copy];
+    [ask addAction:[UIAlertAction actionWithTitle:@"Neu laden (meine verwerfen)" style:UIAlertActionStyleDestructive handler:^(UIAlertAction *a) {
+        [weakSelf reopenWithMessage:@"Neu geladen: die andere Version."];
+    }]];
+    [ask addAction:[UIAlertAction actionWithTitle:@"Meine behalten" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
+        XSEditorViewController *s = weakSelf;
+        [s.document releaseSyncHold];
+        [XSToast show:@"Eigene Version behalten: sie ersetzt beim Speichern die andere." in:s.view action:nil handler:nil];
+    }]];
+    ask.preferredAction = copy;
+    [self presentViewController:ask animated:YES completion:nil];
+}
+
 - (void)saveMineAsCopy {
     XSDocument *doc = self.document;
     NSURL *folder = doc.url.URLByDeletingLastPathComponent;
@@ -117,6 +148,7 @@
 - (void)reopenWithMessage:(NSString *)message ifGone:(NSString *)gone {
     XSDocument *old = self.document;
     [old abandonChangesForSync];
+    [old stopWatchingFile];
     UINavigationController *nav = self.navigationController;
     NSError *error = nil;
     XSDocument *fresh = [NSFileManager.defaultManager fileExistsAtPath:old.url.path] ? [XSDocument openURL:old.url error:&error] : nil;

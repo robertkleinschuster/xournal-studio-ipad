@@ -6,6 +6,16 @@ Windows.Data.Pdf. Points and rectangles are converted to page units by the same 
 (`app/Render/XSPdfPlacement.h`: crop box, `/Rotate`, scaled to fit as Xournal++ does), so a link or a selection lies
 exactly where it is drawn, also on turned and scaled pages.
 
+## Its own annotations
+
+Core Graphics draws a PDF page's content only, never its annotations - an earlier iPad's Markierungen, stamps,
+filled-in form fields were missing on screen and in every export (review 2026-12-10). The note's PDF is therefore
+opened for drawing with its annotations drawn into the pages (core `pdf::WithAnnotationsDrawn`, qpdf's
+flattenAnnotations, tested; `xs::OpenPdfForDrawing`): only when some page has an annotation with an appearance, only up
+to 256 MB (larger ones draw as before), hidden ones left out as viewers leave them out. The PDF file itself is never
+changed; PDFKit (outline, links, text) still reads the original. Opening a note reads it off the main thread
+(`XSDocument openURL:done:`): the library stays responsive, a note that takes longer says "Wird geöffnet …".
+
 ## Outline (Inhaltsverzeichnis)
 
 When the PDF has an outline, the bar shows "Inhaltsverzeichnis" (next to Vollbild; iPad and iPhone): the outline as an

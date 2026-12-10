@@ -34,11 +34,7 @@ namespace xournal::pdf
             {
                 auto it = open.find(file);
                 if (it != open.end()) return it->second;
-                CFURLRef url = CFURLCreateFromFileSystemRepresentation(nullptr, reinterpret_cast<UInt8 const*>(file.c_str()),
-                    static_cast<CFIndex>(file.native().size()), false);
-                CGPDFDocumentRef doc = CGPDFDocumentCreateWithURL(url);
-                CFRelease(url);
-                return open[file] = doc;
+                return open[file] = xs::OpenPdfForDrawing(file);   // its annotations drawn in, as on screen
             }
         };
 
@@ -109,19 +105,29 @@ namespace xournal::pdf
             throw Error("pdf export: no PDF context", ENOMEM);
         }
         PdfFiles files;
-        for (auto const& page : pages)
+        try
         {
-            @autoreleasepool
+            for (auto const& page : pages)
             {
-                CGRect box = CGRectMake(0, 0, page.width, page.height);
-                NSData* mediaBox = [NSData dataWithBytes:&box length:sizeof box];
-                CGPDFContextBeginPage(ctx, (__bridge CFDictionaryRef)@{ (id)kCGPDFContextMediaBox: mediaBox });
-                CGContextTranslateCTM(ctx, 0, page.height); // the renderer draws in page units, y down
-                CGContextScaleCTM(ctx, 1, -1);
-                DrawPageOf(ctx, page, result, files);
-                CGPDFContextEndPage(ctx);
-                ++result.pages;
+                @autoreleasepool
+                {
+                    CGRect box = CGRectMake(0, 0, page.width, page.height);
+                    NSData* mediaBox = [NSData dataWithBytes:&box length:sizeof box];
+                    CGPDFContextBeginPage(ctx, (__bridge CFDictionaryRef)@{ (id)kCGPDFContextMediaBox: mediaBox });
+                    CGContextTranslateCTM(ctx, 0, page.height); // the renderer draws in page units, y down
+                    CGContextScaleCTM(ctx, 1, -1);
+                    DrawPageOf(ctx, page, result, files);
+                    CGPDFContextEndPage(ctx);
+                    ++result.pages;
+                }
             }
+        }
+        catch (...)
+        {
+            CGPDFContextClose(ctx); // nothing of a failed export stays in memory
+            CGContextRelease(ctx);
+            CFRelease(data);
+            throw;
         }
         CGPDFContextClose(ctx);
         CGContextRelease(ctx);

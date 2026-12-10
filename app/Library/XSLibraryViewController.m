@@ -24,6 +24,7 @@ static NSString *const kSortKey = @"sort";
     UIBarButtonItem *_tasks;   // "Aufgaben": the folder's todo.txt (badge: due today or overdue)
     XSUpdateBanner *_banner;
     UIButton *_quickNote;   // floating at the bottom corner: within the thumb's reach on the iPhone
+    NSURL *_opening;        // the note being read (openURL:page:), nil: none
 }
 
 - (instancetype)initWithFolder:(NSURL *)folder {
@@ -379,11 +380,24 @@ static NSString *const kSortKey = @"sort";
             return;
         }
     }
-    XSDocument *doc = [XSDocument openURL:url error:&error];
-    if (!doc) { [self showError:error]; return; }
-    [XSLibrary.shared noteOpened:url];
-    if (page < 0) page = [XSLibrary.shared lastPageOf:url];   // where it was left
-    [self.navigationController pushViewController:[[XSEditorViewController alloc] initWithDocument:doc page:page] animated:YES];
+    // read off the main thread (a large note, one still to come from iCloud): the library stays responsive; taps
+    // meanwhile open nothing else, and a note that takes long says so
+    if (_opening) return;
+    _opening = url;
+    __weak XSLibraryViewController *weakSelf = self;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.4 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        XSLibraryViewController *s = weakSelf;
+        if (s && [s->_opening isEqual:url]) [XSToast show:@"Wird geöffnet …" in:s.view action:nil handler:nil];
+    });
+    [XSDocument openURL:url done:^(XSDocument *doc, NSError *openError) {
+        XSLibraryViewController *s = weakSelf;
+        if (!s) return;
+        s->_opening = nil;
+        if (!doc) { [s showError:openError]; return; }
+        [XSLibrary.shared noteOpened:url];
+        NSInteger at = page < 0 ? [XSLibrary.shared lastPageOf:url] : page;   // where it was left
+        [s.navigationController pushViewController:[[XSEditorViewController alloc] initWithDocument:doc page:at] animated:YES];
+    }];
 }
 
 - (void)showError:(NSError *)error {

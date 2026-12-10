@@ -13,9 +13,15 @@
 
 namespace xournal::git::GitCredentials
 {
-    /// The names a credential for a URL is looked up under: "git:https://user@host" (when the URL names a user), then
-    /// "git:https://host"; the port is part of the host only when it is not the scheme's default. As the Windows app.
+    /// The names a credential for a URL is looked up under: the repository's own "git:https://host/owner/repo" (git's
+    /// name with credential.useHttpPath; ".git" and a trailing "/" left out), then "git:https://user@host" (when the URL
+    /// names a user), then "git:https://host" - the Windows app's names, which a token for the whole host (stored
+    /// before 2026-12-10) is still found under. The port is part of the host only when it is not the scheme's default.
     std::vector<std::string> Targets(std::string const& url, std::string const& userNameFromUrl);
+
+    /// The repository's own target (the first of Targets): where the app stores a sign-in, so that each workspace
+    /// keeps its own token - GitHub's fine-grained tokens are per repository.
+    std::string RepositoryTarget(std::string const& url);
 
     /// The host of a URL, for messages ("github.com").
     std::string Host(std::string const& url);
@@ -24,10 +30,11 @@ namespace xournal::git::GitCredentials
     /// when none is stored.
     Credential Get(std::string const& url, std::string const& userNameFromUrl);
 
-    /// Stores the credential for the URL's host ("git:https://host"), replacing one stored before.
+    /// Stores the credential for the URL's repository (RepositoryTarget), replacing one stored before; other
+    /// repositories on the same host keep theirs.
     void Store(std::string const& url, Credential const& credential);
 
-    /// Forgets the credentials of the URL's host.
+    /// Forgets the credential of the URL's repository (RepositoryTarget).
     void Remove(std::string const& url);
 
     /// A CredentialProvider reading the Keychain (Get).

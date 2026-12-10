@@ -35,6 +35,7 @@
     measure.numberOfTouchesRequired = 3;
     measure.minimumPressDuration = 0.8;
     measure.allowedTouchTypes = @[@(UITouchTypeDirect)];
+    measure.delegate = self;   // never while the Pencil writes: a resting hand is not three fingers held on purpose
     [self.view addGestureRecognizer:measure];
 
     UIHoverGestureRecognizer *hover = [[UIHoverGestureRecognizer alloc] initWithTarget:self action:@selector(hovered:)];
@@ -138,6 +139,9 @@
 #pragma mark - Gestures
 
 - (BOOL)gestureRecognizerShouldBegin:(UIGestureRecognizer *)g {
+    if ([g isKindOfClass:UILongPressGestureRecognizer.class] && ((UILongPressGestureRecognizer *)g).numberOfTouchesRequired == 3) {
+        return self.tool.activePage < 0;   // the measurements: not while a stroke is being written
+    }
     if (g == _pdfHold) return [self pdfHoldShouldBeginAt:[g locationInView:_content]];   // PDF text (+Pdf)
     // single finger taps: the text tool, a PDF link, dropping the PDF text selection - when fingers write, the
     // finger's own touch writes (and places the text)

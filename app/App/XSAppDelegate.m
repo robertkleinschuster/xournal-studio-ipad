@@ -2,6 +2,7 @@
 #import "XSAppDelegate.h"
 
 #import "XSBackgroundSync.h"
+#import "XSDiagnostics.h"
 #import "XSExporter.h"
 #import "XSSyncCenter.h"
 #import "XSUpdateCheck.h"
@@ -9,6 +10,7 @@
 @implementation XSAppDelegate
 
 - (BOOL)application:(UIApplication *)application didFinishLaunchingWithOptions:(NSDictionary *)launchOptions {
+    [XSDiagnostics start];   // first: everything after it logs to the device's error log
     [XSUpdateCheck start];   // optional: without the portal nothing happens
     [XSBackgroundSync registerTasks];   // before launching ends, as BGTaskScheduler requires
     [XSSyncCenter.shared start];   // the library's git workspaces: sync now and on the app's life cycle

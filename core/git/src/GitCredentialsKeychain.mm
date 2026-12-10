@@ -85,7 +85,7 @@ namespace xournal::git::GitCredentials
 
     void Store(std::string const& url, Credential const& credential)
     {
-        std::string target = Targets(url, "").back();
+        std::string target = RepositoryTarget(url);
         Delete(target);
         NSData* secret = [NSData dataWithBytes:credential.password.data() length:credential.password.size()];
         NSDictionary* item = @{
@@ -106,6 +106,6 @@ namespace xournal::git::GitCredentials
 
     void Remove(std::string const& url)
     {
-        Delete(Targets(url, "").back());
+        Delete(RepositoryTarget(url));
     }
 }

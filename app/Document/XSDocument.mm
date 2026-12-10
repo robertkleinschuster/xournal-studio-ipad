@@ -1,5 +1,6 @@
 #import "XSDocument+Internal.h"
 #include "XSPageRenderer.h"
+#import "XSDiagnostics.h"
 
 #include "xournal/base/Error.h"
 #include "xournal/base/Text.h"
@@ -21,6 +22,7 @@
 NSNotificationName const XSDocumentPageDidChange = @"XSDocumentPageDidChange";
 NSString *const XSPageKey = @"page", *const XSRectKey = @"rect", *const XSAddedKey = @"added";
 NSNotificationName const XSDocumentPagesDidChange = @"XSDocumentPagesDidChange";
+NSNotificationName const XSDocumentChangedOutside = @"XSDocumentChangedOutside";
 
 static const NSTimeInterval kAutosaveDelay = 2;
 
@@ -38,6 +40,8 @@ static std::shared_ptr<xs::Picture> Decode(XmlElement const &e) { return xs::Dec
 
 @implementation XSDocument {
     CGPDFDocumentRef _pdf;
+    NSUndoManager *_undoManager;
+    BOOL _watching;                                                // registered as the file's presenter                                   // made on first use (-undoManager)
     NSUInteger _changes, _saved;                                   // change counter, the one last saved
     dispatch_queue_t _writer;
     NSTimer *_autosave;
@@ -69,6 +73,14 @@ static std::shared_ptr<xs::Picture> Decode(XmlElement const &e) { return xs::Dec
         [coordinator coordinateReadingItemAtURL:pdf options:NSFileCoordinatorReadingWithoutChanges error:nil byAccessor:^(NSURL *u) {}];
     }
     return [[self alloc] initWithDocument:std::move(doc) url:url];
+}
+
++ (void)openURL:(NSURL *)url done:(void (^)(XSDocument *, NSError *))done {
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        NSError *error = nil;
+        XSDocument *doc = [self openURL:url error:&error];   // the undo manager is made on the main thread, when asked
+        dispatch_async(dispatch_get_main_queue(), ^{ done(doc, error); });
+    });
 }
 
 + (BOOL)write:(XoppDocument &)doc to:(NSURL *)url error:(NSError **)error {
@@ -115,12 +127,10 @@ static std::shared_ptr<xs::Picture> Decode(XmlElement const &e) { return xs::Dec
     if ((self = [super init])) {
         _doc = std::move(doc);
         _url = url;
-        _undoManager = [NSUndoManager new];
-        _undoManager.levelsOfUndo = 200;
         _writer = dispatch_queue_create("xournal.save", DISPATCH_QUEUE_SERIAL);
         _nextPageID = 1;
         for (auto const &page : _doc->Pages()) _slots.push_back([self slotFor:*page]);
-        if (_doc->PdfPath()) _pdf = CGPDFDocumentCreateWithURL((__bridge CFURLRef)self.pdfURL);
+        if (_doc->PdfPath()) _pdf = xs::OpenPdfForDrawing(PathOf(self.pdfURL));   // its annotations drawn in
     }
     return self;
 }
@@ -144,6 +154,40 @@ static std::shared_ptr<xs::Picture> Decode(XmlElement const &e) { return xs::Dec
     return slot;
 }
 
+#pragma mark - Watching the file
+
+- (void)watchFile {
+    if (_watching) return;
+    _watching = YES;
+    [NSFileCoordinator addFilePresenter:self];
+}
+
+- (void)stopWatchingFile {
+    if (!_watching) return;
+    _watching = NO;
+    [NSFileCoordinator removeFilePresenter:self];
+}
+
+- (NSURL *)presentedItemURL { return _url; }
+- (NSOperationQueue *)presentedItemOperationQueue { return NSOperationQueue.mainQueue; }
+
+// Another app wrote the file (own saves are coordinated with this presenter and do not come here).
+- (void)presentedItemDidChange {
+    if (!_watching || _abandoned) return;
+    [NSNotificationCenter.defaultCenter postNotificationName:XSDocumentChangedOutside object:self];
+}
+
+- (void)presentedItemDidMoveToURL:(NSURL *)newURL { _url = newURL; }
+
+// Made on first use, on the main thread where it is used (the document may be opened on another one).
+- (NSUndoManager *)undoManager {
+    if (!_undoManager) {
+        _undoManager = [NSUndoManager new];
+        _undoManager.levelsOfUndo = 200;
+    }
+    return _undoManager;
+}
+
 - (NSInteger)pageCount { return (NSInteger)_doc->Pages().size(); }
 - (CGPDFDocumentRef)pdf { return _pdf; }
 - (NSInteger)pdfPageCount { return _pdf ? (NSInteger)CGPDFDocumentGetNumberOfPages(_pdf) : 0; }
@@ -152,7 +196,7 @@ static std::shared_ptr<xs::Picture> Decode(XmlElement const &e) { return xs::Dec
 - (void)adoptPdf:(NSURL *)url {
     if (url) _doc->MovePdf(PathOf(url));
     if (_pdf) CGPDFDocumentRelease(_pdf);   // tiles being drawn hold their own reference
-    _pdf = _doc->PdfPath() ? CGPDFDocumentCreateWithURL((__bridge CFURLRef)self.pdfURL) : nullptr;
+    _pdf = _doc->PdfPath() ? xs::OpenPdfForDrawing(PathOf(self.pdfURL)) : nullptr;
 }
 
 - (NSURL *)pdfURL {
@@ -358,6 +402,8 @@ static bool Holds(Selection const *s, XmlElementPtr const &e) {
     }];
 }
 
+- (void)holdSaves { _holds++; }
+
 - (void)releaseSyncHold {
     if (_holds > 0) _holds--;
     if (_holds > 0 || !_saveDeferred) return;
@@ -402,25 +448,26 @@ static bool Holds(Selection const *s, XmlElementPtr const &e) {
     try {
         snapshot = TakeSnapshot(*_doc, path);       // reads the ink: here, on the main thread
     } catch (std::exception const &e) {
-        NSLog(@"save: snapshot failed: %s", e.what());
+        XSLogError([NSString stringWithFormat:@"save: snapshot failed: %s", e.what()]);
         if (completion) completion(NO);
         return;
     }
     NSURL *url = _url;
     __weak XSDocument *weakSelf = self;
+    XSDocument *watching = _watching ? self : nil;   // its own write is no change from outside
     dispatch_async(_writer, ^{
         __block BOOL ok = NO;
         NSError *coordinationError = nil;
-        [[[NSFileCoordinator alloc] initWithFilePresenter:nil] coordinateWritingItemAtURL:url
+        [[[NSFileCoordinator alloc] initWithFilePresenter:watching] coordinateWritingItemAtURL:url
             options:NSFileCoordinatorWritingForReplacing error:&coordinationError byAccessor:^(NSURL *target) {
             try {
                 io::DocumentFile::Write(*snapshot, PathOf(target));
                 ok = YES;
             } catch (std::exception const &e) {
-                NSLog(@"save %@: %s", target.lastPathComponent, e.what());
+                XSLogError([NSString stringWithFormat:@"save %@: %s", target.lastPathComponent, e.what()]);
             }
         }];
-        if (coordinationError) NSLog(@"save: %@", coordinationError);
+        if (coordinationError) XSLogError([NSString stringWithFormat:@"save: %@", coordinationError]);
         dispatch_async(dispatch_get_main_queue(), ^{
             XSDocument *s = weakSelf;
             if (ok && s && s->_saved < generation) s->_saved = generation;

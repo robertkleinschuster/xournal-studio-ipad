@@ -52,5 +52,7 @@ namespace xournal::git::branch
     /// The same as git paths (relative), for status.
     std::set<std::string> ChangedGitPaths(git_repository* repo, git_oid const& from, git_oid const& to);
 
+    /// Throws in words when HEAD is on no branch (detached) or the branch has no commit yet.
+    void RequireBranch(git_repository* repo);
     bool IsMidRebase(git_repository* repo);
 }

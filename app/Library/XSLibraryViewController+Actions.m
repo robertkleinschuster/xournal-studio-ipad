@@ -1,5 +1,7 @@
 #import "XSLibraryViewController+Private.h"
 
+#import "XSDiagnostics.h"
+
 #import "XSDocument.h"
 #import "XSFolderPicker.h"
 #import "XSMarkupImport.h"
@@ -79,7 +81,20 @@ static UTType *XoppType(void) {
     UIDeferredMenuElement *dynamic = [UIDeferredMenuElement elementWithUncachedProvider:^(void (^completion)(NSArray<UIMenuElement *> *)) {
         completion(@[option(@"Name", XSSortName), option(@"Datum", XSSortDate)]);
     }];
-    return [UIMenu menuWithTitle:@"Sortieren nach" children:@[dynamic]];
+    UIAction *log = [UIAction actionWithTitle:@"Fehlerprotokoll teilen …" image:[UIImage systemImageNamed:@"doc.text.magnifyingglass"]
+                                   identifier:nil handler:^(UIAction *a) { [weakSelf shareDiagnostics]; }];
+    UIMenu *help = [UIMenu menuWithTitle:@"" image:nil identifier:nil options:UIMenuOptionsDisplayInline children:@[log]];
+    return [UIMenu menuWithTitle:@"Sortieren nach" children:@[dynamic, help]];
+}
+
+// The device's error log and iOS's crash reports (XSDiagnostics), shared where the user chooses (mail, AirDrop, Files).
+- (void)shareDiagnostics {
+    UIViewController *share = [XSDiagnostics shareSheetFrom:self.navigationItem.rightBarButtonItems.lastObject];
+    if (!share) {
+        [XSToast show:@"Noch nichts protokolliert." in:self.view action:nil handler:nil];
+        return;
+    }
+    [self presentViewController:share animated:YES completion:nil];
 }
 
 - (UIContextMenuConfiguration *)menuFor:(XSItem *)item {

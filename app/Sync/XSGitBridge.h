@@ -85,7 +85,10 @@ extern NSString *const XSConflictPathsKey;
 + (BOOL)autoSyncOf:(NSString *)root;
 + (BOOL)setAutoSync:(BOOL)on of:(NSString *)root error:(NSError **)error;
 /// A sync that answers each conflict with `resolution` (Conflicts::Resolve).
-+ (nullable XSSyncOutcome *)resolve:(NSString *)root with:(XSResolution)resolution machine:(NSString *)machine error:(NSError **)error;
+/// `pushing` NO (a workspace synced by hand): a pull that answers them so - nothing committed or pushed
+/// (Conflicts::ResolveByPulling).
++ (nullable XSSyncOutcome *)resolve:(NSString *)root with:(XSResolution)resolution pushing:(BOOL)pushing
+                            machine:(NSString *)machine error:(NSError **)error;
 
 /// Workspace::Connect: clones into an empty folder or connects a folder with notes to an empty remote.
 + (BOOL)connect:(NSString *)folder url:(NSString *)url name:(NSString *)name email:(NSString *)email

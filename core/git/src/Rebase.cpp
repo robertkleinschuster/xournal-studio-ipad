@@ -170,6 +170,16 @@ namespace xournal::git::rebase
         }
     }
 
+    void RecoverInterrupted(git_repository* repo)
+    {
+        if (!branch::IsMidRebase(repo))
+        {
+            return;
+        }
+        Log("git: a rebase was left behind (the app was stopped during a sync), aborting it");
+        Abort(repo, nullptr);
+    }
+
     std::vector<std::string> PredictConflicts(git_repository* repo, branch::Tracking const& t)
     {
         std::vector<std::string> paths;

@@ -7,7 +7,8 @@
 //   TakeServer - "Neu laden (meine verwerfen)": the server's version; mine stays in the history,
 //   KeepBoth   - "Meine als Kopie speichern": the server's version, mine next to it as a copy,
 //   KeepMine   - "Meine behalten": mine over the server's; the server's stays in the history.
-// The resolution is a sync whose rebase answers each conflict that way; then it pushes as usual.
+// The resolution is a sync whose rebase answers each conflict that way; then it pushes as usual. In a workspace synced
+// by hand it is a pull that answers them so (ResolveByPulling): nothing is committed or pushed along.
 
 #include "xournal/git/GitSync.h"
 
@@ -33,6 +34,11 @@ namespace xournal::git
 
         /// Syncs, answering every rebase conflict with `resolution` (GitSync::Sync otherwise).
         SyncResult Resolve(path const& root, Resolution resolution, CredentialProvider const& credentials,
+            std::string const& machineName, Moment now);
+
+        /// Pulls (GitSync::Pull: nothing committed, nothing pushed - a workspace synced by hand), answering every
+        /// rebase conflict with `resolution`; uncommitted changes refuse as Pull does.
+        SyncResult ResolveByPulling(path const& root, Resolution resolution, CredentialProvider const& credentials,
             std::string const& machineName, Moment now);
 
         /// The name of the copy KeepBoth keeps mine under, next to the file (git's names): "Mappe/Mathe.xopp" ->

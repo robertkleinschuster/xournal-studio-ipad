@@ -11,6 +11,7 @@
 #include <CoreText/CoreText.h>
 
 #include <cstdint>
+#include <filesystem>
 #include <memory>
 #include <span>
 
@@ -24,6 +25,10 @@ namespace xs
 
     /// A picture's data decoded (PNG/JPEG through ImageIO; a one-page PDF as a PDF document); empty when unreadable.
     std::shared_ptr<Picture> DecodePicture(std::span<std::uint8_t const> data);
+    /// A background PDF as the pages draw it: with its annotations drawn into the pages (core
+    /// pdf::WithAnnotationsDrawn - Core Graphics draws none itself), else the file as it is. NULL when it cannot be
+    /// read. The caller releases it.
+    CGPDFDocumentRef OpenPdfForDrawing(std::filesystem::path const &file);
 
     /// One stroke (used to add a new stroke to tiles that are already drawn).
     void DrawStroke(CGContextRef ctx, xournal::StrokeShape const& shape);

@@ -303,10 +303,15 @@ TEST(GitSync, WithFoldersMarksTheFoldersOfChanges)
 TEST(GitCredentials, TargetsAreGitForWindowsNames)
 {
     using git::GitCredentials::Targets;
-    EXPECT_EQ(Targets("https://github.com/robert/notes.git", ""), std::vector<std::string>{ "git:https://github.com" });
+    // the repository's own first (each workspace its own token), then the Windows app's host names
+    EXPECT_EQ(Targets("https://github.com/robert/notes.git", ""),
+        (std::vector<std::string>{ "git:https://github.com/robert/notes", "git:https://github.com" }));
     EXPECT_EQ(Targets("https://robert@GitHub.com:443/notes.git", "robert"),
-        (std::vector<std::string>{ "git:https://robert@github.com", "git:https://github.com" }));
-    EXPECT_EQ(Targets("https://git.example.org:8443/x", ""), std::vector<std::string>{ "git:https://git.example.org:8443" });
+        (std::vector<std::string>{ "git:https://github.com/notes", "git:https://robert@github.com", "git:https://github.com" }));
+    EXPECT_EQ(Targets("https://git.example.org:8443/x/", ""),
+        (std::vector<std::string>{ "git:https://git.example.org:8443/x", "git:https://git.example.org:8443" }));
+    EXPECT_EQ(Targets("https://github.com", ""), std::vector<std::string>{ "git:https://github.com" });
+    EXPECT_EQ(git::GitCredentials::RepositoryTarget("https://github.com/robert/other.git"), "git:https://github.com/robert/other");
     EXPECT_EQ(git::GitCredentials::Host("https://user:pw@github.com/a/b.git"), "github.com");
     EXPECT_THROW(Targets("github.com/robert/notes", ""), git::SyncError);
 }
@@ -322,4 +327,27 @@ TEST(SyncStatus, TextsAreTheWindowsAppsTexts)
     status.remoteKnown = false;
     EXPECT_EQ(status.CountsText(), "3  ↑1  ↓?");
     EXPECT_EQ((git::SyncStatus{ true, 0, git::Divergence{} }.Details()), "Alles synchronisiert.");
+}
+
+// Pulling by hand with a note changed here that the server changed too: refused in words, naming the note (review
+// 2026-12-10: it was only "Git-Aktion fehlgeschlagen").
+TEST(GitSync, APullOverALocalChangeSaysWhichFile)
+{
+    Setting s;
+    s.StartNotebook();
+    s.ipad.Connect(s.server.url);
+    s.windows.Write("Mathe/Analysis.xopp", "from Windows");
+    s.windows.Sync();
+    s.ipad.Write("Mathe/Analysis.xopp", "edited here");
+    try
+    {
+        git::GitSync::Pull(s.ipad.Root(), {}, TestMoment());
+        FAIL() << "pulled over the local change";
+    }
+    catch (git::SyncError const& e)
+    {
+        EXPECT_TRUE(e.ForUser());
+        EXPECT_NE(std::string(e.what()).find("Mathe/Analysis.xopp"), std::string::npos) << e.what();
+    }
+    EXPECT_EQ(s.ipad.Read("Mathe/Analysis.xopp"), "edited here");
 }

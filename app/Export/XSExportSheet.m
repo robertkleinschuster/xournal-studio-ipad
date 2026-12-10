@@ -169,13 +169,19 @@ typedef NS_ENUM(NSInteger, XSTarget) { XSTargetShare, XSTargetFiles, XSTargetLib
 
 #pragma mark - Export
 
+// One export at a time: taps while one runs (or while the iPad check reads the note) do nothing - each export
+// replaces the folder of the one before, which a share sheet may still be showing.
 - (void)export:(XSTarget)target from:(UITableViewCell *)cell {
+    if (_busy) return;
     if (_format == XSExportIpad && !_omissionsConfirmed) {
         // As the Windows app: what the iPad has no counterpart for is left out, never drawn in - said before.
         __weak XSExportSheet *weakSelf = self;
+        [self setBusy:YES target:target];
         [XSExporter ipadOmissionsOf:_note done:^(NSInteger omitted) {
             XSExportSheet *s = weakSelf;
             if (!s) return;
+            [s setBusy:NO target:target];
+            if (s->_format != XSExportIpad) return;   // another format was chosen meanwhile: nothing to ask
             if (!omitted) { s->_omissionsConfirmed = YES; [s export:target from:cell]; return; }
             UIAlertController *ask = [UIAlertController alertControllerWithTitle:@"Nicht alles hat ein iPad-Gegenstück"
                 message:[NSString stringWithFormat:@"%ld Element%@ der Notiz kann das iPad nicht bearbeiten; %@ im PDF weggelassen.",
@@ -191,20 +197,23 @@ typedef NS_ENUM(NSInteger, XSTarget) { XSTargetShare, XSTargetFiles, XSTargetLib
         return;
     }
     _omissionsConfirmed = NO;
-    _busy = YES;
-    _busyTarget = target;
-    [_rangeField resignFirstResponder];
-    [self.tableView reloadSections:[NSIndexSet indexSetWithIndex:2] withRowAnimation:UITableViewRowAnimationNone];
+    [self setBusy:YES target:target];
     __weak XSExportSheet *weakSelf = self;
     [XSExporter exportNote:_note format:_format pages:_format == XSExportPDF ? [self chosenPages] : nil
                       done:^(NSArray<NSURL *> *files, NSError *error) {
         XSExportSheet *s = weakSelf;
         if (!s) return;
-        s->_busy = NO;
-        [s.tableView reloadSections:[NSIndexSet indexSetWithIndex:2] withRowAnimation:UITableViewRowAnimationNone];
+        [s setBusy:NO target:target];
         if (!files) { [XSToast show:error.localizedDescription in:s.view action:nil handler:nil]; return; }
         [s deliver:files to:target];
     }];
+}
+
+- (void)setBusy:(BOOL)busy target:(XSTarget)target {
+    _busy = busy;
+    _busyTarget = target;
+    if (busy) [_rangeField resignFirstResponder];
+    [self.tableView reloadSections:[NSIndexSet indexSetWithIndex:2] withRowAnimation:UITableViewRowAnimationNone];
 }
 
 - (UITableViewCell *)cellOf:(XSTarget)target {

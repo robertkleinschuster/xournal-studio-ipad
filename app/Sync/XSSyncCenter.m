@@ -1,5 +1,7 @@
 #import "XSSyncCenter.h"
 
+#import "XSDiagnostics.h"
+
 #import "XSBackgroundSync.h"
 #import "XSDocument.h"
 #import "XSLibrary.h"
@@ -251,7 +253,8 @@ static BOOL IsAtOrBelow(NSString *path, NSString *folder) {
         }
         return result;
     };
-    [self run:root manual:YES work:work completion:^(NSError *error) { completion(error ? nil : result, error); }];
+    BOOL holding = action != XSGitActionFetch && action != XSGitActionPush;   // neither touches the notes
+    [self run:root manual:YES holding:holding work:work completion:^(NSError *error) { completion(error ? nil : result, error); }];
 }
 
 - (void)syncInBackground:(void (^)(BOOL))completion {
@@ -291,8 +294,9 @@ static BOOL IsAtOrBelow(NSString *path, NSString *folder) {
         return;
     }
     NSString *machine = _machineName;
+    BOOL pushing = [_auto containsObject:root];   // by hand: resolving pulls only, nothing is committed or uploaded
     [self run:root manual:YES work:^XSSyncOutcome *(NSError **error) {
-        return [XSGitBridge resolve:root with:resolution machine:machine error:error];
+        return [XSGitBridge resolve:root with:resolution pushing:pushing machine:machine error:error];
     } completion:completion];
 }
 
@@ -388,7 +392,8 @@ static NSError *DiscardError(NSString *text, NSError *_Nullable cause) {
             }
             [NSNotificationCenter.defaultCenter postNotificationName:XSLibraryDidChange object:nil];
             [NSNotificationCenter.defaultCenter postNotificationName:XSSyncDidChange object:self];
-            if (error) NSLog(@"discard %@: %@ (%@)", root.lastPathComponent, error.localizedDescription, error.userInfo[NSDebugDescriptionErrorKey]);
+            if (error) XSLogError([NSString stringWithFormat:@"discard %@: %@ (%@)", root.lastPathComponent, error.localizedDescription,
+                                   error.userInfo[NSDebugDescriptionErrorKey]]);
             completion(error ? nil : (token ?: [NSNull null]), error);
         });
     });
@@ -403,6 +408,7 @@ static NSError *DiscardError(NSString *text, NSError *_Nullable cause) {
     _soonGeneration[root] = generation;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(kQuietBeforeSync * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
         if (![self->_soonGeneration[root] isEqual:generation]) return;   // a later change waits on its own
+        if (![self->_auto containsObject:root]) return;                   // switched to by hand meanwhile
         [self run:root manual:NO work:nil completion:nil];
     });
 }
@@ -418,7 +424,20 @@ static NSError *DiscardError(NSString *text, NSError *_Nullable cause) {
 
 // One sync of a workspace: open notes saved and held, the git work on the queue, then the outcome on the main thread.
 // A sync asked for while one runs is joined to a second run right after it.
+// No work: the automatic sync - in a workspace synced by hand only a fetch (whatever asked for it: a retry or a 5 s
+// timer planned before auto-sync was switched off, a run joined behind another, a changed sign-in), so nothing is
+// ever committed or uploaded there without the user. `holding`: open notes are saved and held while it runs (every
+// step that reads or writes the working tree; fetch and push do neither).
 - (void)run:(NSString *)root manual:(BOOL)manual work:(nullable XSSyncWork)work completion:(nullable void (^)(NSError *))completion {
+    [self run:root manual:manual holding:YES work:work completion:completion];
+}
+
+- (void)run:(NSString *)root manual:(BOOL)manual holding:(BOOL)holding work:(nullable XSSyncWork)work
+ completion:(nullable void (^)(NSError *))completion {
+    if (!work && ![_auto containsObject:root]) {
+        work = ^XSSyncOutcome *(NSError **error) { return [XSGitBridge fetch:root error:error]; };
+        holding = NO;
+    }
     if (!work) {
         NSString *machine = _machineName;
         work = ^XSSyncOutcome *(NSError **error) { return [XSGitBridge sync:root machine:machine error:error]; };
@@ -433,7 +452,7 @@ static NSError *DiscardError(NSString *text, NSError *_Nullable cause) {
     [NSNotificationCenter.defaultCenter postNotificationName:XSSyncDidChange object:self];
 
     NSMutableArray<XSDocument *> *held = [NSMutableArray new];
-    for (XSDocument *d in _documents) if (IsAtOrBelow(PathOf(d.url), root)) [held addObject:d];
+    if (holding) for (XSDocument *d in _documents) if (IsAtOrBelow(PathOf(d.url), root)) [held addObject:d];
     dispatch_group_t saved = dispatch_group_create();
     for (XSDocument *d in held) { dispatch_group_enter(saved); [d holdForSync:^{ dispatch_group_leave(saved); }]; }
     dispatch_group_notify(saved, _queue, ^{
@@ -459,7 +478,8 @@ static NSError *DiscardError(NSString *text, NSError *_Nullable cause) {
     }
     if (error) {
         _errors[root] = error;
-        NSLog(@"sync %@: %@ (%@)", root.lastPathComponent, error.localizedDescription, error.userInfo[NSDebugDescriptionErrorKey]);
+        XSLogError([NSString stringWithFormat:@"sync %@: %@ (%@)", root.lastPathComponent, error.localizedDescription,
+                    error.userInfo[NSDebugDescriptionErrorKey]]);
     } else {
         [_errors removeObjectForKey:root];
         _lastSync[root] = [NSDate date];

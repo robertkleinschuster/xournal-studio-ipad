@@ -22,6 +22,8 @@ namespace {
     std::vector<InkSample> _predicted;
     std::vector<Tilt> _tilt, _predictedTilt;   // the pencil's, one per sample
     bool _pressure;                    // some sample had force
+    float _lastPressure;               // the last force's pressure: a sample without force (the Pencil's first one,
+                                       // an estimated one) continues it rather than jumping to the middle
     NSTimeInterval _newest;            // the newest real sample's time (touch timestamps: CACurrentMediaTime's clock)
     xournal::Point _lineStart;         // a straightened line's start as drawn (snapping moves the shown one)
     std::vector<InkSample> _drawn;     // a shaped stroke as it was drawn (_samples show the shape)
@@ -42,10 +44,14 @@ namespace {
 - (InkSample)sampleOf:(UITouch *)t {
     CGPoint p = [t preciseLocationInView:self];
     if (_constrain) p = _constrain(p);
-    float pressure = 0.5f;
+    float pressure = _pressure ? _lastPressure : 0.5f;
     if (!_look.highlighter && t.type == UITouchTypePencil && t.maximumPossibleForce > 0 && t.force > 0) { // a highlighter has one width, as Xournal++'s
         pressure = (float)InkWidth::PressureOfForce(t.force);
+        if (!_pressure) {   // the samples before the first with force get its pressure: no thick or thin start
+            for (auto &s : _samples) s.pressure = pressure;
+        }
         _pressure = true;
+        _lastPressure = pressure;
     }
     return {{p.x * _unitsPerPoint, p.y * _unitsPerPoint}, pressure};
 }

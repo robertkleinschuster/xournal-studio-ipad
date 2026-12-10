@@ -2,6 +2,7 @@
 #include "XSPdfPlacement.h"
 
 #include "xournal/base/Text.h"
+#include "xournal/pdf/PdfAnnotations.h"
 
 #import <CoreText/CoreText.h>
 #import <ImageIO/ImageIO.h>
@@ -226,6 +227,24 @@ namespace xs
             }
         }
         CGContextSetLineDash(ctx, 0, nullptr, 0);
+    }
+
+    CGPDFDocumentRef OpenPdfForDrawing(std::filesystem::path const &file)
+    {
+        if (auto drawn = xournal::pdf::WithAnnotationsDrawn(file)) {
+            CFDataRef data = CFDataCreate(nullptr, drawn->data(), (CFIndex)drawn->size());
+            CGDataProviderRef provider = CGDataProviderCreateWithCFData(data);
+            CGPDFDocumentRef doc = CGPDFDocumentCreateWithProvider(provider);
+            CGDataProviderRelease(provider);
+            CFRelease(data);
+            if (doc) return doc;
+        }
+        CFURLRef url = CFURLCreateFromFileSystemRepresentation(nullptr, reinterpret_cast<UInt8 const *>(file.c_str()),
+                                                               (CFIndex)file.native().size(), false);
+        if (!url) return nullptr;
+        CGPDFDocumentRef doc = CGPDFDocumentCreateWithURL(url);
+        CFRelease(url);
+        return doc;
     }
 
     std::shared_ptr<Picture> DecodePicture(std::span<std::uint8_t const> data)

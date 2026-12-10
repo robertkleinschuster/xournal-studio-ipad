@@ -16,6 +16,7 @@ namespace xournal::git::GitCredentials
             std::string scheme;
             std::string host;
             std::string hostAndPort; // the port only when it is not the scheme's default
+            std::string path;        // "/owner/repo" (no ".git", no trailing "/"); may be empty
         };
 
         std::string Lower(std::string text)
@@ -37,6 +38,13 @@ namespace xournal::git::GitCredentials
             size_t start = schemeEnd + 3;
             size_t end = url.find_first_of("/?#", start);
             std::string authority = url.substr(start, end == std::string::npos ? std::string::npos : end - start);
+            if (end != std::string::npos && url[end] == '/')
+            {
+                size_t pathEnd = url.find_first_of("?#", end);
+                remote.path = url.substr(end, pathEnd == std::string::npos ? std::string::npos : pathEnd - end);
+                while (remote.path.ends_with("/")) remote.path.pop_back();
+                if (remote.path.ends_with(".git")) remote.path.resize(remote.path.size() - 4);
+            }
             if (size_t at = authority.rfind('@'); at != std::string::npos)
             {
                 authority = authority.substr(at + 1);
@@ -75,12 +83,22 @@ namespace xournal::git::GitCredentials
     {
         Remote remote = Crack(url);
         std::vector<std::string> targets;
+        if (!remote.path.empty())
+        {
+            targets.push_back(RepositoryTarget(url));
+        }
         if (!userNameFromUrl.empty())
         {
             targets.push_back(std::format("git:{}://{}@{}", remote.scheme, userNameFromUrl, remote.hostAndPort));
         }
         targets.push_back(std::format("git:{}://{}", remote.scheme, remote.hostAndPort));
         return targets;
+    }
+
+    std::string RepositoryTarget(std::string const& url)
+    {
+        Remote remote = Crack(url);
+        return std::format("git:{}://{}{}", remote.scheme, remote.hostAndPort, remote.path);
     }
 
     std::string Host(std::string const& url)

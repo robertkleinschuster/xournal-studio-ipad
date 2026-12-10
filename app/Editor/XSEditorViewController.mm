@@ -149,6 +149,8 @@ static NSHashTable<XSEditorViewController *> *OpenEditors(void) {
     [nc addObserver:self selector:@selector(save) name:UIApplicationDidEnterBackgroundNotification object:nil];
     [nc addObserver:self selector:@selector(memoryWarning) name:UIApplicationDidReceiveMemoryWarningNotification object:nil];
     [nc addObserver:self selector:@selector(documentPulled:) name:XSSyncDidPullOpenDocument object:_document];
+    [nc addObserver:self selector:@selector(documentChangedOutside) name:XSDocumentChangedOutside object:_document];
+    [_document watchFile];
     [nc addObserver:self selector:@selector(defaultsChanged) name:NSUserDefaultsDidChangeNotification object:nil];
     [XSSyncCenter.shared documentOpened:_document];
     [self registerForTraitChanges:@[UITraitHorizontalSizeClass.class] withAction:@selector(applySizeClass)];
@@ -156,6 +158,10 @@ static NSHashTable<XSEditorViewController *> *OpenEditors(void) {
     [self installInput];
     [self applySizeClass];
     [self updateUndo];
+}
+
+- (void)dealloc {
+    [_document stopWatchingFile];   // the coordinator holds a watching document
 }
 
 - (void)viewWillAppear:(BOOL)animated {
@@ -177,6 +183,7 @@ static NSHashTable<XSEditorViewController *> *OpenEditors(void) {
     [XSLibrary.shared setLastPage:_currentPage of:doc.url];   // it opens here again
     [self saveThen:^{
         if (!closing) return;
+        [doc stopWatchingFile];
         [XSSyncCenter.shared documentClosed:doc];   // closed and saved: its workspace syncs
         [XSSearchIndexer.shared noteChanged:doc.url];   // and its new pages are read for the search
     }];

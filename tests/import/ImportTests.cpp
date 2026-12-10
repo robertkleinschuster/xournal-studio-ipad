@@ -22,9 +22,11 @@
 #include "xournal/import/PdfMarkupImport.h"
 #include "xournal/import/PencilKitDrawing.h"
 #include "xournal/io/DocumentFile.h"
+#include "xournal/io/Files.h"
 #include "xournal/io/Gzip.h"
 #include "xournal/model/Snapshot.h"
 #include "xournal/pdf/DocumentExport.h"
+#include "xournal/pdf/PdfAnnotations.h"
 #include "xournal/pdf/PdfAreaRenderer.h"
 #include "xournal/model/XoppFormat.h"
 #include "xournal/model/XoppImage.h"
@@ -1283,5 +1285,21 @@ mit Umlauten: äöü Ω</text>
                 WriteBytes(dir / std::format(L"page{}.png", page + 1), std::string_view(reinterpret_cast<char const*>(rendered.png.data()), rendered.png.size()));
             }
         }
+    }
+
+    // A background PDF's annotations reach Core Graphics drawn into the pages (review 2026-12-10: an earlier iPad's
+    // Markierungen were missing on screen and in the exports); a PDF without any is drawn as it is.
+    TEST(PdfAnnotations, ShownAnnotationsAreDrawnIntoThePagesLinksStay)
+    {
+        TempFolder temp;
+        auto marked = MarkedUpPdf(temp.Path());
+        auto drawn = pdf::WithAnnotationsDrawn(marked);
+        ASSERT_TRUE(drawn.has_value());
+        auto flat = temp.Path() / L"flat.pdf";
+        io::Files::WriteReplacing(flat, *drawn);
+        EXPECT_EQ(Subtypes(flat), (std::vector<std::string>{ "/Link" })); // the rest is page content now
+        EXPECT_FALSE(pdf::WithAnnotationsDrawn(flat).has_value());           // nothing left to draw in
+        EXPECT_FALSE(pdf::WithAnnotationsDrawn(marked, 100).has_value());    // too large: as it is
+        EXPECT_FALSE(pdf::WithAnnotationsDrawn(temp.Path() / L"missing.pdf").has_value());
     }
 }

@@ -107,6 +107,12 @@ namespace xournal::git
         return detail::SyncWith(root, credentials, machineName, now, ResolverFor(resolution, machineName));
     }
 
+    SyncResult Conflicts::ResolveByPulling(path const& root, Resolution resolution, CredentialProvider const& credentials,
+        std::string const& machineName, Moment now)
+    {
+        return detail::PullWith(root, credentials, now, ResolverFor(resolution, machineName));
+    }
+
     std::string Conflicts::CopyName(std::string const& gitPath, std::string const& machineName,
         std::function<bool(std::string const&)> const& taken)
     {

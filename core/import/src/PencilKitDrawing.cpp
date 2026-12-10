@@ -357,7 +357,9 @@ namespace xournal::import
                 {
                     auto const& a = points[i - 1];
                     auto const& b = points[i];
-                    auto n = static_cast<int>(std::ceil(std::hypot(b.x - a.x, b.y - a.y) / Step));
+                    // hostile coordinates (far apart, not finite) must not ask for millions of points: at most 4096
+                    double steps = std::ceil(std::hypot(b.x - a.x, b.y - a.y) / Step);
+                    auto n = std::isfinite(steps) ? static_cast<int>(std::min(steps, 4096.0)) : 0;
                     for (int k = 1; k < n; ++k)
                     {
                         double f = static_cast<double>(k) / n;
@@ -640,11 +642,12 @@ namespace xournal::import
             for (size_t i = 0; i < items.size(); ++i)
             {
                 auto& item = items[i];
+                std::set<size_t> named; // each item once, in the order first named (a payload repeating an id is no work)
                 for (size_t at = 0; at + 17 <= item.payload.size(); ++at)
                 {
                     if (item.payload[at] != '\x02') continue;
                     auto it = byId.find(item.payload.substr(at, 17));
-                    if (it != byId.end() && it->second != i) item.refs.push_back(it->second);
+                    if (it != byId.end() && it->second != i && named.insert(it->second).second) item.refs.push_back(it->second);
                 }
                 auto message = TryParse(item.payload);
                 if (!message) continue;
@@ -704,8 +707,10 @@ namespace xournal::import
             std::vector<PencilKitStroke> strokes;
             std::set<size_t> done;
             size_t unresolved = 0;
+            std::set<size_t> takenAssignments;
             auto take = [&](size_t assignment)
             {
+                if (!takenAssignments.insert(assignment).second) return; // named by more entries: once
                 std::optional<size_t> stroke, ink;
                 for (size_t r : items[assignment].refs)
                 {
@@ -764,7 +769,8 @@ namespace xournal::import
             }
             if (io::Gzip::IsGzip(data))
             {
-                auto unpacked = io::Gzip::Decompress(data);
+                constexpr size_t MaxDrawing = 256u << 20; // a drawing's archive: far below this; a bomb above
+                auto unpacked = io::Gzip::Decompress(data, MaxDrawing);
                 std::string_view body(reinterpret_cast<char const*>(unpacked.data()), unpacked.size());
                 return ReadLegacy(Message::Parse(body)); // the views into `unpacked` end with this call
             }

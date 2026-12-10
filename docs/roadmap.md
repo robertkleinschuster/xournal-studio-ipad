@@ -171,6 +171,50 @@ drag and drop, Cmd-V) and Vision's quality on real handwriting on the iPad; OCR 
   in one stroke. **Done:** holding still makes the stroke its shape (arrow, rectangle, triangle, circle, ...) when it is
   one, alone or with a shaft drawn before; else a straight line as before ([editor.md](editor.md); build 42+).
 
+## Milestone 12: the code review of 2026-12-10
+
+A review of the whole app (git sync, iPad markup, editor, the Windows app's features). Fixed (build 43+):
+
+- Git, manual mode: nothing commits or pushes behind the user any more - a changed sign-in, a conflict's answer
+  (`Conflicts::ResolveByPulling`), a retry or timer planned before auto-sync was switched off, a run joined behind
+  another all fetch or pull only. Fetch and push no longer hold the open notes; transfers time out (15 s / 60 s); a
+  rebase left by a stopped app is aborted by the next step; tokens are stored per repository; a pull over a local change
+  names the note; detached HEAD, unborn branch and missing upstream say so ([git-sync.md](git-sync.md)).
+- The background PDF's own annotations are drawn on screen and in every export ([pdf.md](pdf.md#its-own-annotations)).
+- Export sheet: one export at a time. Markup import: limits against hostile files, one import at a time, the source's
+  temporary copy removed, the kept annotations counted ([ipad-markup.md](ipad-markup.md)).
+- Notes open off the main thread; an open note notices changes by other apps and asks ([library.md](library.md));
+  an error log and iOS's crash reports kept on the device, shared on request ([library.md](library.md#error-log)).
+- Editor: see the build 42 entry above (snapping, recolor) plus the measurements gesture never while writing and no
+  thick or thin start of a pressure stroke.
+
+Left from the review (smaller, in this order):
+
+- The sync sheet reads a workspace's remote URL and sign-in on the main thread; the workspace state (status, two
+  diffs, a predicted rebase) is recomputed on every library change - cache it per HEAD and index.
+- An opened folder removed from the library while a git step runs in it; libgit2 does not coordinate its writes with
+  file providers (a workspace inside iCloud Drive).
+- `Workspace::Connect`: a failure after the first push leaves the server's commit (a retry is refused as "not empty").
+- Markup import: overlapping pictures rewrite the source PDF once per overlap round; the export holds the PDF about
+  three times in memory.
+
+## Then: what the Windows app has and the iPad not yet (review 2026-12-10)
+
+In this order:
+
+1. Search inside the open note (the Windows app's Strg+F pane, hits marked on the page).
+2. ~~A page's background changed afterwards~~ **done** (build 43, the page navigator's "Hintergrund").
+3. Back and forward after jumps (links, outline, search) and zoom presets (Ganze Seite, Seitenbreite, 100 %).
+4. Keyboard shortcuts with a hardware keyboard (the Windows app's Strg+E/G/F/C/X/V/D/0/1/2, Alt+arrows), shown in the
+   Cmd overlay.
+5. Dark PDF (the PDF's brightness inverted in dark mode, as the Windows app's DarkPdf).
+6. Protractor (Winkelmesser), square eraser, "PDF-Bereich als Bild kopieren" options (with the notes, backing, frame).
+7. Lasso across pages.
+8. Manual git: the changes to be committed, the history, restoring an older version, per-file conflict answers.
+9. App-layer tests: library naming and trash, input policy, reminders, sync backoff, the PDF export - moved into the
+   core where they can be.
+10. Localisation (English) and a VoiceOver pass over library, page navigator, task list and sync sheet.
+
 ## Then
 
 - A home-screen widget (needs a WidgetKit extension: SwiftUI, so a Swift toolchain this Mac does not have yet).

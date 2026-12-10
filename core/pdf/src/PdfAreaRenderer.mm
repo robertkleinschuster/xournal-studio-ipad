@@ -79,6 +79,14 @@ namespace xournal::pdf
     {
         CGPDFPageRef page = CGPDFDocumentGetPage(impl->document, static_cast<size_t>(pageIndex + 1));
         if (!page) throw Error(std::format("pdf pictures: no page {}", pageIndex + 1), EINVAL);
+        if (!std::isfinite(area.width) || !std::isfinite(area.height) || area.width <= 0 || area.height <= 0)
+        {
+            throw Error("pdf pictures: no area", EINVAL);
+        }
+        // At most 16 megapixels (64 MB): a huge annotation is drawn coarser instead of ending the app.
+        constexpr double MaxPixels = 16.0 * 1024 * 1024;
+        double pixels = area.width * pixelsPerPoint * area.height * pixelsPerPoint;
+        if (pixels > MaxPixels) pixelsPerPoint *= std::sqrt(MaxPixels / pixels);
         int width = std::max(1, static_cast<int>(std::ceil(area.width * pixelsPerPoint)));
         int height = std::max(1, static_cast<int>(std::ceil(area.height * pixelsPerPoint)));
         CGColorSpaceRef rgb = CGColorSpaceCreateWithName(kCGColorSpaceSRGB);
@@ -108,10 +116,14 @@ namespace xournal::pdf
         rendered.height = height;
         CFMutableDataRef png = CFDataCreateMutable(nullptr, 0);
         CGImageDestinationRef destination = CGImageDestinationCreateWithData(png, CFSTR("public.png"), 1, nullptr);
-        CGImageDestinationAddImage(destination, image, nullptr);
-        bool written = CGImageDestinationFinalize(destination);
-        CFRelease(destination);
-        CGImageRelease(image);
+        bool written = false;
+        if (destination && image)
+        {
+            CGImageDestinationAddImage(destination, image, nullptr);
+            written = CGImageDestinationFinalize(destination);
+        }
+        if (destination) CFRelease(destination);
+        if (image) CGImageRelease(image);
         if (written)
         {
             auto const* bytes = CFDataGetBytePtr(png);

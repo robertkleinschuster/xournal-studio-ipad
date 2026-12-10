@@ -88,9 +88,23 @@ namespace xournal::git::branch
             tree.get(), parent ? 1 : 0, parent ? parents : nullptr));
     }
 
+    void RequireBranch(git_repository* repo)
+    {
+        if (git_repository_head_unborn(repo) == 1)
+        {
+            Throw("In diesem Ordner gibt es noch keinen Commit.");
+        }
+        if (git_repository_head_detached(repo) == 1)
+        {
+            Throw("Dieser Ordner steht auf keinem Zweig (losgelöster HEAD). Mit git einen Zweig auschecken, dann "
+                "geht es hier weiter.");
+        }
+    }
+
     Tracking Track(git_repository* repo)
     {
         Tracking t;
+        RequireBranch(repo);
         t.head = Head(repo);
         git_reference* upstream = nullptr;
         int result = git_branch_upstream(&upstream, t.head.get());
@@ -126,7 +140,27 @@ namespace xournal::git::branch
         Object target(raw);
         git_checkout_options checkout = GIT_CHECKOUT_OPTIONS_INIT;
         checkout.checkout_strategy = GIT_CHECKOUT_SAFE;
-        Check("fast-forward checkout", git_checkout_tree(repo, target.get(), &checkout));
+        // A file changed here (or new here) that the server changed (or added) too: SAFE refuses to overwrite it -
+        // said in words, with the files, instead of libgit2's "conflicts prevent checkout".
+        std::vector<std::string> blocked;
+        checkout.notify_flags = GIT_CHECKOUT_NOTIFY_CONFLICT;
+        checkout.notify_payload = &blocked;
+        checkout.notify_cb = [](git_checkout_notify_t, char const* file, git_diff_file const*, git_diff_file const*,
+                                 git_diff_file const*, void* payload)
+        {
+            static_cast<std::vector<std::string>*>(payload)->push_back(file);
+            return 0;
+        };
+        int result = git_checkout_tree(repo, target.get(), &checkout);
+        if (result == GIT_ECONFLICT && !blocked.empty())
+        {
+            std::string files;
+            for (size_t i = 0; i < blocked.size() && i < 3; ++i) files += (i ? ", " : "") + blocked[i];
+            if (blocked.size() > 3) files += std::format(" und {} weitere", blocked.size() - 3);
+            Throw(std::format("Holen geht nicht: {} wurde hier geändert und auf dem Server auch. Zuerst committen "
+                "(oder die Änderung verwerfen), dann holen - oder synchronisieren.", files));
+        }
+        Check("fast-forward checkout", result);
         git_reference* moved = nullptr;
         Check("fast-forward", git_reference_set_target(&moved, t.head.get(), &t.remote, "merge: Fast-forward"));
         Reference owned(moved);

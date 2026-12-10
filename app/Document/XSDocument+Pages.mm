@@ -5,6 +5,7 @@
 
 #import "XSSyncCenter.h"
 
+#include "xournal/base/Text.h"
 #include "xournal/io/DocumentFile.h"
 #include "xournal/model/CopyPages.h"
 #include "xournal/model/PageEdits.h"
@@ -56,6 +57,30 @@ using namespace xournal;
     if (model < 0 || model >= self.pageCount) return;
     auto page = kind == XSNewPageSameRuling ? PageEdits::RulingCopy(*_doc, (int)model) : PageEdits::BlankPage(*_doc, (int)model);
     [self insertNew:page at:index];
+}
+
+- (NSString *)paperOfPage:(NSInteger)index {
+    if (index < 0 || index >= self.pageCount) return nil;
+    XoppPage &page = [self xoppPage:index];
+    if (page.IsPdf() || page.IsImageBackground()) return nil;
+    return [NSString stringWithUTF8String:ToUtf8(page.Background().AttributeOr(L"style", L"plain")).c_str()];
+}
+
+- (BOOL)setPaper:(NSString *)style ofPage:(NSInteger)index {
+    NSString *old = [self paperOfPage:index];
+    if (!old || [old isEqualToString:style]) return NO;
+    XoppPage &page = [self xoppPage:index];
+    page.Background().SetAttribute(L"style", FromUtf8(style.UTF8String));
+    __weak XSDocument *weakSelf = self;
+    uint64_t pageID = _slots[(size_t)index]->id;
+    [self.undoManager registerUndoWithTarget:self handler:^(XSDocument *target) {
+        XSDocument *s = weakSelf;
+        NSInteger now = [s indexOfPageID:pageID];
+        if (now != NSNotFound) [s setPaper:old ofPage:now];
+    }];
+    [self.undoManager setActionName:@"Hintergrund"];
+    [self pageChanged:index rect:CGRectMake(0, 0, page.Width(), page.Height()) added:NO];
+    return YES;
 }
 
 - (void)insertPDFPage:(NSInteger)pdfPage at:(NSInteger)index {

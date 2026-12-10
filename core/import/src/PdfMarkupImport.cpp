@@ -121,8 +121,9 @@ namespace xournal::import
             if (!dict.isDictionary() || !dict.getKey("/BBox").isRectangle() || !annotation.getKey("/Rect").isRectangle()) return false;
             auto box = dict.getKey("/BBox").getArrayAsRectangle();
             auto rect = RectOf(annotation);
+            auto sane = [](double v) { return std::isfinite(v) && std::abs(v) < 1e6; };
             return box.urx != box.llx && box.ury != box.lly && rect.urx != rect.llx && rect.ury != rect.lly &&
-                   std::isfinite(rect.llx) && std::abs(rect.llx) < 1e6 && std::abs(rect.lly) < 1e6;
+                   sane(rect.llx) && sane(rect.lly) && sane(rect.urx) && sane(rect.ury);
         }
 
         bool IsMarkup(QPDFObjectHandle a)
@@ -161,31 +162,39 @@ namespace xournal::import
         // Xournal and as the export writes it) within `widthTolerance` or 10 %. The dense control points PencilKit stores (the
         // export writes one every 0.8 pt) come back as the corners they were. Idempotent: the points kept were the farthest
         // ones, so a second pass keeps them again.
-        void Simplify(std::vector<Vertex> const& v, size_t first, size_t last, double positionTolerance, double widthTolerance,
+        void Simplify(std::vector<Vertex> const& v, size_t from, size_t to, double positionTolerance, double widthTolerance,
                       std::vector<bool>& keep)
         {
-            if (last <= first + 1) return;
-            auto const& a = v[first];
-            auto const& b = v[last];
-            double dx = b.p.x - a.p.x, dy = b.p.y - a.p.y, length2 = dx * dx + dy * dy;
-            double worst = 0;
-            size_t at = first;
-            for (size_t i = first + 1; i < last; ++i)
+            // a stack of spans, not recursion: a crafted stroke splitting next to an end every time would need as many
+            // stack frames as points
+            std::vector<std::pair<size_t, size_t>> spans{ { from, to } };
+            while (!spans.empty())
             {
-                double t = length2 > 0 ? std::clamp(((v[i].p.x - a.p.x) * dx + (v[i].p.y - a.p.y) * dy) / length2, 0.0, 1.0) : 0;
-                double distance = std::hypot(v[i].p.x - (a.p.x + t * dx), v[i].p.y - (a.p.y + t * dy));
-                double widthError = std::abs(v[i].width - a.width) / std::max(widthTolerance, 0.1 * a.width);
-                double error = std::max(distance / positionTolerance, widthError);
-                if (error > worst)
+                auto [first, last] = spans.back();
+                spans.pop_back();
+                if (last <= first + 1) continue;
+                auto const& a = v[first];
+                auto const& b = v[last];
+                double dx = b.p.x - a.p.x, dy = b.p.y - a.p.y, length2 = dx * dx + dy * dy;
+                double worst = 0;
+                size_t at = first;
+                for (size_t i = first + 1; i < last; ++i)
                 {
-                    worst = error;
-                    at = i;
+                    double t = length2 > 0 ? std::clamp(((v[i].p.x - a.p.x) * dx + (v[i].p.y - a.p.y) * dy) / length2, 0.0, 1.0) : 0;
+                    double distance = std::hypot(v[i].p.x - (a.p.x + t * dx), v[i].p.y - (a.p.y + t * dy));
+                    double widthError = std::abs(v[i].width - a.width) / std::max(widthTolerance, 0.1 * a.width);
+                    double error = std::max(distance / positionTolerance, widthError);
+                    if (error > worst)
+                    {
+                        worst = error;
+                        at = i;
+                    }
                 }
+                if (worst <= 1) continue;
+                keep[at] = true;
+                spans.push_back({ at, last });
+                spans.push_back({ first, at });
             }
-            if (worst <= 1) return;
-            keep[at] = true;
-            Simplify(v, first, at, positionTolerance, widthTolerance, keep);
-            Simplify(v, at, last, positionTolerance, widthTolerance, keep);
         }
 
         XmlElementPtr StrokeElement(PencilKitStroke const& stroke, PageFrame const& frame, AppleMarkup const& markup)
@@ -343,7 +352,7 @@ namespace xournal::import
                     picture = true;
                     return Taken::Removed;
                 }
-                catch (Error const&)
+                catch (std::exception const&) // damaged data of any kind (length_error, bad_alloc too): the picture
                 {
                     LogException("import: drawing of an ink annotation; taken as a picture");
                 }
@@ -533,7 +542,16 @@ namespace xournal::import
             pdf::PdfAreaRenderer renderer(pdf); // its document goes after this group
             for (auto* picture : pictures)
             {
-                auto rendered = renderer.Render(picture->page, picture->area, pixelsPerPoint);
+                pdf::RenderedArea rendered;
+                try
+                {
+                    rendered = renderer.Render(picture->page, picture->area, pixelsPerPoint);
+                }
+                catch (std::exception const&) // this picture only: left out (CreateDocument drops an empty image)
+                {
+                    LogException("import: a picture could not be rendered; left out");
+                    continue;
+                }
                 auto image = XoppImage::Create(picture->area, rendered.png, rendered.width, rendered.height);
                 for (auto const& attribute : image->Attributes()) picture->element->SetAttribute(attribute.name, attribute.value);
                 picture->element->SetValue(image->Value());

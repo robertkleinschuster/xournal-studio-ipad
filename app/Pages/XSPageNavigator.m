@@ -264,8 +264,28 @@
         UIAction *del = [UIAction actionWithTitle:@"Seite löschen" image:[UIImage systemImageNamed:@"trash"] identifier:nil
                                           handler:^(UIAction *a) { [weakSelf deletePage:index]; }];
         del.attributes = UIMenuElementAttributesDestructive | (s->_document.pageCount <= 1 ? UIMenuElementAttributesDisabled : 0);
-        return [UIMenu menuWithChildren:@[before, after, del]];
+        UIMenu *paper = [s paperMenuOf:index];
+        return [UIMenu menuWithChildren:paper ? @[before, after, paper, del] : @[before, after, del]];
     }];
+}
+
+/// "Hintergrund": the page's paper (Leer, Kariert, Liniert, Gepunktet), as the Windows app's Seite -> Hintergrund;
+/// nil for a PDF or picture page.
+- (UIMenu *)paperMenuOf:(NSInteger)index {
+    XSDocument *doc = _document;
+    NSString *now = [doc paperOfPage:index];
+    if (!now) return nil;
+    NSMutableArray *options = [NSMutableArray new];
+    for (NSArray *p in @[@[@"Leer", @"plain"], @[@"Kariert", @"graph"], @[@"Liniert", @"ruled"], @[@"Gepunktet", @"dotted"]]) {
+        NSString *style = p[1];
+        UIAction *a = [UIAction actionWithTitle:p[0] image:nil identifier:nil handler:^(UIAction *x) {
+            [doc setPaper:style ofPage:index];
+        }];
+        a.state = [now isEqualToString:style] ? UIMenuElementStateOn : UIMenuElementStateOff;
+        [options addObject:a];
+    }
+    return [UIMenu menuWithTitle:@"Hintergrund" image:[UIImage systemImageNamed:@"squareshape.split.3x3"] identifier:nil
+                         options:0 children:options];
 }
 
 #pragma mark - Moving pages by dragging

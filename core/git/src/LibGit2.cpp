@@ -3,12 +3,24 @@
 #include "xournal/base/Log.h"
 
 #include <format>
+#include <mutex>
 
 namespace xournal::git::git2
 {
+    // A transfer never hangs: a server that does not answer within these is offline (open notes wait for a pull,
+    // so a stalled connection must end - docs/git-sync.md).
+    constexpr int ConnectTimeoutMs = 15'000;
+    constexpr int ServerTimeoutMs = 60'000; // no byte read or written for a minute
+
     Library::Library()
     {
         Check("libgit2_init", git_libgit2_init());
+        static std::once_flag timeouts;
+        std::call_once(timeouts, []
+        {
+            git_libgit2_opts(GIT_OPT_SET_SERVER_CONNECT_TIMEOUT, ConnectTimeoutMs);
+            git_libgit2_opts(GIT_OPT_SET_SERVER_TIMEOUT, ServerTimeoutMs);
+        });
     }
 
     Library::~Library()

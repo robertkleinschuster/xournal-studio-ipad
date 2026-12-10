@@ -6,6 +6,8 @@
 @interface XSEditorViewController (Sync)
 /// XSSyncDidPullOpenDocument for this editor's note.
 - (void)documentPulled:(NSNotification *)notification;
+/// XSDocumentChangedOutside: another app or device wrote the note while it is open.
+- (void)documentChangedOutside;
 /// The bar's "Mehr" menu item: "Änderungen verwerfen …" while the note lies in a synchronised folder.
 - (UIMenuElement *)discardMenuElement;
 @end

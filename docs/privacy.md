@@ -12,6 +12,9 @@ Xournal Studio sammelt keine Daten. Es gibt kein Benutzerkonto, keine Werbung, k
 - **Scannen** mit der Kamera erzeugt eine PDF-Datei in der Mediathek; Bilder verlassen das Gerät nicht.
 - **Erinnerungen** an fällige Aufgaben sind Mitteilungen, die das Gerät selbst plant; nichts wird dafür übertragen.
 - **Teilen und Exportieren** (PDF, Teilen-Menü) geschieht nur, wenn du es auslöst, und nur an das Ziel, das du wählst.
+- **Fehlerprotokoll:** Fehler der App und Absturzberichte, die iOS der App übergibt, werden auf dem Gerät gespeichert
+  (ohne Inhalte deiner Notizen; Datei- und Ordnernamen können vorkommen). Sie verlassen das Gerät nur, wenn du
+  „Fehlerprotokoll teilen …“ wählst, und nur an das Ziel, das du wählst.
 
 **TestFlight:** Wenn du eine Testversion über TestFlight verwendest, sendet Apple Absturzberichte und das Feedback,
 das du in TestFlight abschickst, an den Entwickler; welche Daten Apple dabei verarbeitet, regelt Apples

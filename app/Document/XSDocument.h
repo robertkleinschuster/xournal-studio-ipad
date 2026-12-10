@@ -17,6 +17,9 @@ extern NSString *const XSPageKey, *const XSRectKey, *const XSAddedKey;
 /// Posted on the main thread when pages were inserted, removed or moved (the editor lays them out again). userInfo:
 /// XSPageKey - the page to show (the one inserted, moved, or the one after a removed page).
 extern NSNotificationName const XSDocumentPagesDidChange;
+/// Posted on the main thread when another app or device changed the note's file while it is open (-watchFile: the
+/// Files app, iCloud Drive, another app's folder); this app's own saves never post it.
+extern NSNotificationName const XSDocumentChangedOutside;
 
 /// What a new page shows (the page navigator's "Seite einfügen").
 typedef NS_ENUM(NSInteger, XSNewPage) {
@@ -24,10 +27,18 @@ typedef NS_ENUM(NSInteger, XSNewPage) {
     XSNewPageSameRuling,   // the model page's background exactly (also a PDF page or a picture)
 };
 
-@interface XSDocument : NSObject
+@interface XSDocument : NSObject <NSFilePresenter>
 
 /// Opens a .xopp (gzip or plain XML). Fails with the core's message.
 + (nullable instancetype)openURL:(NSURL *)url error:(NSError **)error;
+/// The open note watches its file (NSFilePresenter): changes by others post XSDocumentChangedOutside, a move by
+/// another app follows (url). The editor watches while it shows the note; -stopWatchingFile before letting it go (the
+/// coordinator holds a watching document).
+- (void)watchFile;
+- (void)stopWatchingFile;
+/// The same off the main thread (reading, a download from iCloud, drawing a PDF's annotations in take their time; the
+/// UI must not freeze): `done` on the main thread.
++ (void)openURL:(NSURL *)url done:(void (^)(XSDocument *_Nullable document, NSError *_Nullable error))done;
 /// Writes a new note with one graph page (A4) at url (which must not exist).
 + (BOOL)createNoteAt:(NSURL *)url error:(NSError **)error;
 /// Writes a new note for the PDF at pdf (a page per PDF page, its size), referring to it by its name next to url.
@@ -68,6 +79,9 @@ typedef NS_ENUM(NSInteger, XSNewPage) {
 - (void)holdForSync:(void (^)(void))ready;
 /// The sync ended without touching this note (or the user keeps their version): what waited is saved now.
 - (void)releaseSyncHold;
+/// Holds the saves as -holdForSync: does, without saving first (the file on disk is someone else's version the user
+/// has not decided about yet); -releaseSyncHold ends it.
+- (void)holdSaves;
 /// The sync changed the file and the file wins (the note is opened again from it): nothing of this object is written
 /// any more.
 - (void)abandonChangesForSync;
@@ -82,6 +96,12 @@ typedef NS_ENUM(NSInteger, XSNewPage) {
 @interface XSDocument (Pages)
 /// Inserts a new page so that it becomes page `index`, made like page `model`.
 - (void)insertPage:(XSNewPage)kind like:(NSInteger)model at:(NSInteger)index;
+/// The paper of a page with a solid background - upstream's style "plain", "graph", "ruled", "dotted", ... - nil for a
+/// PDF or picture page.
+- (nullable NSString *)paperOfPage:(NSInteger)index;
+/// "Hintergrund": the page's paper style (as the Windows app's Seite -> Hintergrund: only the style attribute; color and
+/// ruling parameters stay). One undo step; NO for a PDF or picture page.
+- (BOOL)setPaper:(NSString *)style ofPage:(NSInteger)index;
 /// Inserts a page showing page `pdfPage` (0-based) of the background PDF, its size.
 - (void)insertPDFPage:(NSInteger)pdfPage at:(NSInteger)index;
 /// Inserts pages of another PDF or note (`source`: .pdf or .xopp; `pages`: 0-based, in that order) so that the first

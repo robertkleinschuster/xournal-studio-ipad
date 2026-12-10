@@ -35,6 +35,10 @@ namespace xournal::git::rebase
     /// thrown as SyncConflict).
     void OntoUpstream(git_repository* repo, branch::Tracking const& t, git_signature const* signature, Resolver const& resolver);
 
+    /// A rebase left behind (the app killed in the middle of one: HEAD detached, the server's files in the working
+    /// tree) is aborted, so the branch and the user's files are as before it; a step starts with this. Nothing else.
+    void RecoverInterrupted(git_repository* repo);
+
     /// The files a rebase onto the upstream branch would conflict on, over all its steps (in memory; nothing is
     /// changed). Empty when there is nothing to rebase (not both ahead and behind).
     std::vector<std::string> PredictConflicts(git_repository* repo, branch::Tracking const& t);

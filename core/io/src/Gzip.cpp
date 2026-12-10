@@ -35,7 +35,7 @@ namespace xournal::io::Gzip
         return data.size() >= 2 && data[0] == 0x1F && data[1] == 0x8B;
     }
 
-    std::vector<std::uint8_t> Decompress(std::span<std::uint8_t const> data)
+    std::vector<std::uint8_t> Decompress(std::span<std::uint8_t const> data, size_t limit)
     {
         z_stream stream{};
         int code = inflateInit2(&stream, GzipWindowBits);
@@ -49,6 +49,11 @@ namespace xournal::io::Gzip
         for (;;)
         {
             size_t used = output.size();
+            if (used > limit)
+            {
+                inflateEnd(&stream);
+                ThrowInvalidData(std::format("gzip: unpacks to more than {} bytes", limit));
+            }
             output.resize(used + Chunk);
             stream.next_out = output.data() + used;
             stream.avail_out = static_cast<uInt>(Chunk);

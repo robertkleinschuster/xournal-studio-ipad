@@ -200,7 +200,9 @@ static NSArray<NSString *> *Paths(std::vector<std::filesystem::path> const &list
 
 + (XSSyncOutcome *)fetch:(NSString *)root error:(NSError **)error {
     return [self step:root error:error work:^git::SyncResult {
-        git::GitSync::Fetch(Utf8(root), git::GitCredentials::FromKeychain());
+        if (!git::GitSync::Fetch(Utf8(root), git::GitCredentials::FromKeychain())) {
+            throw git::SyncError("Dieser Ordner hat keinen Upstream-Zweig: es gibt nichts abzurufen.", git::Failure::Other, 0, true);
+        }
         return {};
     }];
 }
@@ -224,11 +226,14 @@ static NSArray<NSString *> *Paths(std::vector<std::filesystem::path> const &list
     }
 }
 
-+ (XSSyncOutcome *)resolve:(NSString *)root with:(XSResolution)resolution machine:(NSString *)machine error:(NSError **)error {
++ (XSSyncOutcome *)resolve:(NSString *)root with:(XSResolution)resolution pushing:(BOOL)pushing
+                   machine:(NSString *)machine error:(NSError **)error {
     git::Resolution r = resolution == XSResolutionTakeServer ? git::Resolution::TakeServer
                       : resolution == XSResolutionKeepMine ? git::Resolution::KeepMine : git::Resolution::KeepBoth;
     try {
-        auto result = git::Conflicts::Resolve(Utf8(root), r, git::GitCredentials::FromKeychain(), Utf8(machine), git::Moment::Now());
+        auto result = pushing ? git::Conflicts::Resolve(Utf8(root), r, git::GitCredentials::FromKeychain(), Utf8(machine), git::Moment::Now())
+                              : git::Conflicts::ResolveByPulling(Utf8(root), r, git::GitCredentials::FromKeychain(), Utf8(machine),
+                                                                 git::Moment::Now());
         return [[XSSyncOutcome alloc] initWithResult:result];
     } catch (std::exception const &e) {
         if (error) *error = ErrorFrom(e, root);

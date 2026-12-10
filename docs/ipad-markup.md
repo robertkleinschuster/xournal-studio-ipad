@@ -28,7 +28,15 @@ in the folder shown, then the note opens. Handwriting (PencilKit in `/AAPL:AKExt
 pen and highlighter strokes, text boxes (`/FreeText`) texts, everything else that shows something (pasted screenshots,
 stamps, signatures) pictures of its appearance; elements this app or the Windows app exported come back as they were
 (`/XournalStudio`). Links, form fields and annotations without appearance stay in the PDF. Explicit only - opening a
-PDF stays as it is; the source is never changed.
+PDF stays as it is; the source is never changed. The summary names what came over and how many annotations stayed in
+the PDF.
+
+Limits against damaged or hostile files (review 2026-12-10; each fails only its own part, never the app): a picture is
+rendered with at most 16 megapixels (coarser beyond); a drawing's archive unpacks to at most 256 MB; a stroke clipped
+by an eraser gains at most 4096 points per segment; a PaperKit document names each item once; stroke simplification
+runs without recursion; any failure reading a drawing takes the annotation as a picture, and a picture that cannot be
+rendered is left out. Imports run one after another on their own queue: each picks its free names when it starts
+(two imports of the same PDF never collide) and a failed one removes only its own files.
 
 ## Export ("Für iPad (bearbeitbares PDF)", the export sheet)
 
@@ -40,8 +48,9 @@ Elements without an iPad counterpart are left out, never drawn in as something u
 first ("Nicht alles hat ein iPad-Gegenstück").
 
 Differences from the Windows export, both only in how the PDF is drawn, not in what the annotations hold: the background
-PDF's page is drawn by Core Graphics (as the app's PDF export does; Windows copies it with qpdf), and texts are laid out
-by Core Text.
+PDF's page is drawn by Core Graphics (as the app's PDF export does; Windows copies it with qpdf) - with the PDF's own
+annotations drawn into it first ([pdf.md](pdf.md#its-own-annotations)) - and texts are laid out by Core Text. The sheet
+starts one export at a time (taps while one runs, or while the iPad check reads the note, do nothing).
 
 ## Checked
 
