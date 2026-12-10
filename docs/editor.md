@@ -82,6 +82,11 @@ same drag never reaches the file. Pieces go to the end of the top layer, where t
 Windows app does the same). Strokes the app shows from the file without editing them (filled, dashed, damaged) are
 never erased. "Ganze Striche" removes every ink stroke the circle touches.
 
+**Quadratischer Radierer** (an option in the eraser's menu, as the Windows app has it): the eraser is a square of the
+same size, aligned with the page, drawn as a square outline. It cuts exactly at the square's sides, grown by half the
+segment's width (core `StrokeCut::InsideSquare`, Liang-Barsky clipping; `EraserShape::Square`, tested), and reaches
+into its corners; "Ganze Striche" with it removes the strokes the square touches.
+
 ## Lasso selection
 
 Xournal++'s rule: a stroke is selected when all its points are inside the lasso, a text or picture when its whole area
@@ -97,7 +102,8 @@ its layer stays until the tiles show it again (no flicker).
 
 ## Shapes and straightening
 
-Shapes are previewed while dragging and written as one ordinary stroke without pressure (a rectangle closed in five
+Shapes are previewed while dragging and written as one ordinary stroke without pressure, as wide as average
+handwriting of the same width step (`InkWidth::EvenWidth`; a rectangle closed in five
 points, an ellipse in 73, an arrow as line and head in one polyline whose head grows with the width - core
 `ShapeOutline`). Holding the Pencil still for half a second while writing ("Halten macht Linien, Pfeile und Formen"):
 
@@ -113,7 +119,7 @@ points, an ellipse in 73, an arrow as line and head in one polyline whose head g
 
 An option of the Stift (off by default, as in Xournal++, where the shape recognizer is a pen option too): when the
 Pencil lifts, a stroke drawn as a **line, rectangle, triangle, quadrilateral, circle, ellipse or arrow** becomes that
-shape, drawn clean and written as the shape tools write theirs - one pen stroke of the pen's width, without pressure (a
+shape, drawn clean and written as the shape tools write theirs - one pen stroke without pressure, as wide as average writing (a
 rectangle or polygon closed, a circle or ellipse in 73 points, an arrow as shaft and head in one polyline). Anything
 else stays as written. **Undo brings the stroke back as drawn** in one step ("Rückgängig: Formerkennung"); a second undo
 takes it away. Shapes can also be drawn in **several strokes** - four lines one by one, a triangle in three, a shaft
@@ -194,7 +200,10 @@ are released).
 
 ## Recoloring a selection
 
-The selection's bar has **Farbe** (the palette symbol): the pen's six colors. The selected strokes take the color
+The palette shows the pen's six colors with the lasso too (none marked: they are actions); a tap recolors the
+selection, without one a toast says to select first (TestFlight feedback "Farbänderung funktioniert nicht": the
+palette had no colors with the lasso). The selection's bar has **Farbe** (the palette symbol) with the same colors.
+The selected strokes take the color
 (core `PageEditor::Recolor`, tested), as the Windows app's "Farbe der ausgewählten Striche": each stroke keeps its
 element - widths, unknown attributes - and its place in the drawing order; only `color` changes; a highlighter keeps
 its transparency; texts and pictures keep their colors. The strokes change in place (same ids; a placement step like a
@@ -220,6 +229,10 @@ options of Stift, Bleistift and Textmarker (tap the tool again), both on by defa
 A straightened line snaps while it follows the Pencil, so it is shown where it will be written; a freehand stroke
 snaps when the Pencil lifts. Not along the ruler (already exact) and not for recognized shapes (drawn clean).
 
+The **Formen** tool's line and arrow snap the same way while dragged (feedback "Einrastfunktion bei 90 und 0 Grad und
+snapping": its arrows came out slightly tilted, their ends apart): the same two switches, also in its menu (the tool
+tapped again). Rectangles and ellipses are axis-aligned already.
+
 ## Rectangle selection, laser pointer, ruler
 
 As the Windows app has them:
@@ -236,3 +249,26 @@ As the Windows app has them:
   pencil or highlighter stroke that starts within about 22 points of a long edge follows that edge exactly (every
   sample projected onto it: `XSInkCanvas constrain`); the Pencil writes through the ruler (its touches go on to the
   editor), fingers on it move it instead of scrolling (`XSRuler`). The ruler is not part of the note.
+
+- **Winkelmesser** (in the ruler button's menu): a translucent circle, initially 12 cm of the page at the current
+  zoom. One finger moves it; two fingers resize it (diameter 4–30 cm) and turn it (snapping to every 15° within 3°,
+  with the angle shown). The rim has ticks every 5°, labels every 30° and a center cross. A stroke starting within
+  about 12 screen points of the rim follows the circle exactly, without shape recognition, hold-to-straighten or
+  stroke snapping (`XSProtractor`, `XSInkCanvas constrain`). The Pencil writes through it. Lineal and Winkelmesser
+  are exclusive; choosing the shown one again puts it away. Neither is part of the note.
+
+## Moving through the note (Zurück / Vorwärts, Zoom, keyboard)
+
+As the Windows app's viewer (`XSEditorViewController+Navigation`, core `ViewHistory`, tested): a link followed, an
+outline entry, a page chosen in the navigator, "Gehe zu Seite …", a search hit and a task's page are **jumps** - the
+place the view left is remembered (at most 100), **Zurück** returns there and **Vorwärts** goes again; a new jump forgets
+the forward places, scrolling is no jump. After a jump a capsule "Zurück zu Seite n" shows for six seconds; Zurück,
+Vorwärts, Gehe zu Seite and the zoom presets are also in the Mehr menu.
+
+**Zoom presets:** Seitenbreite (the layout's width), Ganze Seite (the page in sight whole), Originalgröße (a page point
+on a screen point). Pinching goes below the width too (down to 40 %, the pages centred), up to 600 %.
+
+**Keyboard** (a hardware keyboard; hold Cmd to see them): Cmd+Z / Shift+Cmd+Z undo and redo, Cmd+F search, Cmd+G Gehe
+zu Seite, Cmd+[ / Cmd+] and Alt+←/→ Zurück / Vorwärts, Cmd+0 Ganze Seite, Cmd+1 Originalgröße, Cmd+2 Seitenbreite,
+Cmd+Plus / Cmd+Minus zoom, Cmd+B Seitenübersicht, Cmd+E Teilen und exportieren, Bild↑/Bild↓ pages; with a selection
+Cmd+C / Cmd+X / Cmd+V, Cmd+D duplicate, Delete, Esc puts it down. The Windows app's Strg is Cmd here.

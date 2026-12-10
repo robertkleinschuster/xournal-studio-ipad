@@ -87,4 +87,22 @@ namespace xournal::tests
         EXPECT_FALSE(StrokeCut::Erase(*Xml(R"(<stroke width="1">0 0 10 0 5</stroke>)"), { { 5, 0 } }, 3));
         EXPECT_FALSE(StrokeCut::Erase(*Xml(R"(<stroke width="1">0 0 10 x</stroke>)"), { { 5, 0 } }, 3));
     }
+
+    // The square eraser (Xournal++'s, the Windows app's "Quadratischer Radierer"): a diagonal stroke through the corner
+    // region the circle would not reach stays, the square cuts along its sides.
+    TEST(StrokeCut, TheSquareCutsAtItsSidesAndReachesIntoItsCorners)
+    {
+        auto line = Xml(R"(<stroke tool="pen" color="#000000ff" width="2">0 0 40 0</stroke>)");
+        auto pieces = StrokeCut::Erase(*line, { { 20, 0 } }, 3, StrokeCut::EraserShape::Square);
+        ASSERT_TRUE(pieces);
+        ASSERT_EQ(2u, pieces->size());
+        EXPECT_EQ(L"0 0 16 0", (*pieces)[0]->Value());   // the square's side at 17, grown by half the width
+        EXPECT_EQ(L"24 0 40 0", (*pieces)[1]->Value());
+        // a point 3.5 right and 3.5 down of the centre: outside a circle of 3 + 0.5, inside the square's corner
+        auto corner = Xml(R"(<stroke tool="pen" color="#000000ff" width="1">23.4 3.4 23.4 13.4</stroke>)");
+        EXPECT_FALSE(StrokeCut::Erase(*corner, { { 20, 0 } }, 3));
+        EXPECT_TRUE(StrokeCut::Erase(*corner, { { 20, 0 } }, 3, StrokeCut::EraserShape::Square));
+        auto dot = Xml(R"(<stroke tool="pen" color="#000000ff" width="1">23.2 3.2</stroke>)");
+        EXPECT_TRUE(StrokeCut::Erase(*dot, { { 20, 0 } }, 3, StrokeCut::EraserShape::Square)->empty());
+    }
 }

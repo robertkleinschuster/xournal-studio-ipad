@@ -116,7 +116,7 @@ static const CGFloat kSidebarWidth = 210;
 @implementation XSEditorViewController (PagesNavigatorDelegate)
 
 - (void)navigator:(XSPageNavigator *)navigator goToPage:(NSInteger)index {
-    [self goToPage:index animated:YES];
+    [self jumpToPage:index];
     if (navigator.navigationController.presentingViewController == self && ![self regular]) {
         [self dismissViewControllerAnimated:YES completion:nil];
     }

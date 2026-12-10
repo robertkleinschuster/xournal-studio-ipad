@@ -25,13 +25,14 @@
     UIBarButtonItem *pages = [self item:@"rectangle.portrait.on.rectangle.portrait" title:@"Seitenübersicht" action:@selector(showNavigator)];
     UIBarButtonItem *full = [self item:@"arrow.up.left.and.arrow.down.right" title:@"Vollbild" action:@selector(toggleFullScreen)];
     UIBarButtonItem *more = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"ellipsis.circle"]
-                                                              menu:[UIMenu menuWithChildren:[[self taskMenuElements]
+                                                              menu:[UIMenu menuWithChildren:[[@[[self viewMenu]] arrayByAddingObjectsFromArray:[self taskMenuElements]]
                                                                     arrayByAddingObject:[self discardMenuElement]]]];
     more.title = @"Mehr";
     more.accessibilityLabel = @"Mehr";
     UIBarButtonItem *outline = [self outlineItem];   // the background PDF's table of contents (+Pdf)
+    UIBarButtonItem *search = [self item:@"magnifyingglass" title:@"In Notiz suchen" action:@selector(showNoteSearch:)];
     self.navigationItem.leftItemsSupplementBackButton = YES;
-    self.navigationItem.leftBarButtonItems = outline ? @[full, outline] : @[full];
+    self.navigationItem.leftBarButtonItems = outline ? @[full, search, outline] : @[full, search];
     if (![self fullEditor]) {
         // compact width: the viewer, or light editing (its palette has undo and redo)
         UIBarButtonItem *edit;
@@ -59,9 +60,18 @@
     UIBarButtonItem *plus = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"plus"] menu:add];
     plus.title = @"Einfügen";
     plus.accessibilityLabel = @"Einfügen";
-    UIBarButtonItem *ruler = [self item:@"ruler" title:@"Lineal" action:@selector(toggleRuler)];
-    ruler.selected = self.rulerShown;
-    ruler.accessibilityValue = self.rulerShown ? @"Ein" : @"Aus";
+    UIAction *lineal = [UIAction actionWithTitle:@"Lineal" image:nil identifier:nil
+                                       handler:^(UIAction *a) { [weakSelf toggleRuler]; }];
+    lineal.state = self.rulerShown ? UIMenuElementStateOn : UIMenuElementStateOff;
+    UIAction *protractor = [UIAction actionWithTitle:@"Winkelmesser" image:nil identifier:nil
+                                           handler:^(UIAction *a) { [weakSelf toggleProtractor]; }];
+    protractor.state = self.protractorShown ? UIMenuElementStateOn : UIMenuElementStateOff;
+    UIBarButtonItem *ruler = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"ruler"]
+                                                            menu:[UIMenu menuWithChildren:@[lineal, protractor]]];
+    ruler.title = @"Lineal / Winkelmesser";
+    ruler.accessibilityLabel = ruler.title;
+    ruler.selected = self.rulerShown || self.protractorShown;
+    ruler.accessibilityValue = self.rulerShown ? @"Lineal" : self.protractorShown ? @"Winkelmesser" : @"Aus";
     self.navigationItem.rightBarButtonItems = @[more, share, pages, plus, ruler, _redo, _undo];
 }
 

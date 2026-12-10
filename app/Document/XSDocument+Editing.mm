@@ -92,8 +92,9 @@ static Selection SelectionOf(PagePlacement const &p) {
 #pragma mark - Eraser
 
 - (void)eraseAlong:(std::vector<xournal::Point> const &)centers radius:(double)radius wholeStrokes:(BOOL)whole
-            onPage:(NSInteger)index drag:(EraseDrag &)drag {
-    xournal::Rect changed = [self editorOfPage:index].Erase(centers, radius, whole, drag);
+            square:(BOOL)square onPage:(NSInteger)index drag:(EraseDrag &)drag {
+    xournal::Rect changed = [self editorOfPage:index].Erase(centers, radius, whole, drag,
+        square ? xournal::StrokeCut::EraserShape::Square : xournal::StrokeCut::EraserShape::Circle);
     if (changed.width > 0) [self pageChanged:index rect:XSCGRect(changed) added:NO];
 }
 

@@ -62,7 +62,8 @@
     XSInterval measured = XSIntervalBegin(XSMetricErase);
     NSInteger index = _page.currentIndex;
     if (index == NSNotFound) return;
-    [host.document eraseAlong:centers radius:[self radius] wholeStrokes:host.settings.wholeStrokeEraser onPage:index drag:_drag];
+    [host.document eraseAlong:centers radius:[self radius] wholeStrokes:host.settings.wholeStrokeEraser
+                       square:host.settings.squareEraser onPage:index drag:_drag];
     XSIntervalEnd(measured);
 }
 
@@ -78,7 +79,9 @@
     }
     _ring.lineWidth = 1 / MAX(0.01, _host.zoomScale);
     _ring.contentsScale = _page.traitCollection.displayScale * _host.zoomScale;
-    _ring.path = [UIBezierPath bezierPathWithOvalInRect:CGRectMake(-r, -r, 2 * r, 2 * r)].CGPath;
+    CGRect outline = CGRectMake(-r, -r, 2 * r, 2 * r);
+    _ring.path = (_host.settings.squareEraser ? [UIBezierPath bezierPathWithRect:outline]
+                                              : [UIBezierPath bezierPathWithOvalInRect:outline]).CGPath;
     _ring.position = CGPointMake(p.x * unit, p.y * unit);
 }
 

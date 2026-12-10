@@ -10,6 +10,7 @@
 // as their elements at the end of the top layer, in drawing order - where they are drawn on screen too.
 
 #include "xournal/model/InkStore.h"
+#include "xournal/model/StrokeCut.h"
 #include "xournal/model/XoppPage.h"
 
 #include <functional>
@@ -91,7 +92,8 @@ namespace xournal
 
         /// The eraser at `centers` (one input event's way, page units): exact - the strokes are cut at the circles - or
         /// whole strokes. Recorded in `drag`; returns the area that changed (empty: nothing).
-        Rect Erase(std::vector<Point> const& centers, double radius, bool wholeStrokes, EraseDrag& drag);
+        Rect Erase(std::vector<Point> const& centers, double radius, bool wholeStrokes, EraseDrag& drag,
+            StrokeCut::EraserShape shape = StrokeCut::EraserShape::Circle);
 
         /// What lies in the lasso (Xournal++'s rule, ToolGeometry): ink strokes, texts, pictures.
         Selection Select(std::vector<Point> const& lasso, TextMeasure const& measure) const;

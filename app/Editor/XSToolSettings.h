@@ -26,6 +26,8 @@ extern const NSInteger XSToolSizeSteps;   // sizes offered per tool (fine, mediu
 /// The tool before the current one (Pencil double tap "switch to previous").
 @property (nonatomic, readonly) XSTool previousTool;
 @property (nonatomic) BOOL wholeStrokeEraser;
+/// "Quadratischer Radierer" (Xournal++'s square eraser): a square of side 2 x size instead of a circle.
+@property (nonatomic) BOOL squareEraser;
 @property (nonatomic) XSShape shape;
 @property (nonatomic) XSTextFont textFont;
 @property (nonatomic) BOOL holdToStraighten;

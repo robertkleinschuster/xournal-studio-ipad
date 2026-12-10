@@ -18,7 +18,12 @@
 
 namespace xournal::StrokeCut
 {
-    /// The pieces left after erasing circles of `radius` around `centers` (in this order), or nothing when no circle
-    /// touches the stroke; an empty list when all of it is erased. Pieces shorter than a hundredth of a point go.
-    std::optional<std::vector<XmlElementPtr>> Erase(XmlElement const& stroke, std::vector<Point> const& centers, double radius);
+    /// The eraser's outline: a circle of `radius`, or (Xournal++'s "square" eraser, the Windows app's "Quadratischer
+    /// Radierer") an axis-aligned square of side 2 x `radius` - grown by half the segment's width the same way.
+    enum class EraserShape { Circle, Square };
+
+    /// The pieces left after erasing circles (or squares) of `radius` around `centers` (in this order), or nothing when
+    /// none touches the stroke; an empty list when all of it is erased. Pieces shorter than a hundredth of a point go.
+    std::optional<std::vector<XmlElementPtr>> Erase(XmlElement const& stroke, std::vector<Point> const& centers, double radius,
+        EraserShape shape = EraserShape::Circle);
 }

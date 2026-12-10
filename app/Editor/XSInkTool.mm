@@ -62,7 +62,8 @@ static const CGFloat kSnapPoints = 12;     // screen points a stroke's end reach
     look.ignorePressure = false;
     _canvas.look = look;
     _canvas.pencil = tool == XSToolPencil;
-    CGPoint e0, e1;
+    CGPoint e0, e1, center;
+    CGFloat radius;
     if ([host rulerEdgeNear:[touch preciseLocationInView:page] inView:page a:&e0 b:&e1]) {
         // along the ruler: every sample onto its edge (a straight stroke; holding still has nothing to straighten)
         CGFloat dx = e1.x - e0.x, dy = e1.y - e0.y, len2 = MAX(1e-6, dx * dx + dy * dy);
@@ -72,13 +73,22 @@ static const CGFloat kSnapPoints = 12;     // screen points a stroke's end reach
         };
         _recognize = NO;
         _holdShapes = NO;
+    } else if ([host protractorRimNear:[touch preciseLocationInView:page] inView:page center:&center radius:&radius]) {
+        // Every sample stays on the rim, including when the Pencil passes through the center.
+        _canvas.constrain = ^CGPoint(CGPoint p) {
+            CGFloat dx = p.x - center.x, dy = p.y - center.y, length = hypot(dx, dy);
+            if (length < 1e-6) return CGPointMake(center.x + radius, center.y);
+            return CGPointMake(center.x + radius * dx / length, center.y + radius * dy / length);
+        };
+        _recognize = NO;
+        _holdShapes = NO;
     } else {
         [self armSnapping:settings];
     }
     _canvas.layer.zPosition = XSToolLayerZ;
     [page addSubview:_canvas];
     [_canvas begin:touch event:event];
-    if (settings.holdToStraighten) {
+    if (settings.holdToStraighten && !_canvas.constrain) {
         _still = [touch preciseLocationInView:page];
         [self armHold:[NSDate dateWithTimeIntervalSinceNow:kHoldToStraighten]];
     }
@@ -249,12 +259,12 @@ static const CGFloat kSnapPoints = 12;     // screen points a stroke's end reach
     else [self forgetShapes];
 }
 
-// A clean shape as the shape tools write theirs: one stroke of the pen's width without pressure.
+// A clean shape as the shape tools write theirs: one stroke without pressure, as wide as average handwriting.
 - (xournal::StrokeInk)inkOf:(xournal::RecognizedShape const &)recognized like:(xournal::StrokeInk const &)ink {
     xournal::StrokeInk shape;
     for (auto const &p : recognized.points) shape.samples.push_back({p, 0.5f});
     shape.look = ink.look;
-    shape.look.size = [_host.settings sizeFor:_host.settings.tool];
+    shape.look.size = xournal::InkWidth::EvenWidth([_host.settings sizeFor:_host.settings.tool]);
     shape.look.ignorePressure = true;
     return shape;
 }

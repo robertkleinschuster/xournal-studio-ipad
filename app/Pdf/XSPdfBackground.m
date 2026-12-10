@@ -25,7 +25,27 @@
 @property (nonatomic, readwrite) NSArray<NSValue *> *rects;
 @end
 @implementation XSPdfText
++ (instancetype)textWithString:(NSString *)string rects:(NSArray<NSValue *> *)rects {
+    XSPdfText *t = [self new];
+    t.string = string;
+    t.rects = rects;
+    return t;
+}
 @end
+
+NSStringCompareOptions const XSSearchOptions = NSCaseInsensitiveSearch | NSDiacriticInsensitiveSearch | NSWidthInsensitiveSearch;
+
+NSString *XSSearchContext(NSString *text, NSRange range) {
+    const NSUInteger around = 30;
+    NSUInteger from = range.location > around ? range.location - around : 0;
+    NSUInteger to = MIN(text.length, NSMaxRange(range) + around);
+    from = [text rangeOfComposedCharacterSequenceAtIndex:from].location;
+    if (to < text.length) to = NSMaxRange([text rangeOfComposedCharacterSequenceAtIndex:to]);
+    NSString *part = [text substringWithRange:NSMakeRange(from, to - from)];
+    NSArray *words = [part componentsSeparatedByCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+    part = [[words filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"length > 0"]] componentsJoinedByString:@" "];
+    return [NSString stringWithFormat:@"%@%@%@", from > 0 ? @"…" : @"", part, to < text.length ? @"…" : @""];
+}
 
 @implementation XSPdfBackground {
     PDFDocument *_pdf;
@@ -145,6 +165,27 @@ static CGPoint ToPdf(PDFPage *page, CGSize size, CGPoint p) {
     if (word && s) [s addSelection:word];
     else if (word) s = word;
     return s ? [self textOf:s page:page size:size] : nil;
+}
+
+- (NSArray<XSPdfText *> *)find:(NSString *)query pdfPage:(NSInteger)pdfPage pageSize:(CGSize)size {
+    PDFPage *page = [self page:pdfPage];
+    NSString *string = page.string;
+    if (!page || !page.pageRef || !query.length || !string.length) return @[];
+    NSMutableArray *found = [NSMutableArray new];
+    NSRange rest = NSMakeRange(0, string.length);
+    while (rest.length) {
+        NSRange r = [string rangeOfString:query options:XSSearchOptions range:rest];
+        if (r.location == NSNotFound) break;
+        PDFSelection *s = [page selectionForRange:r];
+        XSPdfText *text = s ? [self textOf:s page:page size:size] : nil;
+        if (text) {
+            text.string = XSSearchContext(string, r);
+            [found addObject:text];
+        }
+        rest = NSMakeRange(NSMaxRange(r), string.length - NSMaxRange(r));
+        if (found.count >= 200) break;   // a page full of one word: enough to show
+    }
+    return found;
 }
 
 - (XSPdfText *)textOfPdfPage:(NSInteger)pdfPage pageSize:(CGSize)size {

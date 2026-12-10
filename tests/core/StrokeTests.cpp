@@ -46,6 +46,15 @@ namespace xournal::tests
         }
     }
 
+    TEST(InkWidth, AStrokeWithoutPressureIsAsWideAsAverageWriting)
+    {
+        // TestFlight feedback: straightened lines and shapes were 1.75 times as wide as the handwriting beside them.
+        double tool = 1.41;
+        double averageWriting = tool / InkWidth::FullPressureFactor * InkWidth::Factor(InkWidth::PressureOfForce(1.0));
+        EXPECT_DOUBLE_EQ(averageWriting, InkWidth::EvenWidth(tool));
+        EXPECT_LT(InkWidth::EvenWidth(tool), tool);
+    }
+
     TEST(Strokes, RoundTripKeepsPointsColorAndWidths)
     {
         auto ink = InkOfXml(R"(<stroke tool="pen" color="#ff0000ff" width="2 1.5 1.8 1.2">1.5 2.5 10 20 30 40 50 60</stroke>)");

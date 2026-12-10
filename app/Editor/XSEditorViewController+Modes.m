@@ -10,6 +10,7 @@
 #import "XSEditorViewController+Private.h"
 
 #import "XSInputPolicy.h"
+#import "XSLassoTool.h"
 #import "XSToast.h"
 #import "XSToolPalette.h"
 
@@ -63,6 +64,7 @@
     BOOL compactEditing = !regular && _compactEditing;
     if (compactEditing && ![_compactPalette.tools containsObject:@(_settings.tool)]) [self selectTool:XSToolPen];
     if (![self editable]) [self finishTool];
+    if (!regular && self.protractorShown) [self toggleProtractor];
     if (!regular && self.rulerShown) [self toggleRuler];   // the ruler is the full editor's
     _palette.hidden = !regular;
     _compactPalette.hidden = !compactEditing;
@@ -118,6 +120,14 @@
     NSString *text = XSInputPolicy.shared.fingerWrites ? @"Finger zeichnen – zwei Finger scrollen"
                                                        : @"Nur der Apple Pencil zeichnet – Finger scrollen";
     [self showHUD:text];
+}
+
+- (void)palette:(XSToolPalette *)palette choseColor:(UIColor *)color {
+    id<XSEditorTool> tool = self.tool;
+    if (![tool isKindOfClass:XSLassoTool.class]) return;
+    XSLassoTool *lasso = (XSLassoTool *)tool;
+    if (lasso.hasSelection) [lasso recolor:color];
+    else [self showHUD:@"Erst mit dem Lasso auswählen – dann färbt die Farbe die Auswahl um"];
 }
 
 - (void)paletteUndo:(XSToolPalette *)palette { [self undo]; }

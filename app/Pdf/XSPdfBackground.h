@@ -24,7 +24,16 @@ NS_ASSUME_NONNULL_BEGIN
 @interface XSPdfText : NSObject
 @property (nonatomic, readonly) NSString *string;
 @property (nonatomic, readonly) NSArray<NSValue *> *rects;
+/// Rectangles to mark that are not the PDF's (a search hit in a typed text).
++ (instancetype)textWithString:(NSString *)string rects:(NSArray<NSValue *> *)rects;
 @end
+
+/// The match `range` of `text` with up to 30 characters on each side, whitespace runs as one space, "…" where the
+/// text goes on - what a hit list shows.
+FOUNDATION_EXTERN NSString *XSSearchContext(NSString *text, NSRange range);
+
+/// How a search compares: case, diacritics and width ignored.
+FOUNDATION_EXTERN NSStringCompareOptions const XSSearchOptions;
 
 @interface XSPdfBackground : NSObject
 
@@ -42,6 +51,9 @@ NS_ASSUME_NONNULL_BEGIN
 - (nullable XSPdfText *)textFrom:(CGPoint)from to:(CGPoint)to pdfPage:(NSInteger)pdfPage pageSize:(CGSize)size;
 /// The whole page's text (nil: none).
 - (nullable XSPdfText *)textOfPdfPage:(NSInteger)pdfPage pageSize:(CGSize)size;
+/// Every place `query` stands on the page (case, diacritics and width ignored, as the library's search): its lines'
+/// rectangles, and as `string` the match with some text around it (XSSearchContext). Empty: none.
+- (NSArray<XSPdfText *> *)find:(NSString *)query pdfPage:(NSInteger)pdfPage pageSize:(CGSize)size;
 
 @end
 

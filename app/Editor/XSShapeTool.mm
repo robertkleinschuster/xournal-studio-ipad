@@ -6,13 +6,17 @@
 
 #import <QuartzCore/QuartzCore.h>
 
+#include "xournal/model/Ink.h"
+#include "xournal/model/StrokeSnap.h"
 #include "xournal/model/ToolGeometry.h"
+
+static const CGFloat kSnapPoints = 12;   // screen points an end reaches for another stroke (as the pen's)
 
 @implementation XSShapeTool {
     __weak id<XSEditorHost> _host;
     XSPageView *_page;
     UITouch *_touch;
-    xournal::Point _start, _end;   // page units
+    xournal::Point _start, _end;   // page units, as dragged
     CAShapeLayer *_preview;
 }
 
@@ -30,7 +34,26 @@
 
 - (std::vector<xournal::Point>)outline {
     XSToolSettings *s = _host.settings;
-    return xournal::ShapeOutline((xournal::ShapeKind)s.shape, _start, _end, [s sizeFor:XSToolShape]);
+    auto [start, end] = [self snapped];
+    return xournal::ShapeOutline((xournal::ShapeKind)s.shape, start, end, [s sizeFor:XSToolShape]);
+}
+
+// A line or an arrow snaps as the pen's straightened line does (TestFlight feedback "Einrastfunktion bei 90 und 0 Grad
+// und snapping"): its ends onto nearby strokes' ends or lines, then to horizontal/vertical within a few degrees - the
+// pen's switches "Enden verbinden" and "Waagrecht und senkrecht einrasten" (core StrokeSnap), shown while dragging.
+- (std::pair<xournal::Point, xournal::Point>)snapped {
+    XSToolSettings *s = _host.settings;
+    auto kind = (xournal::ShapeKind)s.shape;
+    if ((kind != xournal::ShapeKind::Line && kind != xournal::ShapeKind::Arrow) || (!s.snapEnds && !s.snapAxes))
+        return {_start, _end};
+    xournal::StrokeSnap::Options options;
+    options.ends = s.snapEnds;
+    options.axes = s.snapAxes;
+    options.radius = kSnapPoints / MAX(0.01, _host.zoomScale) / _page.unit;
+    auto lines = options.ends ? [_host.document linesNear:_start or:_end radius:options.radius onPage:_page.page]
+                              : std::vector<std::vector<xournal::Point>>{};
+    auto points = xournal::StrokeSnap::Apply({_start, _end}, true, lines, options);
+    return {points.front(), points.back()};
 }
 
 - (void)pencilBegan:(UITouch *)touch event:(UIEvent *)event onPage:(XSPageView *)page {
@@ -41,7 +64,7 @@
     _preview = [CAShapeLayer layer];
     _preview.fillColor = nil;
     _preview.strokeColor = [host.settings colorFor:XSToolShape].CGColor;
-    _preview.lineWidth = [host.settings sizeFor:XSToolShape] * page.unit;
+    _preview.lineWidth = xournal::InkWidth::EvenWidth([host.settings sizeFor:XSToolShape]) * page.unit;
     _preview.lineCap = kCALineCapRound;
     _preview.lineJoin = kCALineJoinRound;
     _preview.contentsScale = page.traitCollection.displayScale * host.zoomScale;
@@ -87,7 +110,7 @@
     xournal::StrokeInk ink;
     for (auto const &p : [self outline]) ink.samples.push_back({p, 0.5f});
     ink.look.color = {0xFF, (uint8_t)lround(r * 255), (uint8_t)lround(g * 255), (uint8_t)lround(b * 255)};
-    ink.look.size = [s sizeFor:XSToolShape];   // no pressure: the written width
+    ink.look.size = xournal::InkWidth::EvenWidth([s sizeFor:XSToolShape]);   // as wide as average handwriting
     ink.look.ignorePressure = true;
     [host.document addStroke:ink toPage:_page.page];
     [host toolChangedDocument];

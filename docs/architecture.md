@@ -63,7 +63,8 @@ core knows UIKit. Files stay small (one job each, a few hundred lines at most).
 - **Tilt** (the pencil tool): altitude and azimuth of every sample shape the segment widths, which is how they are
   stored - Xournal++ has no tilt (`core/model/PencilTip`, [editor.md](editor.md#bleistift-tilt-baked-into-widths)).
 - **Pressure** when the samples carry force (Pencil 1st gen): per-segment widths, as Xournal++. Without force (Pencil
-  USB-C): the tool's constant width - a regular Xournal++ stroke without pressure. Decided per stroke from the samples,
+  USB-C): one even width, what average pressure writes (`InkWidth::EvenWidth`) - a regular Xournal++ stroke without
+  pressure; straightened lines and shapes too. Decided per stroke from the samples,
   never from a device model. The highlighter always has one width (as in Xournal++).
 - **Live stroke:** a transparent canvas over its page redraws only the area of the new segments
   (`setNeedsDisplayInRect:`). When the Pencil lifts, the stroke goes into the document, is drawn into the page's tiles

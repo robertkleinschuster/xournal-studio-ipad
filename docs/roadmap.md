@@ -171,6 +171,21 @@ drag and drop, Cmd-V) and Vision's quality on real handwriting on the iPad; OCR 
   in one stroke. **Done:** holding still makes the stroke its shape (arrow, rectangle, triangle, circle, ...) when it is
   one, alone or with a shaft drawn before; else a straight line as before ([editor.md](editor.md); build 42+).
 
+- 2026-12-10 15:39, iPad: "Automatisierte Linien gleich dick wie per Hand gezeichnete" - straightened lines and held
+  or recognized shapes are drawn at full pressure (1.75 times the pen's nominal width), handwriting at average pressure
+  near the nominal width. Wanted: the same width. **Done:** every stroke without pressure - straightened lines,
+  shapes, the Formen tool, a finger's or USB-C Pencil's stroke - is as wide as average writing (core
+  `InkWidth::EvenWidth`); the highlighter keeps its width (build 44+).
+
+- 2026-12-10 15:05, iPad: "Farbänderung funktioniert nicht" - the screenshot: a lasso selection, the palette without
+  colors. Wanted: the colors shown with the lasso; a tap recolors the selection. **Done** (build 44+,
+  [editor.md](editor.md#recoloring-a-selection)).
+
+- 2026-12-10 15:01, iPad: "Einrastfunktion bei 90 und 0 Grad und snapping" - the screenshot: arrows and lines of the
+  Formen tool slightly tilted, their ends not meeting. Wanted: the shape tool's lines snap to horizontal/vertical and
+  their ends to nearby ends, as the pen's straightened lines do. **Done:** line and arrow snap while dragged, the
+  pen's two switches also in the Formen menu (build 44+, [editor.md](editor.md#connecting-ends-snapping-to-the-axes)).
+
 ## Milestone 12: the code review of 2026-12-10
 
 A review of the whole app (git sync, iPad markup, editor, the Windows app's features). Fixed (build 43+):
@@ -202,13 +217,12 @@ Left from the review (smaller, in this order):
 
 In this order:
 
-1. Search inside the open note (the Windows app's Strg+F pane, hits marked on the page).
+1. ~~Search inside the open note~~ **done** (build 44: the editor's magnifier, Cmd+F; [documents.md](documents.md)).
 2. ~~A page's background changed afterwards~~ **done** (build 43, the page navigator's "Hintergrund").
-3. Back and forward after jumps (links, outline, search) and zoom presets (Ganze Seite, Seitenbreite, 100 %).
-4. Keyboard shortcuts with a hardware keyboard (the Windows app's Strg+E/G/F/C/X/V/D/0/1/2, Alt+arrows), shown in the
-   Cmd overlay.
+3. ~~Back and forward after jumps, zoom presets~~ **done** (build 44, [editor.md](editor.md#moving-through-the-note-zurück--vorwärts-zoom-keyboard)).
+4. ~~Keyboard shortcuts~~ **done** (build 44).
 5. Dark PDF (the PDF's brightness inverted in dark mode, as the Windows app's DarkPdf).
-6. Protractor (Winkelmesser), square eraser, "PDF-Bereich als Bild kopieren" options (with the notes, backing, frame).
+6. Protractor (Winkelmesser) and square eraser: done (build 44). Still open: "PDF-Bereich als Bild kopieren" options (with the notes, backing, frame).
 7. Lasso across pages.
 8. Manual git: the changes to be committed, the history, restoring an older version, per-file conflict answers.
 9. App-layer tests: library naming and trash, input policy, reminders, sync backoff, the PDF export - moved into the

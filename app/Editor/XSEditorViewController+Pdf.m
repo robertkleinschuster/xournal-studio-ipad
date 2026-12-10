@@ -67,7 +67,7 @@
     __weak XSEditorViewController *weakSelf = self;
     XSPdfOutlineViewController *outline = [[XSPdfOutlineViewController alloc] initWithOutline:[self pdfBackground].outline
         pageOf:^NSInteger(NSInteger pdfPage) { return [doc pageShowingPdfPage:pdfPage]; }
-        go:^(NSInteger page) { [weakSelf goToPage:page animated:YES]; }];
+        go:^(NSInteger page) { [weakSelf jumpToPage:page]; }];
     UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:outline];
     nav.modalPresentationStyle = UIModalPresentationPopover;
     nav.popoverPresentationController.barButtonItem = sender;
@@ -102,7 +102,7 @@
     }
     NSInteger page = [self.document pageShowingPdfPage:link.pdfPage];
     if (page == NSNotFound) [self showHUD:[NSString stringWithFormat:@"PDF-Seite %ld ist nicht in der Notiz", (long)link.pdfPage + 1]];
-    else [self goToPage:page animated:YES];
+    else [self jumpToPage:page];
 }
 
 #pragma mark - Text

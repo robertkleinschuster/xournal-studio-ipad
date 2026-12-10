@@ -251,7 +251,13 @@
                                           modifierFlags:UIKeyModifierCommand | UIKeyModifierShift propertyList:nil];
     UIKeyCommand *remove = [UIKeyCommand commandWithTitle:@"Auswahl löschen" image:nil action:@selector(delete:)
                                                     input:UIKeyInputDelete modifierFlags:0 propertyList:nil];
-    return @[undo, redo, remove];
+    UIKeyCommand *find = [UIKeyCommand commandWithTitle:@"In Notiz suchen" image:nil action:@selector(showNoteSearch:) input:@"f"
+                                          modifierFlags:UIKeyModifierCommand propertyList:nil];
+    UIKeyCommand *duplicate = [UIKeyCommand commandWithTitle:@"Duplizieren" image:nil action:@selector(duplicateSelection)
+                                                       input:@"d" modifierFlags:UIKeyModifierCommand propertyList:nil];
+    UIKeyCommand *escape = [UIKeyCommand commandWithTitle:@"Auswahl aufheben" image:nil action:@selector(clearSelection)
+                                                    input:UIKeyInputEscape modifierFlags:0 propertyList:nil];
+    return [@[undo, redo, remove, find, duplicate, escape] arrayByAddingObjectsFromArray:[self navigationKeyCommands]];
 }
 
 - (XSLassoTool *)lasso {
@@ -263,7 +269,8 @@
     // while a text is written its box has the keyboard (and its own undo): the editor's commands wait
     if (action == @selector(undo)) return self.isFirstResponder && self.document.undoManager.canUndo;
     if (action == @selector(redo)) return self.isFirstResponder && self.document.undoManager.canRedo;
-    if (action == @selector(copy:) || action == @selector(cut:) || action == @selector(delete:)) return self.lasso.hasSelection;
+    if (action == @selector(copy:) || action == @selector(cut:) || action == @selector(delete:) ||
+        action == @selector(duplicateSelection) || action == @selector(clearSelection)) return self.lasso.hasSelection;
     if (action == @selector(paste:)) {
         return [self fullEditor] && ([UIPasteboard.generalPasteboard containsPasteboardTypes:@[XSClipPasteboardType]] ||
                                      [XSPicturePicker clipboardHasPicture]);
@@ -274,6 +281,8 @@
 - (void)copy:(id)sender { [self.lasso perform:XSSelectionCopy]; }
 - (void)cut:(id)sender { [self.lasso perform:XSSelectionCut]; }
 - (void)delete:(id)sender { [self.lasso perform:XSSelectionDelete]; }
+- (void)duplicateSelection { [self.lasso perform:XSSelectionDuplicate]; }   // Cmd+D, as the Windows app's Strg+D
+- (void)clearSelection { [self finishTool]; }                                // Esc: the selection is put down
 
 // A copy of this app's (strokes, texts, pictures) is pasted in the middle of what is shown of the page in the middle of
 // the screen and the lasso takes over; otherwise the clipboard's pictures go onto the page in sight (+Pictures).

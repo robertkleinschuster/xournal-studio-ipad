@@ -246,7 +246,7 @@ static NSString *const kSizeNames[] = {@"Fein", @"Mittel", @"Dick"};
     XSTool tool = s.tool;
     NSArray<UIColor *> *colors = [s colorsFor:tool];
     NSArray<NSString *> *names = [s colorNamesFor:tool];
-    NSInteger color = [s colorIndexFor:tool];
+    NSInteger color = tool == XSToolLasso ? -1 : [s colorIndexFor:tool];   // the lasso's colors are actions, none chosen
     for (UIButton *b in _colorButtons) {
         b.hidden = colors.count == 0;
         if (b.hidden) continue;
@@ -364,6 +364,9 @@ static NSString *const kSizeNames[] = {@"Fein", @"Mittel", @"Dick"};
             return [UIMenu menuWithTitle:@"Radierer" children:@[
                 [self option:@"Genau (an der Kontur)" symbol:@"eraser" on:!s.wholeStrokeEraser handler:^{ s.wholeStrokeEraser = NO; }],
                 [self option:@"Ganze Striche" symbol:@"eraser.line.dashed" on:s.wholeStrokeEraser handler:^{ s.wholeStrokeEraser = YES; }],
+                [UIMenu menuWithTitle:@"" image:nil identifier:nil options:UIMenuOptionsDisplayInline children:@[
+                    [self option:@"Quadratischer Radierer" symbol:@"square" on:s.squareEraser handler:^{ s.squareEraser = !s.squareEraser; }],
+                ]],
             ]];
         case XSToolLasso:
             return [UIMenu menuWithTitle:@"Auswählen" children:@[
@@ -386,6 +389,11 @@ static NSString *const kSizeNames[] = {@"Fein", @"Mittel", @"Dick"};
                 [items addObject:[self option:names[(NSUInteger)k] symbol:ShapeSymbol((XSShape)k) on:s.shape == k
                                       handler:^{ s.shape = (XSShape)k; }]];
             }
+            [items addObject:[UIMenu menuWithTitle:@"" image:nil identifier:nil options:UIMenuOptionsDisplayInline children:@[
+                [self option:@"Enden verbinden" symbol:@"link" on:s.snapEnds handler:^{ s.snapEnds = !s.snapEnds; }],
+                [self option:@"Waagrecht und senkrecht einrasten" symbol:@"arrow.up.and.down.and.arrow.left.and.right"
+                          on:s.snapAxes handler:^{ s.snapAxes = !s.snapAxes; }],
+            ]]];   // the same switches as the pen's: they apply to lines and arrows
             return [UIMenu menuWithTitle:@"Form" children:items];
         }
         case XSToolText: {
@@ -413,13 +421,14 @@ static NSString *const kSizeNames[] = {@"Fein", @"Mittel", @"Dick"};
 // The compact bar's color and size: two inline sections.
 - (UIMenu *)colorAndSizeMenu {
     XSToolSettings *s = _settings;
+    __weak XSToolPalette *weakSelf = self;
     XSTool tool = s.tool;
     NSArray<UIColor *> *colors = [s colorsFor:tool];
     NSArray<NSString *> *names = [s colorNamesFor:tool];
     NSMutableArray *colorItems = [NSMutableArray new], *sizeItems = [NSMutableArray new];
     for (NSUInteger i = 0; i < colors.count; i++) {
         [colorItems addObject:[self option:names[i] image:[self swatch:colors[i]] on:(NSInteger)i == [s colorIndexFor:tool]
-                                   handler:^{ [s setColorIndex:(NSInteger)i for:tool]; }]];
+                                   handler:^{ [s setColorIndex:(NSInteger)i for:tool]; [weakSelf.delegate palette:weakSelf choseColor:colors[i]]; }]];
     }
     for (NSInteger k = 0; k < XSToolSizeSteps; k++) {
         [sizeItems addObject:[self option:kSizeNames[k] symbol:nil on:k == [s sizeIndexFor:tool]
@@ -437,7 +446,11 @@ static NSString *const kSizeNames[] = {@"Fein", @"Mittel", @"Dick"};
 #pragma mark - Taps
 
 - (void)toolTapped:(UIButton *)b { _settings.tool = (XSTool)b.tag; [self changed]; }
-- (void)colorTapped:(UIButton *)b { [_settings setColorIndex:b.tag for:_settings.tool]; [self changed]; }
+- (void)colorTapped:(UIButton *)b {
+    [_settings setColorIndex:b.tag for:_settings.tool];
+    [self changed];
+    [self.delegate palette:self choseColor:[_settings colorFor:_settings.tool]];
+}
 - (void)sizeTapped:(UIButton *)b { [_settings setSizeIndex:b.tag for:_settings.tool]; [self changed]; }
 - (void)undoTapped { [self.delegate paletteUndo:self]; }
 - (void)redoTapped { [self.delegate paletteRedo:self]; }

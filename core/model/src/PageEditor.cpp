@@ -8,6 +8,7 @@
 #include "xournal/model/XoppText.h"
 
 #include <algorithm>
+#include <numbers>
 
 namespace xournal
 {
@@ -73,8 +74,10 @@ namespace xournal
         return before;
     }
 
-    Rect PageEditor::Erase(std::vector<Point> const& centers, double radius, bool wholeStrokes, EraseDrag& drag)
+    Rect PageEditor::Erase(std::vector<Point> const& centers, double radius, bool wholeStrokes, EraseDrag& drag,
+        StrokeCut::EraserShape shape)
     {
+        bool square = shape == StrokeCut::EraserShape::Square;
         if (centers.empty())
         {
             return {};
@@ -89,7 +92,7 @@ namespace xournal
         {
             for (Point c : centers)
             {
-                for (StrokeId id : ink.Near(c, radius))
+                for (StrokeId id : ink.Near(c, square ? radius * std::numbers::sqrt2 : radius)) // the square's corners
                 {
                     if (std::find(whole.begin(), whole.end(), id) == whole.end()) whole.push_back(id);
                 }
@@ -105,10 +108,12 @@ namespace xournal
             if (wholeStrokes)
             {
                 if (std::find(whole.begin(), whole.end(), id) == whole.end()) continue;
+                // a square reaches less far than the circle around it: only what it really touches
+                if (square && !StrokeCut::Erase(*page.Ink().ElementOf(id), centers, radius, shape)) continue;
             }
             else
             {
-                auto cut = StrokeCut::Erase(*page.Ink().ElementOf(id), centers, radius);
+                auto cut = StrokeCut::Erase(*page.Ink().ElementOf(id), centers, radius, shape);
                 if (!cut) continue;
                 pieces = std::move(*cut);
             }

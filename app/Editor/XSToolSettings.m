@@ -38,6 +38,7 @@ static UIColor *RGB(int v) {
     s->_tool = (XSTool)MAX(0, MIN(kTools - 1, [d[@"tool"] integerValue]));
     s->_previousTool = (XSTool)MAX(0, MIN(kTools - 1, [d[@"previous"] integerValue]));
     s->_wholeStrokeEraser = [d[@"wholeStrokes"] boolValue];
+    s->_squareEraser = [d[@"squareEraser"] boolValue];
     s->_shape = (XSShape)MAX(0, MIN(XSShapeEllipse, [d[@"shape"] integerValue]));
     s->_textFont = (XSTextFont)MAX(0, MIN(XSTextFontMono, [d[@"font"] integerValue]));
     s->_holdToStraighten = d[@"straighten"] ? [d[@"straighten"] boolValue] : YES;
@@ -74,7 +75,7 @@ static UIColor *RGB(int v) {
     }
     [NSUserDefaults.standardUserDefaults setObject:@{
         @"colors": colors, @"sizes": sizes, @"tool": @(_tool), @"previous": @(_previousTool),
-        @"wholeStrokes": @(_wholeStrokeEraser), @"shape": @(_shape), @"font": @(_textFont), @"straighten": @(_holdToStraighten),
+        @"wholeStrokes": @(_wholeStrokeEraser), @"squareEraser": @(_squareEraser), @"shape": @(_shape), @"font": @(_textFont), @"straighten": @(_holdToStraighten),
         @"recognizeShapes": @(_recognizeShapes), @"rectangleSelection": @(_rectangleSelection), @"laserSeconds": @(_laserSeconds),
         @"snapEnds": @(_snapEnds), @"snapAxes": @(_snapAxes),
     } forKey:kDefaultsKey];
@@ -88,6 +89,7 @@ static UIColor *RGB(int v) {
 }
 
 - (void)setWholeStrokeEraser:(BOOL)v { _wholeStrokeEraser = v; [self save]; }
+- (void)setSquareEraser:(BOOL)v { _squareEraser = v; [self save]; }
 - (void)setShape:(XSShape)v { _shape = v; [self save]; }
 - (void)setTextFont:(XSTextFont)v { _textFont = v; [self save]; }
 - (void)setHoldToStraighten:(BOOL)v { _holdToStraighten = v; [self save]; }
@@ -100,7 +102,7 @@ static UIColor *RGB(int v) {
 - (NSArray<UIColor *> *)colorsFor:(XSTool)tool {
     switch (tool) {
         case XSToolHighlighter: return _highlighterColors;
-        case XSToolPen: case XSToolShape: case XSToolText: return _penColors;
+        case XSToolPen: case XSToolShape: case XSToolText: case XSToolLasso: return _penColors;   // the lasso: recolors
         case XSToolPencil: return _pencilColors;
         default: return @[];
     }
@@ -109,7 +111,7 @@ static UIColor *RGB(int v) {
 - (NSArray<NSString *> *)colorNamesFor:(XSTool)tool {
     switch (tool) {
         case XSToolHighlighter: return @[@"Gelb", @"Grün", @"Hellblau", @"Pink", @"Orange", @"Rot"];
-        case XSToolPen: case XSToolShape: case XSToolText: return @[@"Schwarz", @"Blau", @"Rot", @"Grün", @"Orange", @"Grau"];
+        case XSToolPen: case XSToolShape: case XSToolText: case XSToolLasso: return @[@"Schwarz", @"Blau", @"Rot", @"Grün", @"Orange", @"Grau"];
         case XSToolPencil: return @[@"Graphit dunkel", @"Graphit", @"Graphit hell", @"Blau", @"Rot", @"Grün"];
         default: return @[];
     }

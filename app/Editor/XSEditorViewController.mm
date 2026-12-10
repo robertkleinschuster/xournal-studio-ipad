@@ -1,4 +1,5 @@
 #import "XSEditorViewController+Private.h"
+#import "XSViewHistory.h"
 
 #import "XSDebugOverlay.h"
 #import "XSDocument+Core.h"
@@ -7,6 +8,7 @@
 #import "XSInkTool.h"
 #import "XSLaserTool.h"
 #import "XSRuler.h"
+#import "XSProtractor.h"
 #import "XSLibrary.h"
 #import "XSLassoTool.h"
 #import "XSPageNavigator.h"
@@ -89,10 +91,11 @@ static NSHashTable<XSEditorViewController *> *OpenEditors(void) {
 
 - (void)viewDidLoad {
     [super viewDidLoad];
+    _history = [XSViewHistory new];
     self.view.backgroundColor = UIColor.secondarySystemBackgroundColor;
     _scroll = [[UIScrollView alloc] initWithFrame:self.view.bounds];
     _scroll.delegate = self;
-    _scroll.minimumZoomScale = 1;
+    _scroll.minimumZoomScale = 0.4;   // below the width: several pages in sight, centred (+Navigation)
     _scroll.maximumZoomScale = 6;
     _scroll.delaysContentTouches = NO;
     _scroll.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentAlways;
@@ -260,7 +263,11 @@ static NSHashTable<XSEditorViewController *> *OpenEditors(void) {
     return _ruler && [_ruler edgeNear:point inView:view a:a b:b];
 }
 
-#pragma mark - Ruler
+- (BOOL)protractorRimNear:(CGPoint)point inView:(UIView *)view center:(CGPoint *)center radius:(CGFloat *)radius {
+    return _protractor && [_protractor rimNear:point inView:view center:center radius:radius];
+}
+
+#pragma mark - Ruler and protractor
 
 - (BOOL)rulerShown { return _ruler != nil; }
 
@@ -269,6 +276,8 @@ static NSHashTable<XSEditorViewController *> *OpenEditors(void) {
         [_ruler removeFromSuperview];
         _ruler = nil;
     } else {
+        [_protractor removeFromSuperview];
+        _protractor = nil;
         _ruler = [[XSRuler alloc] initWithTarget:(id<XSRulerPencilTarget>)self];
         _ruler.center = CGPointMake(CGRectGetMidX(_scroll.frame), CGRectGetMidY(_scroll.frame));
         [self.view insertSubview:_ruler aboveSubview:_scroll];
@@ -277,7 +286,25 @@ static NSHashTable<XSEditorViewController *> *OpenEditors(void) {
     [self configureBars];
 }
 
+- (BOOL)protractorShown { return _protractor != nil; }
+
+- (void)toggleProtractor {
+    if (_protractor) {
+        [_protractor removeFromSuperview];
+        _protractor = nil;
+    } else {
+        [_ruler removeFromSuperview];
+        _ruler = nil;
+        _protractor = [[XSProtractor alloc] initWithTarget:(id<XSRulerPencilTarget>)self];
+        _protractor.center = CGPointMake(CGRectGetMidX(_scroll.frame), CGRectGetMidY(_scroll.frame));
+        [self.view insertSubview:_protractor aboveSubview:_scroll];
+        [self updateRulerScale];
+    }
+    [self configureBars];
+}
+
 - (void)updateRulerScale {
+    _protractor.pointsPerMillimetre = 72 / 25.4 * _unit * _scroll.zoomScale;
     _ruler.pointsPerMillimetre = 72 / 25.4 * _unit * _scroll.zoomScale;
 }
 
@@ -364,6 +391,7 @@ static NSHashTable<XSEditorViewController *> *OpenEditors(void) {
     _content.frame = CGRectMake(0, 0, width, y + 40);
     _scroll.contentSize = _content.frame.size;
     _scroll.zoomScale = zoom;
+    [self centerContent];
     [self updateVisiblePages];
 }
 
@@ -415,6 +443,7 @@ static NSHashTable<XSEditorViewController *> *OpenEditors(void) {
 }
 
 - (void)scrollViewDidZoom:(UIScrollView *)scrollView {
+    [self centerContent];
     [self viewportChanged];
     [self updateRulerScale];
 }

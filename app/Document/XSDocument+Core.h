@@ -34,10 +34,10 @@
 - (std::optional<xournal::StrokeId>)addStroke:(xournal::StrokeInk const &)ink recognizedAs:(xournal::StrokeInk const &)shape
                                       joining:(std::vector<xournal::StrokeId> const &)joined toPage:(NSInteger)index;
 
-/// The eraser along `centers` (page units, one input event's way): exact or whole strokes, recorded in `drag`; a drag
-/// is one undo step (-endErasing:onPage:).
+/// The eraser along `centers` (page units, one input event's way): exact or whole strokes, a circle or (`square`) a
+/// square of side 2 x radius, recorded in `drag`; a drag is one undo step (-endErasing:onPage:).
 - (void)eraseAlong:(std::vector<xournal::Point> const &)centers radius:(double)radius wholeStrokes:(BOOL)whole
-            onPage:(NSInteger)index drag:(xournal::EraseDrag &)drag;
+            square:(BOOL)square onPage:(NSInteger)index drag:(xournal::EraseDrag &)drag;
 - (void)endErasing:(xournal::EraseDrag const &)drag onPage:(NSInteger)index;
 /// Takes a drag's erasing back without an undo step (the touch was not meant to erase).
 - (void)revertErasing:(xournal::EraseDrag const &)drag onPage:(NSInteger)index;

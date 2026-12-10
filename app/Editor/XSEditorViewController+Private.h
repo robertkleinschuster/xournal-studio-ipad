@@ -8,9 +8,9 @@
 #import "XSEditorTool.h"
 #import "XSToolSettings.h"
 
-@class XSRuler;
+@class XSRuler, XSProtractor;
 @class XSDebugOverlay, XSHoverIndicator, XSPageView, XSToolPalette, XSPageNavigator, XSPicturePicker, XSPdfBackground,
-    XSPdfLink, XSPdfSelectionView;
+    XSPdfLink, XSPdfSelectionView, XSViewHistory;
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -57,7 +57,12 @@ NS_ASSUME_NONNULL_BEGIN
     XSPdfSelectionView *_pdfSelection;
     CGPoint _pdfAnchor;            // where the selection started (page units)
     uint64_t _pdfAnchorPage;
+    XSProtractor *_protractor;     // while shown (Winkelmesser), exclusive with the ruler
     XSRuler *_ruler;               // while shown (Lineal)
+    XSPdfSelectionView *_searchMark; // the chosen search hit, marked for a moment (+Search)
+    XSViewHistory *_history;         // Zurück / Vorwärts over jumps (+Navigation)
+    UIButton *_backButton;           // "Zurück zu Seite n" after a jump
+    NSUInteger _backGeneration;
 }
 /// Lays the pages out again (pages inserted, removed, moved; the width changed).
 - (void)relayout;
@@ -65,6 +70,8 @@ NS_ASSUME_NONNULL_BEGIN
 /// Lineal: shown or put away (regular width).
 - (void)toggleRuler;
 @property (nonatomic, readonly) BOOL rulerShown;
+- (void)toggleProtractor;
+@property (nonatomic, readonly) BOOL protractorShown;
 - (void)updateRulerScale;
 /// The page's frame in the scroll view's content at the current zoom.
 - (CGRect)frameOfPage:(NSInteger)index;
@@ -143,6 +150,23 @@ NS_ASSUME_NONNULL_BEGIN
 /// The bar's "Mehr" menu items: "Aufgabe zu dieser Seite …" (a task linked to the page in sight) and "Aufgaben" (the
 /// note's task list; a linked page of this note is scrolled to, another note opens in its place). docs/tasks.md
 - (NSArray<UIMenuElement *> *)taskMenuElements;
+@end
+
+@interface XSEditorViewController (Navigation)
+/// A jump (a link, the outline, the navigator, a search hit, "Gehe zu Seite"): remembered for Zurück.
+- (void)jumpToPage:(NSInteger)page;
+- (void)goBack;
+- (void)goForward;
+/// Zurück / Vorwärts, Gehe zu Seite, Zoom - for the Mehr menu.
+- (UIMenu *)viewMenu;
+- (NSArray<UIKeyCommand *> *)navigationKeyCommands;
+/// Zoomed out below the width: the pages in the middle.
+- (void)centerContent;
+@end
+
+@interface XSEditorViewController (Search)
+/// "In Notiz suchen" (the bar's magnifier, Cmd+F).
+- (void)showNoteSearch:(nullable id)sender;
 @end
 
 @interface XSEditorViewController (Commands)

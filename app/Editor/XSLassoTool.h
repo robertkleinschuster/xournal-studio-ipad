@@ -15,6 +15,8 @@ extern NSString *const XSClipPasteboardType;
 @interface XSLassoTool : NSObject <XSEditorTool>
 @property (nonatomic, readonly) BOOL hasSelection;
 - (void)perform:(XSSelectionCommand)command;
+/// The selection's strokes in this color (one undo step); nothing without a selection.
+- (void)recolor:(UIColor *)color;
 /// Pastes the clipboard centered at a point of a page (page units); the pasted content becomes the selection.
 - (void)pasteAt:(CGPoint)point onPage:(XSPageView *)page;
 /// The pages were zoomed: the lifted selection is rendered again at the new resolution.

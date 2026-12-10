@@ -119,6 +119,27 @@ namespace xournal::StrokeCut
             return std::pair(std::max(0.0, t1), std::min(1.0, t2));
         }
 
+        // The part [t1, t2] of segment a->b inside the square of half side h around c (Liang-Barsky), or nothing.
+        Interval InsideSquare(Point a, Point b, Point c, double h)
+        {
+            double dx = b.x - a.x, dy = b.y - a.y;
+            double t1 = 0, t2 = 1;
+            auto clip = [&](double p, double q) // p * t <= q
+            {
+                if (std::abs(p) < 1e-12) return q > 0;
+                double t = q / p;
+                if (p < 0) t1 = std::max(t1, t);
+                else t2 = std::min(t2, t);
+                return t1 < t2;
+            };
+            if (!clip(-dx, a.x - (c.x - h)) || !clip(dx, (c.x + h) - a.x) || !clip(-dy, a.y - (c.y - h)) ||
+                !clip(dy, (c.y + h) - a.y))
+            {
+                return std::nullopt;
+            }
+            return std::pair(t1, t2);
+        }
+
         Vertex At(Vertex const& a, Vertex const& b, double t)
         {
             return { { a.p.x + t * (b.p.x - a.p.x), a.p.y + t * (b.p.y - a.p.y) }, -1, a.segment };
@@ -136,13 +157,22 @@ namespace xournal::StrokeCut
         }
 
         // Cuts one piece at one circle: nothing when it is not touched.
-        std::optional<std::vector<Piece>> CutPiece(Piece const& v, Source const& s, Point c, double r)
+        std::optional<std::vector<Piece>> CutPiece(Piece const& v, Source const& s, Point c, double r, EraserShape shape)
         {
+            auto insideOf = [&](Point a, Point b, double reach)
+            {
+                return shape == EraserShape::Square ? InsideSquare(a, b, c, reach) : InsideCircle(a, b, c, reach);
+            };
+            auto within = [&](Point p, double reach)
+            {
+                return shape == EraserShape::Square ? std::abs(p.x - c.x) < reach && std::abs(p.y - c.y) < reach
+                                                    : Distance(p, c) < reach;
+            };
             std::vector<Piece> pieces;
             Piece current;
             bool touched = false;
             auto padding = [&](size_t i) { return s.SegmentWidth(v[i].segment) / 2; };
-            if (Distance(v[0].p, c) >= r + padding(0))
+            if (!within(v[0].p, r + padding(0)))
             {
                 current.push_back(v[0]);
             }
@@ -150,7 +180,7 @@ namespace xournal::StrokeCut
             {
                 Vertex const& a = v[i - 1];
                 Vertex const& b = v[i];
-                auto inside = InsideCircle(a.p, b.p, c, r + padding(i - 1));
+                auto inside = insideOf(a.p, b.p, r + padding(i - 1));
                 if (current.empty() && (!inside || inside->first > 0))
                 {
                     current.push_back(a);
@@ -203,7 +233,8 @@ namespace xournal::StrokeCut
         }
     }
 
-    std::optional<std::vector<XmlElementPtr>> Erase(XmlElement const& stroke, std::vector<Point> const& centers, double radius)
+    std::optional<std::vector<XmlElementPtr>> Erase(XmlElement const& stroke, std::vector<Point> const& centers, double radius,
+        EraserShape shape)
     {
         auto source = Read(stroke);
         if (!source)
@@ -215,7 +246,11 @@ namespace xournal::StrokeCut
         {
             for (Point c : centers)
             {
-                if (Distance(s.points[0], c) < radius + s.SegmentWidth(0) / 2) return std::vector<XmlElementPtr>{};
+                double reach = radius + s.SegmentWidth(0) / 2;
+                bool hit = shape == EraserShape::Square
+                    ? std::abs(s.points[0].x - c.x) < reach && std::abs(s.points[0].y - c.y) < reach
+                    : Distance(s.points[0], c) < reach;
+                if (hit) return std::vector<XmlElementPtr>{};
             }
             return std::nullopt;
         }
@@ -228,7 +263,7 @@ namespace xournal::StrokeCut
             std::vector<Piece> next;
             for (Piece const& piece : pieces)
             {
-                auto cut = CutPiece(piece, s, c, radius);
+                auto cut = CutPiece(piece, s, c, radius, shape);
                 if (!cut)
                 {
                     next.push_back(piece);

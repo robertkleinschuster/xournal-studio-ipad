@@ -5,8 +5,9 @@
 //
 // Pressure: the Apple Pencil (1st generation) reports force - the stroke is written with per-segment widths as
 // Xournal++ does. Force becomes pressure by InkWidth::PressureOfForce: an average touch writes the tool's
-// nominal width. The Apple Pencil (USB-C) reports none - the stroke is written with the tool's constant width
-// (Xournal++'s stroke without pressure). The decision is made per stroke from what the samples say, never from the
+// nominal width. The Apple Pencil (USB-C) reports none - the stroke is written with one even width, the nominal one
+// (InkWidth::EvenWidth; Xournal++'s stroke without pressure), as straightened lines and shapes are; the highlighter
+// keeps its full width. The decision is made per stroke from what the samples say, never from the
 // device model.
 //
 // Bleistift (`pencil`): each sample also keeps the Pencil's altitude and azimuth; a segment is as wide as the tilted

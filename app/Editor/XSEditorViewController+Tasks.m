@@ -46,7 +46,7 @@
 
 - (void)openTaskPage:(NSURL *)note page:(NSInteger)page {
     if ([note.URLByStandardizingPath isEqual:self.document.url.URLByStandardizingPath]) {
-        if (page >= 0) [self goToPage:page animated:YES];
+        if (page >= 0) [self jumpToPage:page];
         return;
     }
     UINavigationController *nav = self.navigationController;

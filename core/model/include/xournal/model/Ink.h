@@ -46,6 +46,10 @@ namespace xournal
         constexpr double Factor(double pressure) { return 0.25 + 1.5 * pressure; }
         constexpr double PressureFor(double factor) { return (factor - 0.25) / 1.5; }
         constexpr double FullPressureFactor = Factor(1);
+        /// The width of a stroke without pressure (a straightened line, a shape, a finger's or USB-C Pencil's stroke)
+        /// from the tool's width at full pressure: what average pressure writes, so it is as wide as the handwriting
+        /// beside it (TestFlight feedback "Automatisierte Linien gleich dick wie per Hand gezeichnete").
+        constexpr double EvenWidth(double toolWidth) { return toolWidth / FullPressureFactor * Factor(0.5); }
 
         /// The Apple Pencil's force as pressure: UIKit's force is 1 for an average touch (Apple's definition), up to
         /// about 4.17. Average writing is half pressure - the tool's nominal size, as Windows ink's average pen - and

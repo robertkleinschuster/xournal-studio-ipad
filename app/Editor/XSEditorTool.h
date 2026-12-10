@@ -23,6 +23,8 @@ NS_ASSUME_NONNULL_BEGIN
 /// The ruler's long edge a stroke starting at `point` (in `view`) follows, its ends in `view`; NO: no ruler or not at an
 /// edge (XSRuler).
 - (BOOL)rulerEdgeNear:(CGPoint)point inView:(UIView *)view a:(CGPoint *)a b:(CGPoint *)b;
+/// The protractor's rim near `point` (in `view`), its center and radius in `view`; NO: no protractor or not near it.
+- (BOOL)protractorRimNear:(CGPoint)point inView:(UIView *)view center:(CGPoint *)center radius:(CGFloat *)radius;
 @end
 
 @protocol XSEditorTool <NSObject>

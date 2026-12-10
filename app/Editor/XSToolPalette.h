@@ -24,6 +24,8 @@ NS_ASSUME_NONNULL_BEGIN
 /// The compact bar's undo and redo.
 - (void)paletteUndo:(XSToolPalette *)palette;
 - (void)paletteRedo:(XSToolPalette *)palette;
+/// A color was tapped (also the one already chosen): with the lasso, the selection takes it.
+- (void)palette:(XSToolPalette *)palette choseColor:(UIColor *)color;
 @end
 
 @interface XSToolPalette : UIView

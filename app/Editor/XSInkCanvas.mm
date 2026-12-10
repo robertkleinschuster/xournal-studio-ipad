@@ -76,7 +76,7 @@ namespace {
 // The drawn width of segment i (Windows ink's rule, shared: InkWidth), in page units.
 - (double)widthAt:(size_t)i of:(std::vector<InkSample> const &)s {
     double size = _look.size;
-    if (!_pressure) return size;
+    if (!_pressure) return _look.highlighter ? size : InkWidth::EvenWidth(size);   // a highlighter has one width
     return size / InkWidth::FullPressureFactor * InkWidth::Factor(s[i].pressure);
 }
 
@@ -240,6 +240,7 @@ namespace {
     ink.look.ignorePressure = !_pressure;
     if (!_pressure) {
         for (auto &s : ink.samples) s.pressure = 0.5f;
+        if (!_look.highlighter) ink.look.size = InkWidth::EvenWidth(_look.size);
     } else {
         ink.look.size = _look.size / InkWidth::FullPressureFactor; // the tool's width is the width at full pressure
     }

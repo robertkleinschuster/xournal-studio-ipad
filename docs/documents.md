@@ -71,6 +71,16 @@ it is exported.
 - PDF import is unchanged ("PDF oder Notiz importieren …", share sheet, drag and drop): a PDF becomes a new note next
   to it.
 
+## In the open note ("In Notiz suchen", `app/Search/XSNoteSearch`)
+
+The magnifier in the editor's bar (and Cmd+F with a keyboard), as the Windows app's search pane: every place a text
+stands in the open note - its typed texts and its PDF's text with where they are, its handwriting and the text in its
+pictures from the library's index (the page only; what is recognised so far) - listed page by page with the text around
+it ("Seite 3 · PDF"). Case, diacritics and width are ignored as in the library's search. A chosen hit's page comes into
+view, the hit itself scrolled into sight and marked in yellow for a few seconds; on the iPad the list stays open beside
+the note (one hit after the other), on the iPhone the sheet closes. The PDF is searched with its own PDFKit document on
+a queue of its own (at most 200 hits a page), so the note stays responsive; a query waits for a short pause in typing.
+
 ## Full-text search (`core/search`, `app/Search`)
 
 The library's search field shows "Titel" (names, as before) and "Im Inhalt": pages whose typed texts, PDF text,
