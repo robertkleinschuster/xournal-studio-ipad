@@ -23,6 +23,7 @@ namespace {
     std::vector<Tilt> _tilt, _predictedTilt;   // the pencil's, one per sample
     bool _pressure;                    // some sample had force
     NSTimeInterval _newest;            // the newest real sample's time (touch timestamps: CACurrentMediaTime's clock)
+    xournal::Point _lineStart;         // a straightened line's start as drawn (snapping moves the shown one)
 }
 
 - (instancetype)initWithFrame:(CGRect)frame {
@@ -106,6 +107,7 @@ namespace {
         _samples.back() = [self sampleOf:coalesced.lastObject];
         _samples.back().pressure = 0.5f;
         _pressure = false;
+        [self snapLineEnds];
         [self invalidate:CGRectUnion(dirty, [self boundsFrom:0 of:_samples])];
         return;
     }
@@ -136,7 +138,10 @@ namespace {
     if (dx * dx + dy * dy < 12 * 12) return NO;   // a dot or a tick, not a line
     CGRect dirty = CGRectUnion([self boundsFrom:0 of:_samples], [self boundsFrom:0 of:_predicted]);
     first.pressure = last.pressure = 0.5f;
+    _lineStart = first.position;
     _samples = {first, last};
+    [self snapLineEnds];
+    dirty = CGRectUnion(dirty, [self boundsFrom:0 of:_samples]);
     _predicted.clear();
     _tilt.clear();
     _predictedTilt.clear();
@@ -146,12 +151,22 @@ namespace {
     return YES;
 }
 
+// The straightened line from its start as drawn to the Pencil's end, both snapped.
+- (void)snapLineEnds {
+    if (!_snapLine || _samples.size() != 2) return;
+    xournal::Point start = _lineStart, end = _samples.back().position;
+    _snapLine(start, end);
+    _samples.front().position = start;
+    _samples.back().position = end;
+}
+
 - (StrokeInk)finish:(UITouch *)touch event:(UIEvent *)event {
     if (_straightened) {
         NSArray<UITouch *> *coalesced = [event coalescedTouchesForTouch:touch];
         if (coalesced.count) _samples.back() = [self sampleOf:coalesced.lastObject];
         _samples.back().pressure = 0.5f;
         _pressure = false;
+        [self snapLineEnds];
     } else {
         for (UITouch *t in [event coalescedTouchesForTouch:touch] ?: @[]) {
             _samples.push_back([self sampleOf:t]);

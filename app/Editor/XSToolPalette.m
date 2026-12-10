@@ -5,7 +5,7 @@
 // symbol, name, hint (VoiceOver) of a tool
 static NSArray<NSString *> *ToolInfo(XSTool tool) {
     switch (tool) {
-        case XSToolPen: return @[@"pencil.tip", @"Stift", @"Nochmal tippen: Optionen (Halten begradigt, Formen erkennen)"];
+        case XSToolPen: return @[@"pencil.tip", @"Stift", @"Nochmal tippen: Optionen (Halten begradigt, Enden verbinden, Einrasten, Formen erkennen)"];
         case XSToolPencil: return @[@"pencil", @"Bleistift", @"Schräg gehalten schattiert er breiter; nochmal tippen: Optionen"];
         case XSToolHighlighter: return @[@"highlighter", @"Textmarker", @"Nochmal tippen: Optionen"];
         case XSToolEraser: return @[@"eraser", @"Radierer", @"Nochmal tippen: genau oder ganze Striche"];
@@ -350,6 +350,9 @@ static NSString *const kSizeNames[] = {@"Fein", @"Mittel", @"Dick"};
                 [self option:@"Halten begradigt den Strich" symbol:@"line.diagonal" on:s.holdToStraighten handler:^{
                     s.holdToStraighten = !s.holdToStraighten;
                 }]];
+            [items addObject:[self option:@"Enden verbinden" symbol:@"link" on:s.snapEnds handler:^{ s.snapEnds = !s.snapEnds; }]];
+            [items addObject:[self option:@"Waagrecht und senkrecht einrasten" symbol:@"arrow.up.and.down.and.arrow.left.and.right"
+                                       on:s.snapAxes handler:^{ s.snapAxes = !s.snapAxes; }]];
             if (tool == XSToolPen) {   // Xournal++'s shape recognizer, a pen option there too
                 [items addObject:[self option:@"Formen erkennen" symbol:@"square.on.circle" on:s.recognizeShapes handler:^{
                     s.recognizeShapes = !s.recognizeShapes;

@@ -146,12 +146,13 @@ drag and drop, Cmd-V) and Vision's quality on real handwriting on the iPad; OCR 
   `/AAPL:AKExtras`, standard annotations with the original element), ported to `core/markup` on qpdf 12.4.2 (the
   Windows app's library and version, `tools/qpdf`), the same round trip.
 
-## TestFlight feedback (checked hourly: `devportal testflight feedback tools.robs.xournalstudio`)
+## Queue: TestFlight feedback (checked hourly: `devportal testflight feedback tools.robs.xournalstudio`; implemented in order, crashes first)
 
 - 2026-12-10, iPad (iPadOS 27.2.1): "Gezeichnete Linien automatisch verbinden und Snapping auf horizontal/vertikal,
   alles ein- und ausschaltbar" - the screenshot: axes drawn with the straightened line, the corner and the arrow heads
   not quite meeting. Wanted: a stroke's ends snap to nearby stroke ends (and lines to their corner), straight lines snap
-  to horizontal/vertical within a few degrees; each a switch in the pen's options.
+  to horizontal/vertical within a few degrees; each a switch in the pen's options. **Done** (build 36+,
+  [editor.md](editor.md#connecting-ends-snapping-to-the-axes)).
 
 ## Then
 

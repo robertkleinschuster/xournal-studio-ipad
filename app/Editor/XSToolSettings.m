@@ -42,6 +42,8 @@ static UIColor *RGB(int v) {
     s->_textFont = (XSTextFont)MAX(0, MIN(XSTextFontMono, [d[@"font"] integerValue]));
     s->_holdToStraighten = d[@"straighten"] ? [d[@"straighten"] boolValue] : YES;
     s->_recognizeShapes = [d[@"recognizeShapes"] boolValue];
+    s->_snapEnds = d[@"snapEnds"] ? [d[@"snapEnds"] boolValue] : YES;
+    s->_snapAxes = d[@"snapAxes"] ? [d[@"snapAxes"] boolValue] : YES;
     s->_rectangleSelection = [d[@"rectangleSelection"] boolValue];
     NSInteger laser = [d[@"laserSeconds"] integerValue];
     s->_laserSeconds = laser == 1 || laser == 2 || laser == 4 ? laser : 2;
@@ -57,6 +59,8 @@ static UIColor *RGB(int v) {
         _sizes[XSToolText] = 0;
         _previousTool = XSToolPen;
         _holdToStraighten = YES;
+        _snapEnds = YES;
+        _snapAxes = YES;
         _laserSeconds = 2;
     }
     return self;
@@ -72,6 +76,7 @@ static UIColor *RGB(int v) {
         @"colors": colors, @"sizes": sizes, @"tool": @(_tool), @"previous": @(_previousTool),
         @"wholeStrokes": @(_wholeStrokeEraser), @"shape": @(_shape), @"font": @(_textFont), @"straighten": @(_holdToStraighten),
         @"recognizeShapes": @(_recognizeShapes), @"rectangleSelection": @(_rectangleSelection), @"laserSeconds": @(_laserSeconds),
+        @"snapEnds": @(_snapEnds), @"snapAxes": @(_snapAxes),
     } forKey:kDefaultsKey];
 }
 
@@ -87,6 +92,8 @@ static UIColor *RGB(int v) {
 - (void)setTextFont:(XSTextFont)v { _textFont = v; [self save]; }
 - (void)setHoldToStraighten:(BOOL)v { _holdToStraighten = v; [self save]; }
 - (void)setRecognizeShapes:(BOOL)v { _recognizeShapes = v; [self save]; }
+- (void)setSnapEnds:(BOOL)v { _snapEnds = v; [self save]; }
+- (void)setSnapAxes:(BOOL)v { _snapAxes = v; [self save]; }
 - (void)setRectangleSelection:(BOOL)v { _rectangleSelection = v; [self save]; }
 - (void)setLaserSeconds:(NSInteger)v { _laserSeconds = v; [self save]; }
 

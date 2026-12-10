@@ -193,6 +193,23 @@ element - widths, unknown attributes - and its place in the drawing order; only 
 its transparency; texts and pictures keep their colors. The strokes change in place (same ids; a placement step like a
 move - `StrokePlacement` carries the element's color). One undo step ("Farbe ändern"); the selection stays.
 
+## Connecting ends, snapping to the axes
+
+TestFlight feedback (2026-12-10, with a screenshot of two axes whose corner and arrow heads did not meet): "Gezeichnete
+Linien automatisch verbinden und Snapping auf horizontal/vertikal, alles ein- und ausschaltbar". Two switches in the
+options of Stift, Bleistift and Textmarker (tap the tool again), both on by default (core `StrokeSnap`, tested):
+
+- **Enden verbinden:** a stroke's first and last point within 12 screen points (any zoom) of another stroke go onto
+  it - onto that stroke's end when one is in reach (an axis corner closes exactly), else onto the nearest point of its
+  line. A freehand stroke bends towards its new end, the move fading out along at most four radii, so the writing
+  stays where it was drawn.
+- **Waagrecht und senkrecht einrasten:** a straightened line ("Halten begradigt") within 6 degrees of horizontal or
+  vertical becomes exactly that, turning about its connected end (else its start); a line connected at both ends stays
+  connected.
+
+A straightened line snaps while it follows the Pencil, so it is shown where it will be written; a freehand stroke
+snaps when the Pencil lifts. Not along the ruler (already exact) and not for recognized shapes (drawn clean).
+
 ## Rectangle selection, laser pointer, ruler
 
 As the Windows app has them:

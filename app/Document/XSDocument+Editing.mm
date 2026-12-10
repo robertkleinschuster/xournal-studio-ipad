@@ -1,6 +1,7 @@
 // XSDocument's tools: eraser, lasso selection, clipboard, texts - the core's PageEditor, made undoable and autosaved.
 #import "XSDocument+Internal.h"
 
+#include "xournal/model/StrokeSnap.h"
 #include "XSPageRenderer.h"
 
 #include "xournal/io/XmlText.h"
@@ -34,6 +35,12 @@ static Selection SelectionOf(PagePlacement const &p) {
 }
 
 @implementation XSDocument (Editing)
+
+- (std::vector<std::vector<xournal::Point>>)linesNear:(xournal::Point)a or:(xournal::Point)b radius:(double)radius
+                                               onPage:(NSInteger)index {
+    if (index < 0 || index >= self.pageCount) return {};
+    return xournal::StrokeSnap::Neighbours([self inkOfPage:index], a, b, radius);
+}
 
 #pragma mark - Undo
 

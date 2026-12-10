@@ -9,9 +9,11 @@
 #import <QuartzCore/QuartzCore.h>
 
 #include "xournal/model/ShapeQueue.h"
+#include "xournal/model/StrokeSnap.h"
 
 static const NSTimeInterval kHoldToStraighten = 0.5;
 static const CGFloat kStillDistance = 3;   // screen points the Pencil may wander while held still
+static const CGFloat kSnapPoints = 12;     // screen points a stroke's end reaches for another stroke
 
 @implementation XSInkTool {
     __weak id<XSEditorHost> _host;
@@ -23,6 +25,7 @@ static const CGFloat kStillDistance = 3;   // screen points the Pencil may wande
     BOOL _recognize;         // this stroke may become a shape (Stift, "Formen erkennen")
     xournal::ShapeQueue _shapes;   // the lines drawn last, for shapes of several strokes
     NSInteger _shapesPage;   // the page they are on
+    xournal::StrokeSnap::Options _snap;   // this stroke's snapping (page units)
 }
 
 - (instancetype)initWithHost:(id<XSEditorHost>)host {
@@ -63,6 +66,8 @@ static const CGFloat kStillDistance = 3;   // screen points the Pencil may wande
             return CGPointMake(e0.x + t * dx, e0.y + t * dy);
         };
         _recognize = NO;
+    } else {
+        [self armSnapping:settings];
     }
     _canvas.layer.zPosition = XSToolLayerZ;
     [page addSubview:_canvas];
@@ -97,11 +102,44 @@ static const CGFloat kStillDistance = 3;   // screen points the Pencil may wande
     if (![_canvas straighten]) [self armHold:NSDate.distantFuture];   // too short for a line yet: the next hold counts
 }
 
+// "Enden verbinden" / "Waagrecht und senkrecht einrasten" (core StrokeSnap): the straightened line snaps while it
+// follows the Pencil (the canvas shows it where it will be written); a freehand stroke when it is finished. Within 12
+// points on screen, whatever the zoom.
+- (void)armSnapping:(XSToolSettings *)settings {
+    _snap = {};
+    if (!settings.snapEnds && !settings.snapAxes) return;
+    _snap.ends = settings.snapEnds;
+    _snap.axes = settings.snapAxes;
+    _snap.radius = kSnapPoints / MAX(0.01, _host.zoomScale) * _canvas.unitsPerPoint;
+    XSDocument *document = _host.document;
+    NSInteger page = _page.page;
+    xournal::StrokeSnap::Options options = _snap;
+    _canvas.snapLine = ^(xournal::Point &start, xournal::Point &end) {
+        auto lines = options.ends ? [document linesNear:start or:end radius:options.radius onPage:page]
+                                  : std::vector<std::vector<xournal::Point>>{};
+        auto snapped = xournal::StrokeSnap::Apply({start, end}, true, lines, options);
+        start = snapped.front();
+        end = snapped.back();
+    };
+}
+
+- (void)snapFreehand:(xournal::StrokeInk &)ink {
+    if (!_snap.ends || ink.samples.size() < 2) return;   // only lines snap to the axes
+    std::vector<xournal::Point> points;
+    points.reserve(ink.samples.size());
+    for (auto const &s : ink.samples) points.push_back(s.position);
+    auto lines = [_host.document linesNear:points.front() or:points.back() radius:_snap.radius onPage:_page.page];
+    if (lines.empty()) return;
+    points = xournal::StrokeSnap::Apply(std::move(points), false, lines, _snap);
+    for (size_t i = 0; i < points.size(); i++) ink.samples[i].position = points[i];
+}
+
 - (void)pencilEnded:(UITouch *)touch event:(UIEvent *)event cancelled:(BOOL)cancelled {
     if (touch != _touch) return;
     if (!cancelled) {
         BOOL straightened = _canvas.straightened;
         xournal::StrokeInk ink = [_canvas finish:touch event:event];
+        if (!straightened && !_recognize) [self snapFreehand:ink];   // a recognized shape is drawn clean by itself
         XSInterval measured = XSIntervalBegin(XSMetricCommit);
         id<XSEditorHost> host = _host;
         if (_recognize && !straightened) [self recognize:ink];

@@ -29,6 +29,11 @@ extern const NSInteger XSToolSizeSteps;   // sizes offered per tool (fine, mediu
 @property (nonatomic) XSShape shape;
 @property (nonatomic) XSTextFont textFont;
 @property (nonatomic) BOOL holdToStraighten;
+/// Stift, Bleistift, Textmarker (core StrokeSnap; TestFlight feedback 2026-12-10): a stroke's ends go onto the strokes
+/// they end near ("Enden verbinden"), straight lines onto horizontal/vertical ("Waagrecht und senkrecht einrasten").
+/// Both on by default.
+@property (nonatomic) BOOL snapEnds;
+@property (nonatomic) BOOL snapAxes;
 /// Stift: a stroke drawn as a line, rectangle, triangle, circle, ellipse or arrow becomes that shape (core
 /// ShapeRecognizer); off by default, as in Xournal++.
 @property (nonatomic) BOOL recognizeShapes;

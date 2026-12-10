@@ -29,6 +29,9 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic) BOOL pencil;
 /// Where a sample really goes (this view's points): the ruler's edge (set before -begin:; nil: where the Pencil is).
 @property (nonatomic, copy, nullable) CGPoint (^constrain)(CGPoint point);
+/// A straightened line's ends as they snap (page units; core StrokeSnap): called with the line's start and the Pencil's
+/// end while the line follows the Pencil, so the line shows where it will be written. nil: as drawn.
+@property (nonatomic, copy, nullable) void (^snapLine)(xournal::Point &start, xournal::Point &end);
 
 - (void)begin:(UITouch *)touch event:(UIEvent *)event;
 - (void)move:(UITouch *)touch event:(UIEvent *)event;

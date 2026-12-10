@@ -23,6 +23,10 @@
 
 /// Adds a stroke on top of the page (undoable); NO for one that draws nothing.
 - (BOOL)addStroke:(xournal::StrokeInk const &)ink toPage:(NSInteger)index;
+/// The drawn lines of the page's strokes that reach within `radius` of `a` or `b` (page units; core
+/// StrokeSnap::Neighbours): what a new stroke's ends snap to.
+- (std::vector<std::vector<xournal::Point>>)linesNear:(xournal::Point)a or:(xournal::Point)b radius:(double)radius
+                                               onPage:(NSInteger)index;
 /// Adds a stroke as drawn and replaces it - with the strokes it joins (consecutive strokes recognized as one shape,
 /// core ShapeQueue) - by its recognized shape: two undo steps, so the first undo brings the stroke and the joined ones
 /// back as they were ("Formerkennung"), the second takes the stroke away. The shape's stroke; nothing when the shape
