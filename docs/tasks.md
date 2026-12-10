@@ -80,6 +80,16 @@ A swipe down with changes asks first; a failed write keeps the form open with wh
 links); the arrow in the list opens the note there again. **Aufgaben**: the note's task list as a sheet; a task of this
 note scrolls to its page, a task of another note opens that note in this editor's place.
 
+## Erinnerungen
+
+"Darstellung" -> **Erinnerungen** (off until switched on; switching on asks iOS for the permission, a refusal offers the
+Settings app): every open task with a due date of any todo.txt in the library is announced as a notification at its
+time (`time:`), or at 8:00 on its day - a task already past that moment is not announced (the list shows it as
+overdue). Title: the words; below: the list (when the library has several) and the projects, "Fällig heute 10:00".
+Tapping one opens its list. Kept in step with the files after every change in the app, every sync that pulled and
+every return to the foreground (`XSTaskReminders`); iOS keeps at most 64 pending notifications, so the 60 nearest are
+scheduled. The Windows app has no reminders; nothing of this is in the file.
+
 ## Sync
 
 Every change runs on the git queue between syncs (`XSSyncCenter performBetweenSyncs:`), so todo.txt is never written

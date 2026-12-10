@@ -107,10 +107,21 @@ drag and drop, Cmd-V) and Vision's quality on real handwriting on the iPad; OCR 
 - Sync: changes between syncs on the git queue, one sync 5 s after the last change.
 - To check on the iPad: see [tasks.md](tasks.md#to-check-on-the-ipad).
 
+## Milestone 8: the PDF, scans, reminders (done)
+
+- [pdf.md](pdf.md): the background PDF's outline ("Inhaltsverzeichnis"), links (a finger tap: into the PDF or a web
+  sheet), text selection and copying (a finger held on a word), scanned PDF pages read by Vision for the search (index
+  format 3, tested), pages of another PDF or note inserted with the Windows app's rules (appended to the note's PDF
+  between syncs), the document scanner (VisionKit: a new note, or pages of the open one) - the PDF and page gaps to the
+  Windows app.
+- Reminders for due tasks ([tasks.md](tasks.md#erinnerungen)): local notifications at `time:` or 8:00, off until
+  switched on.
+- To check on the iPad: [pdf.md](pdf.md#to-check-on-the-ipad); a reminder arriving and opening its list.
+
 ## Then
 
-- Reminders for due tasks (local notifications from `due:`/`time:`), a home-screen widget (needs a WidgetKit
-  extension: SwiftUI, so a Swift toolchain this Mac does not have yet).
+- A home-screen widget (needs a WidgetKit extension: SwiftUI, so a Swift toolchain this Mac does not have yet).
+- Still missing against the Windows app: the ruler, the laser pointer, rectangle selection.
 
 - An end-to-end push check against a real GitHub repository.
 - TestFlight: built and uploaded from the 10.9 Mac ([testflight.md](testflight.md)); App Store release later.

@@ -21,13 +21,14 @@ app/Editor     the editor: scroll view of pages, tiled page views, the tools (in
 app/Metrics    the editor measuring itself: signposts, counters, the debug overlay
 app/Pages      the page navigator and its bounded page thumbnails (docs/documents.md)
 app/Export     PDF and portable .xopp export, the "Teilen und exportieren" sheet
-app/Import     pictures from Photos, Files, the clipboard, drag and drop (decoding and the format written)
-app/Search     full-text search: the index kept up to date, handwriting and picture recognition (Vision), the results
+app/Import     pictures from Photos, Files, the clipboard, drag and drop (decoding and the format written); the document scanner
+app/Search     full-text search: the index kept up to date, handwriting, picture and scanned-PDF recognition (Vision), the results
+app/Pdf        the background PDF beyond drawing (PDFKit): outline, links, text selection (docs/pdf.md)
 app/Render     XSPageRenderer: Core Graphics drawing of a page's render list (shared by editor and thumbnails)
 app/Document   XSDocument (open .xopp, ink stores, undo, autosave; the tools' edits in +Editing), XSRenderList
 app/Update     the optional update check against the portal and its banner
 app/Sync       the git sync: when (XSSyncCenter), the core's calls (XSGitBridge), setup and details sheets
-app/Tasks      the tasks of a todo.txt: the list, the form, XSTaskList (docs/tasks.md)
+app/Tasks      the tasks of a todo.txt: the list, the form, XSTaskList, the reminders (docs/tasks.md)
 core/          the C++ core: base (errors, log, text, paths, a bounded cache), model (the .xopp document, page
                edits, page ranges, portable copies, picture placement; a page's ink layer InkStore and the tools'
                logic: PageEditor, StrokeCut, ToolGeometry, ShapeRecognizer, ShapeQueue), io (gzip, files, XML), search

@@ -89,13 +89,14 @@ handwriting or pictures contain the query, with the passage (match in bold), the
   (`InkKey`), so a page is recognised once, whatever happens around it (other pages edited, the note renamed, moved
   or duplicated); a page's pictures likewise per key = hash of its `<image>` elements' data in drawing order
   (`PictureKey`: moving or scaling a picture does not read it again, changing or adding one does); notes, PDFs and
-  recognised texts that are gone are pruned, so the index stays as big as the library. Index format 2 (an index of
-  format 1 is simply built again).
+  recognised texts that are gone are pruned, so the index stays as big as the library. Index format 3 (scanned PDF
+  pages, [pdf.md](pdf.md#scanned-pdfs-in-the-search); an index of an older format is simply built again).
 - **When it works** (no timers, no idle work): when the search opens (changed notes are read, new PDFs extracted),
   when a note is closed (that note, if there is an index), and after either, pages with new handwriting or new
   pictures are recognised one at a time at background priority (one queue, one Vision request at a time: a page's
   handwriting, then its pictures), loading each note once for its pages; paused while the app is in the background.
   Searching only reads the index in memory and never waits; results update as recognition goes on, and the footer
   says how many pages are left.
+- PDF pages without a text layer (scans) are read by Vision once ([pdf.md](pdf.md#scanned-pdfs-in-the-search)).
 - Not indexed: PDFs without a note (they become a note when opened); background pictures (`<background
   type="pixmap">`) and `<teximage>`s.
