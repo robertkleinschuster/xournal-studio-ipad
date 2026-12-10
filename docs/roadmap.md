@@ -218,13 +218,18 @@ A review of the whole app (git sync, iPad markup, editor, the Windows app's feat
 - Editor: see the build 42 entry above (snapping, recolor) plus the measurements gesture never while writing and no
   thick or thin start of a pressure stroke.
 
+Correctness fixes (build 47+): `Workspace::Connect` no longer talks to the server after its first push (the
+remote-tracking branch is written from what was pushed) - a failure there left the server's commit and a retry was
+refused as "not empty"; renaming, moving, deleting or removing a folder in or around a workspace git works in is refused
+with a toast; Zurück / Vorwärts forget their places when pages are inserted, removed or moved; Ganze Seite shows the
+page from its top; the note search drops an old query's hits at once, searches again after page changes and asks the
+index for the open note's hits only.
+
 Left from the review (smaller, in this order):
 
 - The sync sheet reads a workspace's remote URL and sign-in on the main thread; the workspace state (status, two
   diffs, a predicted rebase) is recomputed on every library change - cache it per HEAD and index.
-- An opened folder removed from the library while a git step runs in it; libgit2 does not coordinate its writes with
-  file providers (a workspace inside iCloud Drive).
-- `Workspace::Connect`: a failure after the first push leaves the server's commit (a retry is refused as "not empty").
+- libgit2 does not coordinate its writes with file providers (a workspace inside iCloud Drive).
 - Markup import: overlapping pictures rewrite the source PDF once per overlap round; the export holds the PDF about
   three times in memory.
 

@@ -111,7 +111,11 @@ static const CGFloat kZoomStep = 1.25;
 }
 
 - (void)zoomFitWidth { [self zoomTo:1]; }
-- (void)zoomWholePage { [self zoomTo:[self wholePageZoom]]; }
+- (void)zoomWholePage {   // the page from its top, not from where the view was on it
+    NSInteger page = self.currentPage;
+    [self zoomTo:[self wholePageZoom]];
+    [self showPlace:(XSViewPlace){page, 0} animated:NO];
+}
 - (void)zoomActualSize { [self zoomTo:1 / MAX(0.01, _unit)]; }   // a page point on a screen point
 - (void)zoomIn { [self zoomTo:_scroll.zoomScale * kZoomStep]; }
 - (void)zoomOut { [self zoomTo:MAX([self wholePageZoom], _scroll.zoomScale / kZoomStep)]; }

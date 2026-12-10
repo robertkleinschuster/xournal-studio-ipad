@@ -499,6 +499,8 @@ static NSHashTable<XSEditorViewController *> *OpenEditors(void) {
         [self configureBars];
     }
     NSInteger show = [n.userInfo[XSPageKey] integerValue];
+    [_history clear];          // Zurück would go to another page now
+    [self updateBackButton];
     [self relayout];
     [self goToPage:show animated:NO];
     [self updateUndo];

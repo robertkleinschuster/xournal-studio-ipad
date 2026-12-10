@@ -12,7 +12,8 @@ typedef struct { NSInteger page; CGFloat y; } XSViewPlace;   // y: page units fr
 - (BOOL)back:(XSViewPlace *)place;
 - (BOOL)forward:(XSViewPlace *)place;
 @property (nonatomic, readonly) BOOL canGoBack, canGoForward;
-- (void)pagesShiftedAt:(NSInteger)page by:(NSInteger)delta;
+/// Pages were inserted, removed or moved: every place forgotten (its page number would name another page).
+- (void)clear;
 @end
 
 NS_ASSUME_NONNULL_END

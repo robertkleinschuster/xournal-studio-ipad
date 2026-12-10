@@ -301,10 +301,19 @@ static XSHitSource SourceOf(search::Source s) {
 }
 
 - (void)find:(NSString *)query done:(void (^)(NSArray<XSSearchHit *> *, NSInteger))done {
+    [self find:query only:nil done:done];
+}
+
+- (void)find:(NSString *)query inNote:(NSURL *)note done:(void (^)(NSArray<XSSearchHit *> *, NSInteger))done {
+    [self find:query only:[self relative:note] done:done];
+}
+
+- (void)find:(NSString *)query only:(nullable NSString *)note done:(void (^)(NSArray<XSSearchHit *> *, NSInteger))done {
     std::wstring q = FromUtf8(query.UTF8String ?: "");
+    std::string only = note.UTF8String ?: "";
     dispatch_async(_queue, ^{
         NSMutableArray *hits = [NSMutableArray new];
-        for (auto const &h : [self index].Find(q, 300)) {
+        for (auto const &h : [self index].Find(q, 300, only)) {
             XSSearchHit *hit = [XSSearchHit new];
             hit.url = [self absolute:[NSString stringWithUTF8String:h.note.c_str()]];
             hit.page = h.page;

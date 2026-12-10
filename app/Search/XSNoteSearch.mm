@@ -90,18 +90,18 @@ static dispatch_queue_t SearchQueue(void) {
         dispatch_async(dispatch_get_main_queue(), ^{
             [hits addObjectsFromArray:pdfHits];
             // handwriting and pictures: the library's index (what is recognised so far)
-            [XSSearchIndexer.shared find:query done:^(NSArray<XSSearchHit *> *indexed, NSInteger pending) {
-                NSString *mine = note.URLByStandardizingPath.path;
+            void (^indexed)(NSArray<XSSearchHit *> *, NSInteger) = ^(NSArray<XSSearchHit *> *indexed, NSInteger pending) {
                 for (XSSearchHit *h in indexed) {
                     if (h.source != XSHitHandwriting && h.source != XSHitPicture) continue;
-                    if (![h.url.URLByStandardizingPath.path isEqualToString:mine]) continue;
                     [hits addObject:Hit(h.page, h.source, h.context, @[])];
                 }
                 [hits sortWithOptions:NSSortStable usingComparator:^NSComparisonResult(XSNoteHit *a, XSNoteHit *b) {
                     return a.page < b.page ? NSOrderedAscending : a.page > b.page ? NSOrderedDescending : NSOrderedSame;
                 }];
                 done(hits);
-            }];
+            };
+            if (note) [XSSearchIndexer.shared find:query inNote:note done:indexed];
+            else indexed(@[], 0);   // not saved yet: nothing indexed
         });
     });
 }
@@ -126,6 +126,13 @@ static dispatch_queue_t SearchQueue(void) {
     [self.tableView registerClass:UITableViewCell.class forCellReuseIdentifier:@"hit"];
     self.preferredContentSize = CGSizeMake(380, 520);
     [XSSearchIndexer.shared refresh];   // handwriting not read yet is read now (the answer comes with the next search)
+    // pages inserted, removed or moved: the hits' page numbers would name other pages - searched again
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(pagesChanged)
+                                               name:XSDocumentPagesDidChange object:_document];
+}
+
+- (void)pagesChanged {
+    if (_field.text.length) [self searchBar:_field textDidChange:_field.text];
 }
 
 - (void)viewDidAppear:(BOOL)animated {
@@ -142,13 +149,15 @@ static dispatch_queue_t SearchQueue(void) {
         [self.tableView reloadData];
         return;
     }
-    // a short pause after typing: not one search per letter
+    // the old query's hits go at once (Search or a tap never opens one of them); a short pause after typing: not one
+    // search per letter
+    _hits = @[];
+    _searching = YES;
+    [self.tableView reloadData];
     __weak XSNoteSearchViewController *weakSelf = self;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.25 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
         XSNoteSearchViewController *s = weakSelf;
         if (!s || s->_generation != generation) return;
-        s->_searching = YES;
-        [s.tableView reloadData];
         [XSNoteSearchViewController find:query in:s->_document done:^(NSArray<XSNoteHit *> *hits) {
             XSNoteSearchViewController *now = weakSelf;
             if (!now || now->_generation != generation) return;

@@ -264,10 +264,11 @@ As the Windows app has them:
 As the Windows app's viewer (`XSEditorViewController+Navigation`, core `ViewHistory`, tested): a link followed, an
 outline entry, a page chosen in the navigator, "Gehe zu Seite …", a search hit and a task's page are **jumps** - the
 place the view left is remembered (at most 100), **Zurück** returns there and **Vorwärts** goes again; a new jump forgets
-the forward places, scrolling is no jump. After a jump a capsule "Zurück zu Seite n" shows for six seconds; Zurück,
+the forward places, scrolling is no jump. Pages inserted, removed or moved (or such a change undone) forget all places:
+their page numbers would name other pages. After a jump a capsule "Zurück zu Seite n" shows for six seconds; Zurück,
 Vorwärts, Gehe zu Seite and the zoom presets are also in the Mehr menu.
 
-**Zoom presets:** Seitenbreite (the layout's width), Ganze Seite (the page in sight whole), Originalgröße (a page point
+**Zoom presets:** Seitenbreite (the layout's width), Ganze Seite (the page in sight whole, from its top), Originalgröße (a page point
 on a screen point). Pinching goes below the width too (down to 40 %, the pages centred), up to 600 %. The pages fit the safe area's width;
 the centring insets never count into that width (they did in build 44: the pages sat shifted right, and a layout pass
 while scrolling re-laid them out and jumped to a page's top - "Scrolling rastet beim Loslassen auf nächste Seite ein").

@@ -80,6 +80,9 @@ it ("Seite 3 · PDF"). Case, diacritics and width are ignored as in the library'
 view, the hit itself scrolled into sight and marked in yellow for a few seconds; on the iPad the list stays open beside
 the note (one hit after the other), on the iPhone the sheet closes. The PDF is searched with its own PDFKit document on
 a queue of its own (at most 200 hits a page), so the note stays responsive; a query waits for a short pause in typing.
+A changed query empties the list at once (Search or a tap never opens an old query's hit); pages inserted, removed or
+moved search again (the page numbers changed). The index is asked for the open note's hits alone
+(`SearchIndex::Find(query, limit, note)`, tested), so other notes' hits never use up its limit.
 
 ## Full-text search (`core/search`, `app/Search`)
 

@@ -103,7 +103,9 @@ static UTType *XoppType(void) {
         actionProvider:^UIMenu *(NSArray<UIMenuElement *> *suggested) {
         if (item.location) {   // an opened folder: only taken out of the library again (its git sync stays available)
             UIAction *remove = [UIAction actionWithTitle:@"Aus der Bibliothek entfernen" image:[UIImage systemImageNamed:@"minus.circle"]
-                                              identifier:nil handler:^(UIAction *a) { [XSLibrary.shared removeLocation:item.url]; }];
+                                              identifier:nil handler:^(UIAction *a) {
+                if (![weakSelf refuseWhileSyncing:@[item.url]]) [XSLibrary.shared removeLocation:item.url];
+            }];
             remove.subtitle = @"Der Ordner und seine Dateien bleiben, wo sie sind";
             NSMutableArray *groups = [NSMutableArray array];
             NSArray *sync = [weakSelf syncMenuElementsFor:item];
@@ -160,6 +162,7 @@ static UTType *XoppType(void) {
     __weak XSLibraryViewController *weakSelf = self;
     [cell beginRenaming:^(NSString *name) {
         if (!name || [name isEqualToString:item.name]) return;
+        if ([weakSelf refuseWhileSyncing:@[item.url]]) return;
         NSError *error = nil;
         if (![XSLibrary.shared rename:item to:name error:&error]) [weakSelf showError:error];
     }];
@@ -171,6 +174,7 @@ static UTType *XoppType(void) {
     NSString *title = items.count == 1 ? [NSString stringWithFormat:@"„%@“ verschieben nach", items.firstObject.name]
                                        : [NSString stringWithFormat:@"%lu Objekte verschieben nach", (unsigned long)items.count];
     [self presentViewController:[XSFolderPicker sheetWithTitle:title action:@"Verschieben" chosen:^(NSURL *folder) {
+        if ([weakSelf refuseWhileSyncing:[[items valueForKey:@"url"] arrayByAddingObject:folder]]) return;
         NSError *error = nil;
         NSArray *moved = [XSLibrary.shared move:items to:folder error:&error];
         if (error) [weakSelf showError:error];
@@ -181,7 +185,7 @@ static UTType *XoppType(void) {
 }
 
 - (void)trashItems:(NSArray<XSItem *> *)items {
-    if (!items.count) return;
+    if (!items.count || [self refuseWhileSyncing:[items valueForKey:@"url"]]) return;
     NSError *error = nil;
     id token = [XSLibrary.shared trash:items error:&error];
     if (!token) { [self showError:error]; return; }
@@ -310,7 +314,7 @@ static UTType *XoppType(void) {
         }];
     }
     if (pictures.count) [self makeNotesFromProviders:pictures in:folder];
-    if (local.count && target.kind == XSItemFolder) {
+    if (local.count && target.kind == XSItemFolder && ![self refuseWhileSyncing:[[local valueForKey:@"url"] arrayByAddingObject:folder]]) {
         NSError *error = nil;
         [XSLibrary.shared move:local to:folder error:&error];
         if (error) [self showError:error];

@@ -32,6 +32,8 @@ typedef NS_ENUM(NSInteger, XSHitSource) { XSHitText, XSHitPDF, XSHitHandwriting,
 /// Hits in the notes' texts, PDFs, handwriting and pictures (main thread), and how many pages (handwriting or
 /// pictures) still wait for recognition.
 - (void)find:(NSString *)query done:(void (^)(NSArray<XSSearchHit *> *hits, NSInteger pending))done;
+/// The same in one note only (the open note's search: other notes' hits never use up the limit).
+- (void)find:(NSString *)query inNote:(NSURL *)note done:(void (^)(NSArray<XSSearchHit *> *hits, NSInteger pending))done;
 @end
 
 NS_ASSUME_NONNULL_END

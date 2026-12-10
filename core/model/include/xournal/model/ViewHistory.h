@@ -31,9 +31,9 @@ namespace xournal
         std::optional<ViewPlace> Forward(ViewPlace current);
         bool CanGoBack() const { return !back.empty(); }
         bool CanGoForward() const { return !forward.empty(); }
-        /// Pages were inserted or removed at `page` (`delta` pages, negative: removed): places follow their pages; a
-        /// place on a removed page goes to the page after it.
-        void PagesShifted(int page, int delta);
+        /// Pages were inserted, removed or moved (or such a change undone): the places' page numbers no longer name the
+        /// pages they were taken on - all are forgotten rather than going to a different page.
+        void Clear();
 
     private:
         std::deque<ViewPlace> back, forward;

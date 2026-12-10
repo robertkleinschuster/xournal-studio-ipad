@@ -53,4 +53,7 @@ typedef NS_ENUM(NSInteger, XSScope) { XSScopeFolder, XSScopeRecents, XSScopeFavo
 - (void)observeSync;
 /// "Mit Git verbinden …" for a folder, or "Jetzt synchronisieren" / "Synchronisierung …" for a workspace.
 - (NSArray<UIMenuElement *> *)syncMenuElementsFor:(XSItem *)item;
+/// YES (and says so) when one of the places is in, or holds, a workspace git is working in right now: renaming,
+/// moving, deleting or removing it then would pull the folder from under git (libgit2 writes on into the old path).
+- (BOOL)refuseWhileSyncing:(NSArray<NSURL *> *)places;
 @end

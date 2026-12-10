@@ -46,14 +46,16 @@ namespace xournal::tests
         EXPECT_EQ(at.page, 50);
     }
 
-    TEST(ViewHistory, PlacesFollowTheirPages)
+    TEST(ViewHistory, ChangedPagesForgetThePlaces)
     {
+        // A page inserted, removed or moved: the numbers would name other pages - nothing to go back to rather than
+        // the wrong page.
         ViewHistory h;
         h.Jump({ 3, 10 }, { 8, 0 });
-        h.Jump({ 8, 20 }, { 1, 0 });
-        h.PagesShifted(2, 1);     // a page inserted before page 3
-        h.PagesShifted(9, -1);    // the page the second place is on (now 9) removed
-        EXPECT_EQ(*h.Back({ 1, 0 }), (ViewPlace{ 9, 0 }));
-        EXPECT_EQ(*h.Back({ 9, 0 }), (ViewPlace{ 4, 10 }));
+        ASSERT_TRUE(h.Back({ 8, 0 }));
+        h.Clear();
+        EXPECT_FALSE(h.CanGoBack());
+        EXPECT_FALSE(h.CanGoForward());
+        EXPECT_FALSE(h.Back({ 8, 0 }));
     }
 }

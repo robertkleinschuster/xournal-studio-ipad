@@ -26,6 +26,6 @@ static xournal::ViewPlace Core(XSViewPlace p) { return {(int)p.page, p.y}; }
 
 - (BOOL)canGoBack { return _history.CanGoBack(); }
 - (BOOL)canGoForward { return _history.CanGoForward(); }
-- (void)pagesShiftedAt:(NSInteger)page by:(NSInteger)delta { _history.PagesShifted((int)page, (int)delta); }
+- (void)clear { _history.Clear(); }
 
 @end

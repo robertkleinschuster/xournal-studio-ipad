@@ -157,6 +157,8 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)jumpToPage:(NSInteger)page;
 - (void)goBack;
 - (void)goForward;
+/// The "Zurück zu Seite n" capsule hidden (its place is gone or taken).
+- (void)updateBackButton;
 /// Zurück / Vorwärts, Gehe zu Seite, Zoom - for the Mehr menu.
 - (UIMenu *)viewMenu;
 - (NSArray<UIKeyCommand *> *)navigationKeyCommands;

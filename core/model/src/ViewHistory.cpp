@@ -38,22 +38,9 @@ namespace xournal
         return place;
     }
 
-    void ViewHistory::PagesShifted(int page, int delta)
+    void ViewHistory::Clear()
     {
-        for (auto* places : { &back, &forward })
-        {
-            for (auto& p : *places)
-            {
-                if (delta < 0 && p.page >= page && p.page < page - delta)
-                {
-                    p.page = page; // on a removed page: the page after it now
-                    p.y = 0;
-                }
-                else if (p.page >= page)
-                {
-                    p.page = std::max(0, p.page + delta);
-                }
-            }
-        }
+        back.clear();
+        forward.clear();
     }
 }

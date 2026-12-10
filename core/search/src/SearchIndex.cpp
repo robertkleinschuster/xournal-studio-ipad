@@ -175,7 +175,7 @@ namespace xournal::search
 
     void SearchIndex::StoreRecognized(Source source, std::uint64_t key, std::wstring const& text) { Of(source)[key] = Make(text); }
 
-    std::vector<SearchHit> SearchIndex::Find(std::wstring_view query, size_t limit) const
+    std::vector<SearchHit> SearchIndex::Find(std::wstring_view query, size_t limit, std::string_view note) const
     {
         std::vector<SearchHit> hits;
         std::wstring needle = FoldedText(query);
@@ -188,6 +188,7 @@ namespace xournal::search
         };
         for (auto const& [id, n] : notes)
         {
+            if (!note.empty() && id != note) continue;
             auto pdf = n.pdf.empty() ? pdfTexts.end() : pdfTexts.find(n.pdf);
             for (size_t p = 0; p < n.texts.size() && hits.size() < limit; ++p)
             {

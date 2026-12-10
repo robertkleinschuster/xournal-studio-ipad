@@ -98,8 +98,9 @@ namespace xournal::search
         bool HasRecognized(Source source, std::uint64_t key) const;
         void StoreRecognized(Source source, std::uint64_t key, std::wstring const& text);
 
-        /// Every page where the query occurs (one hit per page and source), notes in order, at most `limit`.
-        std::vector<SearchHit> Find(std::wstring_view query, size_t limit = 500) const;
+        /// Every page where the query occurs (one hit per page and source), notes in order, at most `limit`; with
+        /// `note`, that note's only (the limit then counts its hits alone - the editor's search of the open note).
+        std::vector<SearchHit> Find(std::wstring_view query, size_t limit = 500, std::string_view note = {}) const;
 
         /// Drops PDF texts and recognised texts no note refers to any more: the index stays as big as the library.
         void Prune();

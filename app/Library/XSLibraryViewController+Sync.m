@@ -37,6 +37,24 @@ static NSString *PathOf(NSURL *url) { return url.URLByStandardizingPath.path; }
     return NO;
 }
 
+- (BOOL)refuseWhileSyncing:(NSArray<NSURL *> *)places {
+    XSSyncCenter *center = XSSyncCenter.shared;
+    for (NSURL *place in places) {
+        NSString *path = PathOf(place);
+        for (NSString *root in center.workspaces) {
+            if (![center isSyncing:root]) continue;
+            BOOL inside = [path isEqualToString:root] || [path hasPrefix:[root stringByAppendingString:@"/"]];
+            BOOL holds = [root hasPrefix:[path stringByAppendingString:@"/"]];
+            if (!inside && !holds) continue;
+            [XSToast show:[NSString stringWithFormat:@"„%@“ wird gerade synchronisiert – bitte gleich noch einmal versuchen.",
+                                                     root.lastPathComponent]
+                       in:self.view action:nil handler:nil];
+            return YES;
+        }
+    }
+    return NO;
+}
+
 #pragma mark - The button
 
 - (UIBarButtonItem *)makeSyncButton {

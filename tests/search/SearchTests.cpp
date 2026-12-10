@@ -135,6 +135,19 @@ namespace xournal::tests
         EXPECT_EQ(1u, index.Find(L"kapitel", 1).size()); // the limit
     }
 
+    TEST(SearchIndex, OneNotesHitsAreNotCutByOtherNotes)
+    {
+        // The editor's search of the open note: other notes' hits must not use up the limit before its own come.
+        SearchIndex index;
+        index.Update("a.xopp", NoteWith({ { L"Ohm", -1, 0 }, { L"Ohm", -1, 0 } }));
+        index.Update("b.xopp", NoteWith({ { L"Ohm und Volt", -1, 0 } }));
+        EXPECT_EQ(1u, index.Find(L"ohm", 1).size());
+        auto hits = index.Find(L"ohm", 1, "b.xopp");
+        ASSERT_EQ(1u, hits.size());
+        EXPECT_EQ("b.xopp", hits[0].note);
+        EXPECT_TRUE(index.Find(L"ohm", 10, "c.xopp").empty());
+    }
+
     TEST(SearchIndex, ANoteIsReadAgainOnlyWhenItsFileChanged)
     {
         SearchIndex index;

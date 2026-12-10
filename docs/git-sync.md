@@ -58,7 +58,9 @@ The Windows app opens a folder git already manages. On the iPad there is no git,
 - **"Mit Git verbinden …"** (a folder's context menu, or the sync menu for the folder shown): a folder with notes is
   committed and pushed as `main` - only to a remote **without** branches. A remote that already has notes is refused
   with the hint to clone it instead: two unrelated histories are never merged.
-- Refused inside another workspace or around one (no nested repositories). A failure leaves the folder as it was.
+- Refused inside another workspace or around one (no nested repositories). A failure leaves the folder as it was;
+  once the first push is through nothing talks to the server any more (the remote-tracking branch is written from what
+  was pushed), so no failure can leave a commit on the server that a retry would find "not empty".
 - The form asks for the address, user name and token (GitHub: a fine-grained personal access token with
   "Contents: Read and write" for the repository), and name and e-mail for the commits (remembered). The token goes
   into the Keychain (`kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`: readable by the background push, not in
@@ -89,7 +91,8 @@ hold nothing, so writing goes on. A step is refused while another step of the wo
 queued behind another. A pull over a note changed here that the server changed too is refused naming the note ("Holen
 geht nicht: … wurde hier geändert und auf dem Server auch"); a workspace on no branch (detached HEAD) or without a
 commit says so, and a commit there is refused (it would be lost); a fetch without an upstream branch says there is
-nothing to fetch.
+nothing to fetch. While git works in a workspace, the library refuses renaming, moving, deleting or removing a folder in
+or around it (a toast: "… wird gerade synchronisiert"): libgit2 would write on into the old path.
 
 Every step starts by repairing what an interrupted one left: a rebase the app was stopped in (HEAD detached, the
 server's files in the working tree) is aborted first, so the branch and the user's files are as before

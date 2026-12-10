@@ -69,12 +69,19 @@ namespace xournal::git
             {
                 Throw(std::format("Der Server hat das Hochladen abgelehnt: {}", rejected));
             }
-            upstream::Fetch(remote.get(), credentials);
+            // From here on the server has the commit: nothing may fail on the network any more, or the rollback would
+            // leave the commit on the server and a retry be refused as "not empty". The remote-tracking branch is
+            // written here (it is what was pushed) instead of fetched.
             git_reference* rawBranch = nullptr;
             Check("look up branch", git_reference_lookup(&rawBranch, repo, ref.c_str()));
             Reference branchRef(rawBranch);
-            std::string tracked = std::format("{}/{}", RemoteName, ref.substr(std::string("refs/heads/").size()));
-            Check("set upstream", git_branch_set_upstream(branchRef.get(), tracked.c_str()));
+            std::string name = ref.substr(std::string("refs/heads/").size());
+            std::string trackingRef = std::format("refs/remotes/{}/{}", RemoteName, name);
+            git_reference* rawTracking = nullptr;
+            Check("remote-tracking branch", git_reference_create(&rawTracking, repo, trackingRef.c_str(),
+                git_reference_target(branchRef.get()), 1, "connect: pushed"));
+            Reference tracking(rawTracking);
+            Check("set upstream", git_branch_set_upstream(branchRef.get(), std::format("{}/{}", RemoteName, name).c_str()));
         }
 
         // The remote's branches as fetched (refs/remotes/origin/..., without origin/HEAD).
