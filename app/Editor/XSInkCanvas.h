@@ -4,7 +4,8 @@
 // (and into the page's tiles) and the canvas is cleared in the same frame.
 //
 // Pressure: the Apple Pencil (1st generation) reports force - the stroke is written with per-segment widths as
-// Xournal++ does. The Apple Pencil (USB-C) reports none - the stroke is written with the tool's constant width
+// Xournal++ does. Force becomes pressure by InkWidth::PressureOfForce: an average touch writes the tool's
+// nominal width. The Apple Pencil (USB-C) reports none - the stroke is written with the tool's constant width
 // (Xournal++'s stroke without pressure). The decision is made per stroke from what the samples say, never from the
 // device model.
 //

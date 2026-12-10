@@ -16,6 +16,11 @@ and zoom - or write, see [Input](#input-pencil-fingers-palm-rejection). When the
 | Formen | line, arrow, rectangle, ellipse dragged out | the shape | one pen stroke of even width, as Xournal++'s shape tools |
 | Text | tap to write, tap a text to edit it | the font (Sans, Serif, Monospace) | `<text font size x y color>`, as upstream writes it |
 
+**Pressure.** UIKit reports the Pencil's force with 1 = an average touch (up to about 4.17). Pressure is
+`f / (f + 1)` (`InkWidth::PressureOfForce`, tested): average writing is half pressure, the pen's nominal size, as with
+Windows ink - harder writing gets wider and saturates softly (4.17 -> 0.81), light writing thinner but never vanishing.
+Until 2026-12-10 it was force / maximum force: average writing was a quarter pressure, strokes a third of their width.
+
 Everything is undoable (one step per stroke, eraser drag, move, paste, text) and autosaved; the keyboard's
 Cmd+Z / Shift+Cmd+Z, Cmd+C / X / V and Delete work too. Undo steps name their page by its stable identity (as the page
 edits do), so they stay right after pages were inserted, moved or deleted in the navigator.
@@ -179,6 +184,14 @@ What to look at on the iPad 10th gen (60 Hz, one frame = 16.7 ms): "Strich zeich
 (a few ms) and "Frames verpasst" at 0 while writing; "Kachel rendern" tells how long a page area takes to appear after
 zooming (PDF pages are the slowest); "Speicher" should stay flat while scrolling through a long note (tiles out of sight
 are released).
+
+## Recoloring a selection
+
+The selection's bar has **Farbe** (the palette symbol): the pen's six colors. The selected strokes take the color
+(core `PageEditor::Recolor`, tested), as the Windows app's "Farbe der ausgewählten Striche": each stroke keeps its
+element - widths, unknown attributes - and its place in the drawing order; only `color` changes; a highlighter keeps
+its transparency; texts and pictures keep their colors. The strokes change in place (same ids; a placement step like a
+move - `StrokePlacement` carries the element's color). One undo step ("Farbe ändern"); the selection stays.
 
 ## Rectangle selection, laser pointer, ruler
 

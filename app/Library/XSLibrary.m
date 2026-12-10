@@ -6,6 +6,8 @@
 NSNotificationName const XSLibraryDidChange = @"XSLibraryDidChange";
 
 static NSString *const kRecents = @"recents", *const kFavorites = @"favorites";
+static NSString *const kLastPages = @"lastPages";           // note (as recents name it) -> page
+static const NSUInteger kMaxLastPages = 300;
 static NSString *const kLocations = @"library.locations";   // the opened folders' bookmarks
 static const NSUInteger kMaxRecents = 30;
 
@@ -294,6 +296,24 @@ static BOOL AtOrBelow(NSString *path, NSString *root) {
     }];
 }
 
+- (NSString *)storedPathOf:(NSURL *)url { return [self relative:url]; }
+- (NSURL *)urlOfStoredPath:(NSString *)path { return [self absolute:path]; }
+
+- (NSInteger)lastPageOf:(NSURL *)note {
+    return [[NSUserDefaults.standardUserDefaults dictionaryForKey:kLastPages][[self relative:note]] integerValue];
+}
+
+- (void)setLastPage:(NSInteger)page of:(NSURL *)note {
+    NSMutableDictionary *d = [[NSUserDefaults.standardUserDefaults dictionaryForKey:kLastPages] ?: @{} mutableCopy];
+    NSString *key = [self relative:note];
+    if (page <= 0) [d removeObjectForKey:key]; else d[key] = @(page);
+    if (d.count > kMaxLastPages) {   // bounded: the notes not among the recents go first
+        NSArray *recent = [NSUserDefaults.standardUserDefaults stringArrayForKey:kRecents] ?: @[];
+        for (NSString *k in d.allKeys) if (d.count > kMaxLastPages && ![recent containsObject:k]) [d removeObjectForKey:k];
+    }
+    [NSUserDefaults.standardUserDefaults setObject:d forKey:kLastPages];
+}
+
 - (BOOL)isFavorite:(XSItem *)item {
     return [[NSUserDefaults.standardUserDefaults stringArrayForKey:kFavorites] containsObject:item.relativePath];
 }
@@ -310,6 +330,16 @@ static BOOL AtOrBelow(NSString *path, NSString *root) {
 
 // A rename or move: the lists follow (the item itself, and everything below a folder).
 - (void)moved:(NSString *)from to:(NSString *)to {
+    NSDictionary *pages = [NSUserDefaults.standardUserDefaults dictionaryForKey:kLastPages];
+    if (pages.count) {
+        NSMutableDictionary *d = [NSMutableDictionary dictionary];
+        [pages enumerateKeysAndObjectsUsingBlock:^(NSString *p, id page, BOOL *stop) {
+            if ([p isEqualToString:from]) d[to] = page;
+            else if ([p hasPrefix:[from stringByAppendingString:@"/"]]) d[[to stringByAppendingString:[p substringFromIndex:from.length]]] = page;
+            else d[p] = page;
+        }];
+        [NSUserDefaults.standardUserDefaults setObject:d forKey:kLastPages];
+    }
     for (NSString *key in @[kRecents, kFavorites]) {
         [self update:key with:^NSArray *(NSArray<NSString *> *list) {
             NSMutableArray *l = [NSMutableArray new];

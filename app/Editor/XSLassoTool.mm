@@ -258,6 +258,9 @@ using xournal::Matrix;
         _chrome.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
         __weak XSLassoTool *weakSelf = self;
         _chrome.command = ^(XSSelectionCommand c) { [weakSelf perform:c]; };
+        _chrome.colors = [host.settings colorsFor:XSToolPen];
+        _chrome.colorNames = [host.settings colorNamesFor:XSToolPen];
+        _chrome.recolor = ^(UIColor *color) { [weakSelf recolor:color]; };
         [host.overlayView addSubview:_chrome];
     }
     xournal::Point a = _preview.Apply({_bounds.x, _bounds.y}), b = _preview.Apply({_bounds.Right(), _bounds.Bottom()});
@@ -329,6 +332,23 @@ using xournal::Matrix;
         }
     }
     [host toolChangedDocument];
+}
+
+// The selection's strokes in another color (one undo step); the selection stays (the same strokes), its layer redrawn.
+- (void)recolor:(UIColor *)color {
+    if (!self.hasSelection) return;
+    NSInteger index = [self index];
+    if (index == NSNotFound) return;
+    CGFloat r, g, b, a;
+    [color getRed:&r green:&g blue:&b alpha:&a];
+    if (![_host.document recolorSelection:_selection
+            to:{0xFF, (uint8_t)lround(r * 255), (uint8_t)lround(g * 255), (uint8_t)lround(b * 255)} onPage:index]) return;
+    xournal::Selection now = _selection;
+    XSPageView *page = _page;
+    [self dropSelection];
+    _page = page;
+    [self lift:now];
+    [_host toolChangedDocument];
 }
 
 - (void)pasteAt:(CGPoint)point onPage:(XSPageView *)page {

@@ -280,6 +280,34 @@ namespace xournal
         return PageSwap{ { *added }, std::move(old), {}, {} };
     }
 
+    std::optional<PagePlacement> PageEditor::Recolor(Selection const& selection, Color color)
+    {
+        PagePlacement before = Capture(Selection{ selection.strokes, {} });
+        bool changed = false;
+        for (auto const& [id, captured] : before.strokes)
+        {
+            InkStore::Entry entry = captured;
+            Color inkColor = color;
+            inkColor.a = entry.ink.look.color.a; // a highlighter's transparency is the ink's, not its look's
+            auto element = page.Ink().ElementOf(id);
+            std::optional<Color> written;
+            if (element)
+            {
+                Color old = ParseColor(element->Attribute(L"color"), Colors::Black);
+                written = color;
+                if (entry.ink.look.highlighter) written->a = old.a; // the highlighter keeps its transparency
+                if (*written == old) written.reset();
+            }
+            if (entry.ink.look.color == inkColor && !written) continue;
+            entry.ink.look.color = inkColor;
+            ink.Replace(id, entry);
+            if (written) page.Ink().RecordColor(id, *written);
+            changed = true;
+        }
+        if (!changed) return std::nullopt;
+        return before;
+    }
+
     PageSwap PageEditor::AddItem(XmlElementPtr item)
     {
         page.AddToTopLayer({ item });

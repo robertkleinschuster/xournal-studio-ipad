@@ -164,6 +164,50 @@ namespace xournal::git
         return result;
     }
 
+    bool GitSync::Commit(path const& root, std::string const& message, std::string const& machineName, Moment now)
+    {
+        Library library;
+        Repository repo = Open(root);
+        if (!branch::IsDirty(repo.get()))
+        {
+            return false;
+        }
+        Signature signature = branch::MakeSignature(repo.get(), now);
+        std::string text = message.empty() ? branch::CommitMessage(machineName, now) : message;
+        if (text.back() != '\n')
+        {
+            text += '\n'; // as git commit writes it
+        }
+        branch::CommitAll(repo.get(), signature.get(), text);
+        return true;
+    }
+
+    bool GitSync::Push(path const& root, CredentialProvider const& credentials)
+    {
+        std::lock_guard network(upstream::NetworkLock());
+        Library library;
+        Repository repo = Open(root);
+        branch::Track(repo.get()); // no upstream branch: nowhere to push
+        Remote remote = upstream::RemoteOf(repo.get(), Head(repo.get()).get());
+        upstream::Fetch(remote.get(), credentials);
+        branch::Tracking tracking = branch::Track(repo.get());
+        if (tracking.behind > 0)
+        {
+            Throw(std::format("Auf dem Server gibt es {} neue Commits. Zuerst holen (oder synchronisieren), dann hochladen.",
+                tracking.behind));
+        }
+        if (tracking.ahead == 0)
+        {
+            return false;
+        }
+        std::string rejected = upstream::Push(repo.get(), remote.get(), tracking.head.get(), credentials);
+        if (!rejected.empty())
+        {
+            Throw(std::format("Der Server hat das Hochladen abgelehnt: {}", rejected));
+        }
+        return true;
+    }
+
     SyncResult GitSync::Sync(path const& root, CredentialProvider const& credentials, std::string const& machineName, Moment now)
     {
         return detail::SyncWith(root, credentials, machineName, now, {});

@@ -56,11 +56,36 @@
         [b.widthAnchor constraintEqualToConstant:44].active = YES;
         [b.heightAnchor constraintEqualToConstant:40].active = YES;
         [stack addArrangedSubview:b];
+        if (i == XSSelectionDuplicate) [stack addArrangedSubview:[self colorButton]];
     }
-    stack.frame = CGRectMake(4, 0, 4 * 44 + 3 * 2, 40);
+    stack.frame = CGRectMake(4, 0, 5 * 44 + 4 * 2, 40);
     bar.frame = CGRectMake(0, 0, CGRectGetMaxX(stack.frame) + 4, 40);
     [bar.contentView addSubview:stack];
     return bar;
+}
+
+// "Farbe der ausgewählten Striche": the palette as a menu (as the Windows app's toolbar button).
+- (UIButton *)colorButton {
+    UIButton *b = [UIButton buttonWithType:UIButtonTypeSystem];
+    [b setImage:[UIImage systemImageNamed:@"paintpalette"] forState:UIControlStateNormal];
+    b.accessibilityLabel = @"Farbe der ausgewählten Striche";
+    __weak XSSelectionChrome *weakSelf = self;
+    b.menu = [UIMenu menuWithTitle:@"Farbe der Striche" children:@[[UIDeferredMenuElement elementWithUncachedProvider:
+        ^(void (^completion)(NSArray<UIMenuElement *> *)) {
+        XSSelectionChrome *s = weakSelf;
+        NSMutableArray *items = [NSMutableArray array];
+        for (NSUInteger i = 0; i < s.colors.count; i++) {
+            UIColor *color = s.colors[i];
+            UIImage *swatch = [[UIImage systemImageNamed:@"circle.fill"] imageWithTintColor:color renderingMode:UIImageRenderingModeAlwaysOriginal];
+            [items addObject:[UIAction actionWithTitle:i < s.colorNames.count ? s.colorNames[i] : @"" image:swatch identifier:nil
+                                               handler:^(UIAction *a) { if (weakSelf.recolor) weakSelf.recolor(color); }]];
+        }
+        completion(items);
+    }]]];
+    b.showsMenuAsPrimaryAction = YES;
+    [b.widthAnchor constraintEqualToConstant:44].active = YES;
+    [b.heightAnchor constraintEqualToConstant:40].active = YES;
+    return b;
 }
 
 - (void)tapped:(UIButton *)b {

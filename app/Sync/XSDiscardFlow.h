@@ -16,7 +16,7 @@ NS_ASSUME_NONNULL_BEGIN
                          confirmed:(void (^)(void))confirmed cancelled:(nullable void (^)(void))cancelled;
 
 /// The whole flow for a file or folder of the library (or a workspace's root): plan, nothing to do ("… hat keine
-/// Änderungen seit der letzten Synchronisierung."), ask, discard, a toast with "Widerrufen".
+/// Änderungen seit dem letzten Commit."), ask, discard, a toast with "Widerrufen".
 + (void)discard:(NSURL *)item name:(NSString *)name from:(UIViewController *)controller;
 
 @end

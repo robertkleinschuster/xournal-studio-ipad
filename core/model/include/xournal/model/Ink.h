@@ -46,6 +46,13 @@ namespace xournal
         constexpr double Factor(double pressure) { return 0.25 + 1.5 * pressure; }
         constexpr double PressureFor(double factor) { return (factor - 0.25) / 1.5; }
         constexpr double FullPressureFactor = Factor(1);
+
+        /// The Apple Pencil's force as pressure: UIKit's force is 1 for an average touch (Apple's definition), up to
+        /// about 4.17. Average writing is half pressure - the tool's nominal size, as Windows ink's average pen - and
+        /// pressure saturates softly above it (f / (f + 1): 0.3 -> 0.23, 1 -> 0.5, 2 -> 0.67, 4.17 -> 0.81) rather than
+        /// being cut at a maximum. Linear force / maximum made average writing a quarter pressure: strokes a third of
+        /// their width, light ones vanishing.
+        constexpr double PressureOfForce(double force) { return force <= 0 ? 0 : force / (force + 1); }
     }
 
     /// A page's strokes in the ink layer while the page has a view (implemented by the app over InkPages).

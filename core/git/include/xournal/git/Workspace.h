@@ -36,6 +36,12 @@ namespace xournal::git
         std::optional<Identity> GetIdentity(path const& root);
         void SetIdentity(path const& root, Identity const& identity);
 
+        /// Whether the app syncs the workspace on its own (launch, foreground, closing a note, background): this
+        /// device's choice, kept in the workspace's own config (`xournalstudio.autosync`, never pushed). Off unless set:
+        /// then nothing is committed without the user.
+        bool GetAutoSync(path const& root);
+        void SetAutoSync(path const& root, bool on);
+
         /// The URL of the remote HEAD's branch tracks (else "origin"'s); nothing when there is none.
         std::optional<std::string> RemoteUrl(path const& root);
 

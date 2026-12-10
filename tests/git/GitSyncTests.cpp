@@ -206,6 +206,62 @@ TEST(GitSync, PullOnlyNeverCommits)
     EXPECT_EQ(git::GitSync::GetStatus(s.ipad.Root()).size(), 1u);
 }
 
+TEST(GitSync, CommitOnlyCommitsWithTheUsersMessageAndNeverTalksToTheServer)
+{
+    Setting s;
+    s.StartNotebook();
+    s.ipad.Connect(s.server.url);
+    EXPECT_FALSE(git::GitSync::Commit(s.ipad.Root(), "Kapitel 3", "iPad", TestMoment())); // nothing to commit
+    s.ipad.Write("Mathe/Analysis.xopp", "v2");
+    s.ipad.Write("Mathe/Neu.xopp", "n");
+    EXPECT_TRUE(git::GitSync::Commit(s.ipad.Root(), "Kapitel 3", "iPad", TestMoment()));
+    EXPECT_EQ(HeadMessage(s.ipad.Root()), "Kapitel 3\n");
+    EXPECT_TRUE(git::GitSync::GetStatus(s.ipad.Root()).empty());
+    EXPECT_EQ(git::GitSync::GetDivergence(s.ipad.Root()), (git::Divergence{ 1, 0 })); // not pushed
+    s.ipad.Write("Mathe/Neu.xopp", "n2");
+    EXPECT_TRUE(git::GitSync::Commit(s.ipad.Root(), "", "iPad", TestMoment())); // empty: the sync's message
+    EXPECT_EQ(HeadMessage(s.ipad.Root()), "Sync from iPad (2026-12-06 10:30)\n");
+}
+
+TEST(GitSync, PushUploadsOnlyCommitsAndRefusesWhenTheServerMoved)
+{
+    Setting s;
+    s.StartNotebook();
+    s.ipad.Connect(s.server.url);
+    EXPECT_FALSE(git::GitSync::Push(s.ipad.Root(), {})); // nothing to push
+    s.ipad.Write("Mathe/Neu.xopp", "n");
+    git::GitSync::Commit(s.ipad.Root(), "Neu", "iPad", TestMoment());
+    s.ipad.Write("Mathe/Offen.xopp", "not committed");
+    EXPECT_TRUE(git::GitSync::Push(s.ipad.Root(), {}));
+    EXPECT_EQ(git::GitSync::GetDivergence(s.ipad.Root()), (git::Divergence{ 0, 0 }));
+    EXPECT_EQ(git::GitSync::GetStatus(s.ipad.Root()).size(), 1u); // the uncommitted file stays uncommitted
+    s.windows.Sync();
+    EXPECT_EQ(s.windows.Read("Mathe/Neu.xopp"), "n");
+    EXPECT_FALSE(std::filesystem::exists(s.windows.File("Mathe/Offen.xopp")));
+
+    // the other device pushed meanwhile: nothing is uploaded, nothing rebased
+    s.windows.Write("Mathe/Windows.xopp", "w");
+    s.windows.Sync();
+    s.ipad.Write("Mathe/Neu.xopp", "n2");
+    git::GitSync::Commit(s.ipad.Root(), "Neu 2", "iPad", TestMoment());
+    EXPECT_THROW(git::GitSync::Push(s.ipad.Root(), {}), git::SyncError);
+    EXPECT_EQ(git::GitSync::GetDivergence(s.ipad.Root()), (git::Divergence{ 1, 1 }));
+    EXPECT_FALSE(std::filesystem::exists(s.ipad.File("Mathe/Windows.xopp")));
+}
+
+TEST(GitSync, AutoSyncIsOffUntilTheDeviceTurnsItOn)
+{
+    Setting s;
+    s.StartNotebook();
+    s.ipad.Connect(s.server.url);
+    EXPECT_FALSE(git::Workspace::GetAutoSync(s.ipad.Root()));
+    git::Workspace::SetAutoSync(s.ipad.Root(), true);
+    EXPECT_TRUE(git::Workspace::GetAutoSync(s.ipad.Root()));
+    git::Workspace::SetAutoSync(s.ipad.Root(), false);
+    EXPECT_FALSE(git::Workspace::GetAutoSync(s.ipad.Root()));
+    EXPECT_TRUE(git::GitSync::GetStatus(s.ipad.Root()).empty()); // the setting is not a change to sync
+}
+
 TEST(GitSync, DeletionsAreSynced)
 {
     Setting s;

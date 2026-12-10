@@ -101,6 +101,11 @@ namespace xournal
         Rect BoundsOf(Selection const& selection, TextMeasure const& measure) const;
         /// Moves/scales the selection by `m` (strokes keep their widths; texts scale their size).
         void Transform(Selection const& selection, Matrix const& m);
+        /// "Farbe der ausgewählten Striche" (as the Windows app): the selection's strokes get `color` in place - same
+        /// ids, same elements (widths, unknown attributes, place in the layer), only the `color` attribute changes; a
+        /// highlighter keeps its transparency. Texts and pictures keep theirs. Returns how they were (Restore undoes it
+        /// in one step); nothing when no stroke changed.
+        std::optional<PagePlacement> Recolor(Selection const& selection, Color color);
         /// Takes the selection off the page; returns the swap that puts it back.
         PageSwap Remove(Selection const& selection);
         /// The selection as a clip (XoppClip, relative to the selection's corner) for the clipboard.

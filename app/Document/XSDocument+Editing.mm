@@ -127,6 +127,16 @@ static Selection SelectionOf(PagePlacement const &p) {
     [self pageChanged:index rect:XSCGRect(Union(before, editor.BoundsOf(selection, kMeasure))) added:NO];
 }
 
+- (BOOL)recolorSelection:(Selection const &)selection to:(xournal::Color)color onPage:(NSInteger)index {
+    PageEditor editor = [self editorOfPage:index];
+    xournal::Rect area = editor.BoundsOf(selection, kMeasure);   // before: the old strokes are gone after
+    auto undo = editor.Recolor(selection, color);
+    if (!undo) return NO;
+    [self registerPlacement:std::move(*undo) page:index name:@"Farbe ändern"];
+    [self pageChanged:index rect:XSCGRect(area) added:NO];
+    return YES;
+}
+
 - (void)removeSelection:(Selection const &)selection onPage:(NSInteger)index name:(NSString *)name {
     if (selection.Empty()) return;
     xournal::Rect area = [self boundsOfSelection:selection onPage:index];

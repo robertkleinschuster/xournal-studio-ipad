@@ -31,6 +31,18 @@ Bibliothek entfernen** (the bookmark is forgotten, the folder and its files stay
 actions. Settings that name files in it (recents, favorites, the last task list) keep their absolute paths; the
 library's own keep paths relative to it (its container moves with app updates).
 
+## Windows (iPad)
+
+The iPad shows as many windows of the app as the user opens: a note's menu **In neuem Fenster öffnen**, or a note
+dragged from the grid to the screen's edge - Split View puts the exercise next to the notes. Each window is a library
+with the note on top; after a relaunch each window comes back with its note at its page (`NSUserActivity`
+`tools.robs.xournalstudio.note`, the scene's restoration activity). A note is open in one window at a time (its
+autosave and undo are one): opening it again brings its window forward. A tapped reminder opens its list in the window
+in front.
+
+A note opens at the page it was left at (kept per note, following renames and moves; a search hit or a task's link
+opens its own page).
+
 ## What the library does
 
 | | |

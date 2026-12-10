@@ -1,7 +1,8 @@
 # Git sync
 
 A library folder can be a **workspace**: a git repository with a remote (GitHub over HTTPS, or any git server with
-smart HTTP). The app keeps it in sync on its own, entirely on the device - no Mac, no git installation, no other app.
+smart HTTP). The user runs git by hand (Commit, Pull, Push, Fetch, Synchronisieren) or lets the app sync on its own
+("Automatisch synchronisieren", per workspace and device) - entirely on the device - no Mac, no git installation, no other app.
 The same repository can be the project folder of [Xournal Studio for Windows](https://github.com/robertkleinschuster/xournal-studio-windows):
 both apps commit, pull and push it the same way, so a notebook moves between Windows and the iPad without anything to
 convert or configure.
@@ -31,11 +32,12 @@ decides whether two clients get along is identical:
 | What is committed | everything in the working directory: `git_index_add_all("*")` + `git_index_update_all` (new, changed, deleted; `.gitignore` respected) | the same calls (`branch::CommitAll`) |
 | Commit message | `Sync from <computer name> (yyyy-MM-dd HH:mm)` + LF, local time | the same format; the name is the device's (`UIDevice.name`, e.g. "iPad") |
 | Author, committer | `user.name` / `user.email` from git's config; missing ones: "Git-Name und -E-Mail sind nicht eingestellt" | the same lookup; the setup form writes them into the workspace's `.git/config` |
-| When it is committed | when the user syncs (button, menu) | whenever a sync runs (see "When") - the commit step itself is the same |
+| When it is committed | when the user syncs (button, menu) | when the user commits or syncs; with "Automatisch synchronisieren" also on the triggers (see "When") - the commit step itself is the same |
 | Pull strategy | fetch, then fast-forward when there is nothing local, else **rebase** the local commits onto the upstream branch; never a merge commit | the same (`GitSync::Sync`, `rebase::OntoUpstream`, `branch::FastForward`) |
 | Push | HEAD's branch to its upstream branch; a refusal because the server moved: fetch, rebase, push again, up to 4 attempts | the same loop |
 | Conflict | the rebase is aborted (`git_rebase_abort`), the local commit stays, nothing is pushed; `SyncConflict` "Konflikt in a, b"; never left mid-rebase | the same; plus the app offers the resolution (below) |
-| Pull only | fast-forward, or rebase with a clean working tree; never commits | `GitSync::Pull`, the same (not used by the app's triggers) |
+| Pull only | fast-forward, or rebase with a clean working tree; never commits | `GitSync::Pull`, the same ("Pull") |
+| Commit only, push only | git's own commands | `GitSync::Commit` (the user's message; empty: the sync's), `GitSync::Push` (fetches first; refused when the server has commits this device has not - never rebases) |
 | Status | `GetStatus` / `WithFolders`, ahead/behind from the local references, the sync button's texts (`SyncStatus`) | the same functions and texts (`SyncState.h`), plus a per-item state (below) |
 | Sign-in | the Credential Manager's `git:https://host` (Git for Windows' entries), user name + password/token | the Keychain, generic password with service `git:https://host` - the same target names (`GitCredentials::Targets`) |
 | LFS | not supported (libgit2 has no LFS) | not supported, for the same reason: pointer files stay pointer files on both |
@@ -62,7 +64,26 @@ The Windows app opens a folder git already manages. On the iPad there is no git,
   into the Keychain (`kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`: readable by the background push, not in
   backups); "Anmeldung ändern …" in a workspace's details replaces it.
 
-## When
+## Manual or automatic (user, 2026-12-10)
+
+"Es soll nicht automatisch committed werden oder zumindest ein Toggle geben; manuelles Committen, Pushen, Pullen soll
+möglich sein." Per workspace and device the switch **"Automatisch synchronisieren"** (the sync menu, a folder's "Git"
+menu, the details sheet) - **off unless turned on**, also for workspaces set up before. It is kept in the workspace's
+own `.git/config` (`xournalstudio.autosync`, `Workspace::GetAutoSync`/`SetAutoSync`, tested): local to the device,
+never committed or pushed, and it moves with the folder.
+
+- **Off (manual):** nothing is committed or uploaded without the user. At launch and in front the workspace is only
+  fetched (the status shows "↓2"; a failed fetch is logged, not shown). No retries, no background runs, closing a note
+  only refreshes the badges.
+- **On:** the triggers below, as before.
+
+The steps, the same in the menus and the sheet (`XSSyncSheetViewController gitActionsFor:` / `perform:on:from:`,
+`XSSyncCenter perform:on:message:completion:`): **Synchronisieren** (commit, pull, push), **Commit …** (asks for the
+message; the placeholder is the sync's "Sync from iPad (…)"), **Pull**, **Push**, **Fetch**. Each holds the open notes
+as a sync does (saved before, a note a pull changed goes to its editor) and is refused while another step of the
+workspace runs - a manual step is never queued behind another.
+
+## When (automatic)
 
 | Trigger | What |
 |---|---|
@@ -102,17 +123,16 @@ the old name and removes the new one, files only in the index are taken out of i
 that are overwritten are kept as copies in the trash first, so "Widerrufen" brings them back (the copies are put back
 over the restored files, the new files back in place; a deleted file that came back stays).
 
-On the iPad the app commits at every sync (launch, foreground, closing a note, background), so "the last commit" is the
-last sync - exactly what the Windows app means, where only syncing commits. The changes to discard are therefore those
-since then: typically the note being written.
+"The last commit" is the last Commit or sync (with "Automatisch synchronisieren" every trigger commits, so it is
+typically the note being written) - the texts say "seit dem letzten Commit".
 
 - **In the editor:** "Mehr" -> "Änderungen verwerfen …" (only in a synchronised folder). The note is saved and held
   while the question is open; after "Verwerfen" it is opened again from the restored file (a note that was new is gone
   and the editor closes).
 - **In the library:** a pending item's context menu (note or folder) and a workspace's sync menu ("Alle Änderungen
   verwerfen …"). A note open in the editor is not discarded from the library.
-- The question lists what happens, as the Windows dialog does: "Bekommen den Stand der letzten Synchronisierung zurück:
-  …", "Die jetzige Fassung kommt in den Papierkorb.", "Neu seit der letzten Synchronisierung – kommen in den Papierkorb:
+- The question lists what happens, as the Windows dialog does: "Bekommen den Stand des letzten Commits zurück:
+  …", "Die jetzige Fassung kommt in den Papierkorb.", "Neu seit dem letzten Commit – kommen in den Papierkorb:
   …" (at most eight names per list, "… und n weitere").
 - It runs as one step on the git queue, between syncs: the plan is made again there and must equal the one the user
   confirmed - if a sync committed in between, nothing happens ("Der Ordner hat sich inzwischen geändert"). Copies and

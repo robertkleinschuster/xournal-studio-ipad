@@ -129,6 +129,23 @@ drag and drop, Cmd-V) and Vision's quality on real handwriting on the iPad; OCR 
   an AirPlay screen, a PDF area pasted onto graph paper; an iCloud Drive folder and a git client's folder opened, a
   note in it not yet downloaded, sync in an opened repository.
 
+## Milestone 10: recolor, windows, the page a note was left at (done)
+
+- Recoloring the selection's strokes ([editor.md](editor.md#recoloring-a-selection)), several windows (Split View with
+  two notes) and notes opening where they were left ([library.md](library.md#windows-ipad)).
+- To check on the iPad: two notes side by side in Split View, a window coming back after the app was closed, a note
+  opened again from the other window; recolor a mix of pen and highlighter strokes and undo.
+- Git by hand (user, 2026-12-10): "Automatisch synchronisieren" per workspace, off unless turned on; Commit (with a
+  message), Pull, Push, Fetch, Synchronisieren in the menus and the sheet ([git-sync.md](git-sync.md#manual-or-automatic-user-2026-12-10)).
+- Pencil pressure: an average touch writes the nominal width ([editor.md](editor.md)); to check on the iPad whether the
+  widths feel right now.
+
+## Milestone 11: iPad markup import/export (in progress)
+
+- The Windows app's "PDF mit iPad-Anmerkungen importieren" and "Für iPad exportieren" (PencilKit/PaperKit ink in
+  `/AAPL:AKExtras`, standard annotations with the original element), ported to `core/markup` on qpdf 12.4.2 (the
+  Windows app's library and version, `tools/qpdf`), the same round trip.
+
 ## Then
 
 - A home-screen widget (needs a WidgetKit extension: SwiftUI, so a Swift toolchain this Mac does not have yet).

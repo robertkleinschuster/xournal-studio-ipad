@@ -21,6 +21,8 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, readonly) NSInteger currentPage;
 /// Scrolls so that the page's top is in sight.
 - (void)goToPage:(NSInteger)index animated:(BOOL)animated;
+/// The editor showing a note in any window (one note is open in one window at a time: its autosave and undo are one).
++ (nullable XSEditorViewController *)editorShowing:(NSURL *)note;
 @end
 
 NS_ASSUME_NONNULL_END

@@ -19,6 +19,7 @@ namespace xournal::git
     {
         constexpr char const* RemoteName = "origin";
         constexpr char const* NewBranch = "main";
+        constexpr char const* AutoSyncKey = "xournalstudio.autosync"; // this device's choice, in .git/config only
 
         bool HasGit(path const& folder)
         {
@@ -253,6 +254,30 @@ namespace xournal::git
         Config local(rawLocal);
         Check("set user.name", git_config_set_string(local.get(), "user.name", identity.name.c_str()));
         Check("set user.email", git_config_set_string(local.get(), "user.email", identity.email.c_str()));
+    }
+
+    bool Workspace::GetAutoSync(path const& root)
+    {
+        Library library;
+        Repository repo = Open(root);
+        git_config* raw = nullptr;
+        Check("config", git_repository_config_snapshot(&raw, repo.get()));
+        Config config(raw);
+        int on = 0;
+        return git_config_get_bool(&on, config.get(), AutoSyncKey) == 0 && on != 0;
+    }
+
+    void Workspace::SetAutoSync(path const& root, bool on)
+    {
+        Library library;
+        Repository repo = Open(root);
+        git_config* raw = nullptr;
+        Check("config", git_repository_config(&raw, repo.get()));
+        Config all(raw);
+        git_config* rawLocal = nullptr;
+        Check("local config", git_config_open_level(&rawLocal, all.get(), GIT_CONFIG_LEVEL_LOCAL));
+        Config local(rawLocal);
+        Check("set autosync", git_config_set_bool(local.get(), AutoSyncKey, on ? 1 : 0));
     }
 
     std::optional<std::string> Workspace::RemoteUrl(path const& root)

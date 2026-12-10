@@ -31,6 +31,21 @@ namespace xournal::tests
         std::vector<double> Dashes(std::wstring style) { return Strokes::Dashes(&style); }
     }
 
+    TEST(InkWidth, AnAverageApplePencilTouchDrawsTheNominalWidthAndHarderSaturatesSoftly)
+    {
+        EXPECT_DOUBLE_EQ(0.5, InkWidth::PressureOfForce(1.0)); // UIKit: 1 = an average touch
+        EXPECT_DOUBLE_EQ(1.0, InkWidth::Factor(InkWidth::PressureOfForce(1.0))); // = the ink's size
+        EXPECT_DOUBLE_EQ(0.0, InkWidth::PressureOfForce(0.0));
+        EXPECT_LT(InkWidth::PressureOfForce(4.17), 1.0); // the Pencil's maximum: still below full pressure
+        EXPECT_GT(InkWidth::PressureOfForce(4.17), 0.8);
+        double last = 0;
+        for (double f = 0.1; f < 4.2; f += 0.1)
+        {
+            EXPECT_GT(InkWidth::PressureOfForce(f), last); // more force, wider - never a step
+            last = InkWidth::PressureOfForce(f);
+        }
+    }
+
     TEST(Strokes, RoundTripKeepsPointsColorAndWidths)
     {
         auto ink = InkOfXml(R"(<stroke tool="pen" color="#ff0000ff" width="2 1.5 1.8 1.2">1.5 2.5 10 20 30 40 50 60</stroke>)");

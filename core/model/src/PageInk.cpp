@@ -199,6 +199,15 @@ namespace xournal
         }
     }
 
+    void PageInk::RecordColor(StrokeId id, Color color)
+    {
+        auto it = strokeElements.find(id);
+        if (it != strokeElements.end())
+        {
+            it->second->SetAttribute(L"color", FormatColor(color));
+        }
+    }
+
     XmlElementPtr PageInk::ElementOf(StrokeId id) const
     {
         auto it = strokeElements.find(id);
@@ -219,11 +228,12 @@ namespace xournal
         std::vector<StrokePlacement> placement;
         for (StrokeId id : strokes)
         {
-            StrokePlacement p{ id, transformOf ? transformOf(id) : view ? view->TransformOf(id) : Matrix{}, std::nullopt };
+            StrokePlacement p{ id, transformOf ? transformOf(id) : view ? view->TransformOf(id) : Matrix{}, std::nullopt, std::nullopt };
             auto it = strokeElements.find(id);
             if (it != strokeElements.end())
             {
                 p.coordinates = it->second->Value();
+                if (auto color = it->second->Attribute(L"color")) p.color = *color;
             }
             placement.push_back(std::move(p));
         }
@@ -235,14 +245,22 @@ namespace xournal
     {
         for (size_t i = 0; i < current.size() && i < placement.size(); ++i)
         {
-            if (!current[i] || !placement[i].coordinates)
+            if (!current[i])
             {
                 continue;
             }
             auto it = strokeElements.find(*current[i]);
-            if (it != strokeElements.end())
+            if (it == strokeElements.end())
+            {
+                continue;
+            }
+            if (placement[i].coordinates)
             {
                 it->second->SetValue(*placement[i].coordinates);
+            }
+            if (placement[i].color)
+            {
+                it->second->SetAttribute(L"color", *placement[i].color);
             }
         }
     }

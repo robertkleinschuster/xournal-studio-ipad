@@ -110,6 +110,10 @@ static UTType *XoppType(void) {
                                             handler:^(UIAction *a) { [weakSelf trashItems:@[item]]; }];
         trash.attributes = UIMenuElementAttributesDestructive;
         NSMutableArray *first = [NSMutableArray arrayWithObjects:rename, duplicate, move, star, nil];
+        if (item.kind == XSItemNote && UIApplication.sharedApplication.supportsMultipleScenes) {
+            [first addObject:[UIAction actionWithTitle:@"In neuem Fenster öffnen" image:[UIImage systemImageNamed:@"rectangle.split.2x1"]
+                                            identifier:nil handler:^(UIAction *a) { [weakSelf openInNewWindow:item.url]; }]];
+        }
         if (item.kind == XSItemNote) {
             [first addObject:[UIAction actionWithTitle:@"Teilen und exportieren …" image:[UIImage systemImageNamed:@"square.and.arrow.up"]
                                             identifier:nil handler:^(UIAction *a) {
@@ -216,6 +220,9 @@ static UTType *XoppType(void) {
     XSItem *item = self.items[[self.source itemIdentifierForIndexPath:ip]];
     if (!item) return @[];
     NSItemProvider *provider = item.kind == XSItemFolder ? [NSItemProvider new] : [[NSItemProvider alloc] initWithContentsOfURL:item.url];
+    // a note dragged to the screen's edge opens in a window of its own
+    if (item.kind == XSItemNote) [provider registerObject:[XSLibraryViewController activityForNote:item.url page:-1]
+                                               visibility:NSItemProviderRepresentationVisibilityOwnProcess];
     UIDragItem *drag = [[UIDragItem alloc] initWithItemProvider:provider];
     drag.localObject = item;   // inside the app: a move; to another app: the file
     return @[drag];

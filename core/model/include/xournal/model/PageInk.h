@@ -35,6 +35,7 @@ namespace xournal
         StrokeId id = 0;
         Matrix transform;
         std::optional<std::wstring> coordinates;
+        std::optional<std::wstring> color; // the element's color attribute (a recolor's undo)
     };
 
     class PageInk
@@ -81,12 +82,16 @@ namespace xournal
         /// The ink already shows the stroke transformed: its element (if it has one) follows.
         void RecordTransform(StrokeId id, Matrix const& m);
 
+        /// The ink shows the stroke in another color (a recolor): its element (if it has one) follows - only its `color`
+        /// attribute changes. A stroke without element is converted with its new look anyway.
+        void RecordColor(StrokeId id, Color color);
+
         /// The stroke as a .xopp element (a copy): its original element (exact widths, unknown attributes) or converted.
         XmlElementPtr ElementOf(StrokeId id) const;
 
         std::vector<StrokePlacement> CapturePlacement(std::vector<StrokeId> const& strokes,
             std::function<Matrix(StrokeId)> const& transformOf = {}) const;
-        /// Puts the elements' coordinates back; `current`: the placement's strokes as they are now (the copies undo/redo
+        /// Puts the elements' coordinates and colors back; `current`: the placement's strokes as they are now (the copies undo/redo
         /// put in their place; nothing: gone). The ink layer sets the transforms (placement[i].transform) itself.
         void RestorePlacement(std::vector<StrokePlacement> const& placement, std::vector<std::optional<StrokeId>> const& current);
 

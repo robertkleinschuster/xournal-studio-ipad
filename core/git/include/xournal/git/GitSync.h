@@ -141,6 +141,16 @@ namespace xournal::git
         /// refuses because it moved meanwhile starts over (up to four attempts). `credentials` may be empty.
         SyncResult Sync(path const& root, CredentialProvider const& credentials, std::string const& machineName, Moment now);
 
+        /// Only commits (the "Committen" action, the Windows command line's `git add -A && git commit`): everything of
+        /// the working directory with `message` (empty: the sync's "Sync from <machine> (...)"); no network. False when
+        /// there was nothing to commit. Works without an upstream branch.
+        bool Commit(path const& root, std::string const& message, std::string const& machineName, Moment now);
+
+        /// Only uploads (the "Hochladen" action): fetches first; when the server has commits this branch does not, it
+        /// pushes nothing and throws (German: pull first) - it never rebases or commits. False when there was nothing to
+        /// push.
+        bool Push(path const& root, CredentialProvider const& credentials);
+
         /// Only brings the server's commits in, never uploads and never commits (fast-forward, or rebase of own commits
         /// with a clean working tree).
         SyncResult Pull(path const& root, CredentialProvider const& credentials, Moment now);

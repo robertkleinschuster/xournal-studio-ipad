@@ -68,10 +68,12 @@
 		<key>UIApplicationShortcutItemTitle</key><string>Schnellnotiz</string>
 		<key>UIApplicationShortcutItemIconSymbolName</key><string>square.and.pencil</string>
 	</dict></array>
+	<key>NSUserActivityTypes</key>
+	<array><string>tools.robs.xournalstudio.note</string></array>
 	__PORTAL_ENTRY__
 	<key>UIApplicationSceneManifest</key>
 	<dict>
-		<key>UIApplicationSupportsMultipleScenes</key><false/>
+		<key>UIApplicationSupportsMultipleScenes</key><true/>
 		<key>UISceneConfigurations</key>
 		<dict>
 			<key>UIWindowSceneSessionRoleApplication</key>

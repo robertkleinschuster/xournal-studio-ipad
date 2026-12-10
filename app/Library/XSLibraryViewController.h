@@ -6,7 +6,15 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
+/// A window showing a note (userInfo: "note" as XSLibrary storedPathOf:, "page"): a new window, a dragged note, a
+/// window brought back after a relaunch.
+static NSString *const XSNoteActivityType = @"tools.robs.xournalstudio.note";
+
 @interface XSLibraryViewController : UIViewController
+/// The activity of a window showing the note at a page (-1: where it was left).
++ (NSUserActivity *)activityForNote:(NSURL *)url page:(NSInteger)page;
+/// "In neuem Fenster öffnen" (or its window brought forward when it is open in one).
+- (void)openInNewWindow:(NSURL *)url;
 - (instancetype)initWithFolder:(NSURL *)folder;
 @property (nonatomic, readonly) NSURL *folder;
 /// Opens a note (or a PDF: its new note) in the editor.

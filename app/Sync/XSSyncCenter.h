@@ -2,7 +2,11 @@
 // folders with a git repository (found in the library, nothing registered). Every git call runs on one serial
 // background queue; the editor is never blocked.
 //
-// When: at launch and when the app comes to the foreground; when a note is closed (its workspace); when the app goes
+// Automatic or manual (docs/git-sync.md): per workspace and device, "Automatisch synchronisieren" (off unless turned
+// on). Only automatic workspaces sync on the triggers below; manual ones are only fetched at launch and in front (the
+// status), and the user commits, pulls, pushes, fetches or syncs them with -perform:.
+//
+// When (automatic): at launch and when the app comes to the foreground; when a note is closed (its workspace); when the app goes
 // to the background (a background task for the final push); "Jetzt synchronisieren". A sync that failed for want of a
 // connection (or another error) is retried with a growing delay (30 s doubling up to 15 min) and at once when the
 // network comes back; a sign-in failure waits for new credentials, a conflict for the user's answer.
@@ -15,6 +19,15 @@
 #import "XSGitBridge.h"
 
 @class XSDocument;
+
+/// The manual git steps (each alone, as the Windows command line would do it).
+typedef NS_ENUM(NSInteger, XSGitAction) {
+    XSGitActionSync,     // commit, pull (rebase), push: what the automatic sync does
+    XSGitActionCommit,   // everything, with the user's message
+    XSGitActionPull,     // the server's commits in; never commits or uploads
+    XSGitActionPush,     // the commits up; refused when the server moved
+    XSGitActionFetch,    // the server's side for the status
+};
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -50,9 +63,18 @@ extern NSString *const XSSyncHandledKey;
 - (nullable NSDate *)lastSyncOf:(NSString *)root;
 - (BOOL)isSyncing:(NSString *)root;
 
+/// This device syncs the workspace on its own ("Automatisch synchronisieren"; off unless turned on).
+- (BOOL)autoSyncOf:(NSString *)root;
+/// Turns it on (then a sync runs at once) or off (no retry stays planned); kept in the workspace's .git/config.
+- (void)setAutoSync:(BOOL)on of:(NSString *)root completion:(nullable void (^)(NSError *_Nullable error))completion;
+/// A manual step now (open notes saved and held as for a sync; a note a pull changed goes to its editor). Refused while
+/// another step of the workspace runs. `message`: the commit's (empty: "Sync from <device> (...)").
+- (void)perform:(XSGitAction)action on:(NSString *)root message:(nullable NSString *)message
+     completion:(void (^)(XSSyncOutcome *_Nullable outcome, NSError *_Nullable error))completion;
+
 /// "Jetzt synchronisieren": now, also right after a failure; the completion gets the error (nil: done).
 - (void)syncNow:(NSString *)root completion:(nullable void (^)(NSError *_Nullable error))completion;
-/// Every workspace (the automatic triggers).
+/// The automatic triggers: the automatic workspaces sync, the manual ones are fetched.
 - (void)syncAll;
 /// A background run (XSBackgroundSync): the workspaces found again, then those that may sync without the user - not
 /// while an open note has unsaved edits, not offline, not before a workspace's retry delay is over, not one waiting for

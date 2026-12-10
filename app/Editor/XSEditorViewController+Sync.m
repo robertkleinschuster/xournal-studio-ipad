@@ -85,7 +85,7 @@
             XSEditorViewController *s = weakSelf;
             if (!s || !plan || plan.empty) {
                 [doc releaseSyncHold];
-                if (s) [XSToast show:plan ? @"Diese Notiz hat keine Änderungen seit der letzten Synchronisierung."
+                if (s) [XSToast show:plan ? @"Diese Notiz hat keine Änderungen seit dem letzten Commit."
                                          : error.localizedDescription in:s.view action:nil handler:nil];
                 return;
             }
@@ -99,7 +99,7 @@
                     }
                     BOOL isNew = [plan.remove containsObject:doc.url.URLByStandardizingPath.path];
                     NSString *text = isNew ? @"Verworfen: die neue Notiz liegt im Papierkorb."
-                                           : @"Verworfen: Stand der letzten Synchronisierung (alte Fassung im Papierkorb).";
+                                           : @"Verworfen: Stand des letzten Commits (alte Fassung im Papierkorb).";
                     [now reopenWithMessage:text ifGone:text];
                 }];
             } cancelled:^{ [doc releaseSyncHold]; }];

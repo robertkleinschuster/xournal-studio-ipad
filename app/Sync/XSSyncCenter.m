@@ -34,6 +34,7 @@ static BOOL IsAtOrBelow(NSString *path, NSString *folder) {
     NSMutableDictionary<NSString *, NSMutableArray *> *_waiting;   // completions of the running sync of a workspace
     NSMutableDictionary<NSString *, NSMutableArray *> *_queued;    // completions of the run after it
     NSMutableSet<NSString *> *_syncing, *_again;
+    NSSet<NSString *> *_auto;                                 // workspaces this device syncs on its own
     NSHashTable<XSDocument *> *_documents;
     nw_path_monitor_t _monitor;
     BOOL _started, _refreshing, _refreshAgain;
@@ -61,6 +62,7 @@ static BOOL IsAtOrBelow(NSString *path, NSString *folder) {
         _queued = [NSMutableDictionary new];
         _syncing = [NSMutableSet new];
         _again = [NSMutableSet new];
+        _auto = [NSSet set];
         _documents = [NSHashTable weakObjectsHashTable];
         _online = YES;
         _machineName = UIDevice.currentDevice.name.length ? UIDevice.currentDevice.name : UIDevice.currentDevice.model;
@@ -91,6 +93,29 @@ static BOOL IsAtOrBelow(NSString *path, NSString *folder) {
 
 - (void)foreground { [self syncAll]; }
 
+// The automatic triggers sync only the workspaces with "Automatisch synchronisieren"; the others are only fetched (the
+// status shows what the server has), never committed.
+- (BOOL)autoSyncOf:(NSString *)root { return [_auto containsObject:root]; }
+
+- (void)setAutoSync:(BOOL)on of:(NSString *)root completion:(void (^)(NSError *))completion {
+    dispatch_async(_queue, ^{
+        NSError *error = nil;
+        BOOL ok = [XSGitBridge setAutoSync:on of:root error:&error];
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (ok) {
+                NSMutableSet *now = [self->_auto mutableCopy];
+                if (on) [now addObject:root]; else [now removeObject:root];
+                self->_auto = now;
+                if (!on) { [self->_failures removeObjectForKey:root]; [self->_nextRetry removeObjectForKey:root]; }
+                self->_retryGeneration[root] = @(self->_retryGeneration[root].integerValue + 1);   // no planned retry
+                [NSNotificationCenter.defaultCenter postNotificationName:XSSyncDidChange object:self];
+            }
+            if (completion) completion(ok ? nil : error);
+            if (ok && on) [self run:root manual:NO work:nil completion:nil];
+        });
+    });
+}
+
 - (void)background {
     [XSBackgroundSync schedule];
     // The final push: the system gives the app time to finish; whatever is not done waits for the next trigger.
@@ -101,6 +126,7 @@ static BOOL IsAtOrBelow(NSString *path, NSString *folder) {
     }];
     dispatch_group_t all = dispatch_group_create();
     for (NSString *root in _workspaces) {
+        if (![_auto containsObject:root]) continue;   // manual: nothing leaves the device without the user
         dispatch_group_enter(all);
         [self run:root manual:NO work:nil completion:^(NSError *e) { dispatch_group_leave(all); }];
     }
@@ -116,6 +142,7 @@ static BOOL IsAtOrBelow(NSString *path, NSString *folder) {
     [NSNotificationCenter.defaultCenter postNotificationName:XSSyncDidChange object:self];
     if (!back) return;
     for (NSString *root in _workspaces) {   // retry at once what waited for the connection
+        if (![_auto containsObject:root]) continue;
         NSError *e = _errors[root];
         if (e.code == XSSyncFailureOffline || e.code == XSSyncFailureOther) [self run:root manual:NO work:nil completion:nil];
     }
@@ -136,7 +163,9 @@ static BOOL IsAtOrBelow(NSString *path, NSString *folder) {
         NSMutableArray<NSString *> *roots = [NSMutableArray array];
         for (NSString *place in places) [roots addObjectsFromArray:[XSGitBridge workspacesIn:place]];
         NSMutableDictionary *states = [NSMutableDictionary new];
+        NSMutableSet *autoSync = [NSMutableSet new];
         for (NSString *root in roots) {
+            if ([XSGitBridge autoSyncOf:root]) [autoSync addObject:root];
             NSError *error = nil;
             NSInteger code = [errors[root] code];
             BOOL remoteKnown = !errors[root] || (code != XSSyncFailureOffline && code != XSSyncFailureOther);
@@ -146,6 +175,7 @@ static BOOL IsAtOrBelow(NSString *path, NSString *folder) {
         dispatch_async(dispatch_get_main_queue(), ^{
             self->_workspaces = roots;
             self->_states = states;
+            self->_auto = autoSync;
             self->_refreshing = NO;
             [NSNotificationCenter.defaultCenter postNotificationName:XSSyncDidChange object:self];
             if (then) then();
@@ -176,8 +206,52 @@ static BOOL IsAtOrBelow(NSString *path, NSString *folder) {
 - (void)syncAll {
     for (NSString *root in _workspaces) {
         if (_errors[root].code == XSSyncFailureSignIn) continue;   // waits for new credentials
-        [self run:root manual:NO work:nil completion:nil];
+        if ([_auto containsObject:root]) [self run:root manual:NO work:nil completion:nil];
+        else [self fetchQuietly:root];
     }
+}
+
+// A manual workspace at launch and in front: the server's side for the status, nothing else; a failure (offline) is
+// not an error to show - the user did not ask for anything.
+- (void)fetchQuietly:(NSString *)root {
+    if (!_online || [_syncing containsObject:root]) return;
+    NSError *last = _errors[root];
+    dispatch_async(_queue, ^{
+        NSError *error = nil;
+        BOOL fetched = [XSGitBridge fetch:root error:&error] != nil;
+        if (!fetched) NSLog(@"sync: fetch %@: %@", root.lastPathComponent, error.userInfo[NSDebugDescriptionErrorKey]);
+        BOOL remoteKnown = fetched || !last;
+        XSWorkspaceState *state = [XSGitBridge stateOf:root remoteKnown:remoteKnown error:nil];
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (!state) return;
+            NSMutableDictionary *states = [self->_states mutableCopy];
+            states[root] = state;
+            self->_states = states;
+            [NSNotificationCenter.defaultCenter postNotificationName:XSSyncDidChange object:self];
+        });
+    });
+}
+
+- (void)perform:(XSGitAction)action on:(NSString *)root message:(NSString *)message
+     completion:(void (^)(XSSyncOutcome *, NSError *))completion {
+    if ([_syncing containsObject:root]) {   // one step at a time: a manual step is never queued behind another
+        completion(nil, [NSError errorWithDomain:XSSyncErrorDomain code:XSSyncFailureOther userInfo:@{
+            NSLocalizedDescriptionKey: @"Gerade läuft eine Git-Aktion für diesen Ordner. Bitte gleich noch einmal versuchen."}]);
+        return;
+    }
+    NSString *machine = _machineName, *text = message ?: @"";
+    __block XSSyncOutcome *result = nil;
+    XSSyncWork work = ^XSSyncOutcome *(NSError **error) {
+        switch (action) {
+        case XSGitActionSync: result = [XSGitBridge sync:root machine:machine error:error]; break;
+        case XSGitActionCommit: result = [XSGitBridge commit:root message:text machine:machine error:error]; break;
+        case XSGitActionPull: result = [XSGitBridge pull:root error:error]; break;
+        case XSGitActionPush: result = [XSGitBridge push:root error:error]; break;
+        case XSGitActionFetch: result = [XSGitBridge fetch:root error:error]; break;
+        }
+        return result;
+    };
+    [self run:root manual:YES work:work completion:^(NSError *error) { completion(error ? nil : result, error); }];
 }
 
 - (void)syncInBackground:(void (^)(BOOL))completion {
@@ -192,6 +266,7 @@ static BOOL IsAtOrBelow(NSString *path, NSString *folder) {
         __block BOOL ok = YES;
         dispatch_group_t all = dispatch_group_create();
         for (NSString *root in s->_workspaces) {
+            if (![s->_auto containsObject:root]) continue;   // manual: only the user syncs it
             NSInteger code = s->_errors[root] ? s->_errors[root].code : -1;
             if (code == XSSyncFailureSignIn || code == XSSyncFailureConflict) continue;   // waits for the user
             NSDate *retry = s->_nextRetry[root];
@@ -323,7 +398,7 @@ static NSError *DiscardError(NSString *text, NSError *_Nullable cause) {
 
 - (void)syncSoon:(NSURL *)url {
     NSString *root = [self workspaceOf:url];
-    if (!root) return;
+    if (!root || ![_auto containsObject:root]) return;
     NSNumber *generation = @(_soonGeneration[root].integerValue + 1);
     _soonGeneration[root] = generation;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(kQuietBeforeSync * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
@@ -337,7 +412,8 @@ static NSError *DiscardError(NSString *text, NSError *_Nullable cause) {
 - (void)documentClosed:(XSDocument *)document {
     [_documents removeObject:document];
     NSString *root = [self workspaceOf:document.url];
-    if (root) [self run:root manual:NO work:nil completion:nil];
+    if (root && [_auto containsObject:root]) [self run:root manual:NO work:nil completion:nil];
+    else if (root) [self refresh];   // the badges show the note as changed
 }
 
 // One sync of a workspace: open notes saved and held, the git work on the queue, then the outcome on the main thread.
@@ -420,7 +496,7 @@ static NSError *DiscardError(NSString *text, NSError *_Nullable cause) {
 // Offline and other errors: again after 30 s, 1, 2, 4 ... min, at most every 15 min (and at once when the network
 // comes back). Sign-in failures wait for new credentials, conflicts for the user's answer.
 - (void)planRetry:(NSString *)root error:(NSError *)error {
-    if (!error || error.code == XSSyncFailureSignIn || error.code == XSSyncFailureConflict) {
+    if (!error || error.code == XSSyncFailureSignIn || error.code == XSSyncFailureConflict || ![_auto containsObject:root]) {
         [_failures removeObjectForKey:root];
         [_nextRetry removeObjectForKey:root];
         return;

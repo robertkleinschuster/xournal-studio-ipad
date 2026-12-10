@@ -38,8 +38,7 @@ static NSError *ErrorFrom(std::exception const &e, NSString *root) {
         switch (sync->Kind()) {
         case git::Failure::Offline:
             failure = XSSyncFailureOffline;
-            text = @"Keine Verbindung zum Server. Die Änderungen bleiben ausstehend und werden hochgeladen, sobald wieder "
-                   "eine Verbindung besteht.";
+            text = @"Keine Verbindung zum Server. Die Änderungen bleiben hier gesichert und ausstehend.";
             break;
         case git::Failure::SignIn:
             failure = XSSyncFailureSignIn;
@@ -51,7 +50,7 @@ static NSError *ErrorFrom(std::exception const &e, NSString *root) {
             break;
         }
     }
-    if (!text) text = @"Synchronisieren fehlgeschlagen. Es wird später erneut versucht; Einzelheiten stehen im Protokoll.";
+    if (!text) text = @"Git-Aktion fehlgeschlagen. Einzelheiten stehen im Protokoll.";
     return [NSError errorWithDomain:XSSyncErrorDomain code:failure
                            userInfo:@{NSLocalizedDescriptionKey: text, NSDebugDescriptionErrorKey: technical}];
 }
@@ -164,6 +163,64 @@ static NSArray<NSString *> *Paths(std::vector<std::filesystem::path> const &list
     } catch (std::exception const &e) {
         if (error) *error = ErrorFrom(e, root);
         return nil;
+    }
+}
+
+// The single steps (manual git): each one alone, as the user asked for it.
++ (XSSyncOutcome *)step:(NSString *)root error:(NSError **)error work:(git::SyncResult (^)(void))work {
+    try {
+        return [[XSSyncOutcome alloc] initWithResult:work()];
+    } catch (std::exception const &e) {
+        if (error) *error = ErrorFrom(e, root);
+        return nil;
+    }
+}
+
++ (XSSyncOutcome *)commit:(NSString *)root message:(NSString *)message machine:(NSString *)machine error:(NSError **)error {
+    return [self step:root error:error work:^git::SyncResult {
+        git::SyncResult r;
+        r.committed = git::GitSync::Commit(Utf8(root), Utf8(message), Utf8(machine), git::Moment::Now());
+        return r;
+    }];
+}
+
++ (XSSyncOutcome *)pull:(NSString *)root error:(NSError **)error {
+    return [self step:root error:error work:^git::SyncResult {
+        return git::GitSync::Pull(Utf8(root), git::GitCredentials::FromKeychain(), git::Moment::Now());
+    }];
+}
+
++ (XSSyncOutcome *)push:(NSString *)root error:(NSError **)error {
+    return [self step:root error:error work:^git::SyncResult {
+        git::SyncResult r;
+        r.pushed = git::GitSync::Push(Utf8(root), git::GitCredentials::FromKeychain());
+        return r;
+    }];
+}
+
++ (XSSyncOutcome *)fetch:(NSString *)root error:(NSError **)error {
+    return [self step:root error:error work:^git::SyncResult {
+        git::GitSync::Fetch(Utf8(root), git::GitCredentials::FromKeychain());
+        return {};
+    }];
+}
+
++ (BOOL)autoSyncOf:(NSString *)root {
+    try {
+        return git::Workspace::GetAutoSync(Utf8(root));
+    } catch (std::exception const &e) {
+        NSLog(@"sync: autosync of %@: %s", root.lastPathComponent, e.what());
+        return NO;
+    }
+}
+
++ (BOOL)setAutoSync:(BOOL)on of:(NSString *)root error:(NSError **)error {
+    try {
+        git::Workspace::SetAutoSync(Utf8(root), on);
+        return YES;
+    } catch (std::exception const &e) {
+        if (error) *error = ErrorFrom(e, root);
+        return NO;
     }
 }
 

@@ -73,6 +73,17 @@ extern NSString *const XSConflictPathsKey;
 
 /// Commit all, fetch, rebase or fast-forward, push (GitSync::Sync) with the Keychain's sign-in.
 + (nullable XSSyncOutcome *)sync:(NSString *)root machine:(NSString *)machine error:(NSError **)error;
+/// Manual git (docs/git-sync.md "Manual"): commit only, with the user's message (empty: the sync's); no network.
++ (nullable XSSyncOutcome *)commit:(NSString *)root message:(NSString *)message machine:(NSString *)machine error:(NSError **)error;
+/// Pull only (GitSync::Pull): fast-forward or rebase of own commits; never commits, never uploads.
++ (nullable XSSyncOutcome *)pull:(NSString *)root error:(NSError **)error;
+/// Push only (GitSync::Push): refused when the server has commits this device does not; never commits or rebases.
++ (nullable XSSyncOutcome *)push:(NSString *)root error:(NSError **)error;
+/// Fetch only: the server's side for the status ("↓2"); nothing local changes.
++ (nullable XSSyncOutcome *)fetch:(NSString *)root error:(NSError **)error;
+/// This device syncs the workspace on its own (Workspace::GetAutoSync; off unless turned on).
++ (BOOL)autoSyncOf:(NSString *)root;
++ (BOOL)setAutoSync:(BOOL)on of:(NSString *)root error:(NSError **)error;
 /// A sync that answers each conflict with `resolution` (Conflicts::Resolve).
 + (nullable XSSyncOutcome *)resolve:(NSString *)root with:(XSResolution)resolution machine:(NSString *)machine error:(NSError **)error;
 

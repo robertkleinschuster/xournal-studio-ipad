@@ -81,6 +81,13 @@ extern NSNotificationName const XSLibraryDidChange;
 - (BOOL)isFavorite:(XSItem *)item;
 - (void)setFavorite:(BOOL)favorite item:(XSItem *)item;
 - (void)noteOpened:(NSURL *)url;
+/// A file as settings and window state keep it (relative to the library, absolute in an opened folder), and back.
+- (NSString *)storedPathOf:(NSURL *)url;
+- (NSURL *)urlOfStoredPath:(NSString *)path;
+/// The page a note was left at (0-based; 0 when unknown): it opens there again (as the Windows app keeps a position per
+/// document). Follows renames and moves.
+- (NSInteger)lastPageOf:(NSURL *)note;
+- (void)setLastPage:(NSInteger)page of:(NSURL *)note;
 
 /// A free name in folder: "Name.ext", else "Name (2).ext", ...
 - (NSURL *)freeURLIn:(NSURL *)folder name:(NSString *)name extension:(NSString *)extension;

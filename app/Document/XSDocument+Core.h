@@ -45,6 +45,9 @@
 - (xournal::Rect)boundsOfSelection:(xournal::Selection const &)selection onPage:(NSInteger)index;
 /// Moves/scales the selection (undoable).
 - (void)transformSelection:(xournal::Selection const &)selection by:(xournal::Matrix const &)m onPage:(NSInteger)index;
+/// The selection's strokes in another color (undoable, "Farbe ändern"; core PageEditor::Recolor), in place - the
+/// selection stays the same strokes. NO: nothing changed.
+- (BOOL)recolorSelection:(xournal::Selection const &)selection to:(xournal::Color)color onPage:(NSInteger)index;
 /// Deletes the selection (undoable).
 - (void)removeSelection:(xournal::Selection const &)selection onPage:(NSInteger)index name:(NSString *)name;
 /// The selection as the app's clipboard data (an XoppClip as XML).

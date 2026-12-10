@@ -71,10 +71,7 @@ static NSString *PathOf(NSURL *url) { return url.URLByStandardizingPath.path; }
         XSWorkspaceState *state = [center stateOfWorkspace:root];
         NSString *title = [root isEqualToString:PathOf(XSLibrary.shared.root)] ? @"Bibliothek" : root.lastPathComponent;
         NSString *counts = state.countsText.length ? [NSString stringWithFormat:@" (%@)", state.countsText] : @"";
-        UIAction *now = [UIAction actionWithTitle:[center isSyncing:root] ? @"Synchronisiert gerade …" : @"Jetzt synchronisieren"
-            image:[UIImage systemImageNamed:@"arrow.triangle.2.circlepath"] identifier:nil handler:^(UIAction *a) { [weakSelf syncNow:root]; }];
-        if ([center isSyncing:root]) now.attributes = UIMenuElementAttributesDisabled;
-        NSMutableArray *children = [NSMutableArray arrayWithObject:now];
+        NSMutableArray *children = [[XSSyncSheetViewController gitActionsFor:root from:self] mutableCopy];
         if (state.conflicts.count) {
             UIAction *resolve = [UIAction actionWithTitle:@"Konflikt lösen …" image:[UIImage systemImageNamed:@"exclamationmark.triangle"]
                 identifier:nil handler:^(UIAction *a) {
@@ -147,12 +144,10 @@ static NSString *PathOf(NSURL *url) { return url.URLByStandardizingPath.path; }
     UIAction *discard = pending ? [self discardActionFor:item.url name:item.name all:NO] : nil;
     if (item.kind != XSItemFolder) return discard ? @[discard] : @[];
     if ([center.workspaces containsObject:path]) {
-        NSMutableArray *actions = [@[
-            [UIAction actionWithTitle:@"Jetzt synchronisieren" image:[UIImage systemImageNamed:@"arrow.triangle.2.circlepath"]
-                identifier:nil handler:^(UIAction *a) { [weakSelf syncNow:path]; }],
-            [UIAction actionWithTitle:@"Synchronisierung …" image:[UIImage systemImageNamed:@"icloud"] identifier:nil
-                handler:^(UIAction *a) { [weakSelf presentViewController:[XSSyncSheetViewController sheetFor:path] animated:YES completion:nil]; }],
-        ] mutableCopy];
+        NSMutableArray *actions = [NSMutableArray arrayWithObject:[UIMenu menuWithTitle:@"Git" image:[UIImage systemImageNamed:@"arrow.triangle.branch"]
+            identifier:nil options:0 children:[XSSyncSheetViewController gitActionsFor:path from:self]]];
+        [actions addObject:[UIAction actionWithTitle:@"Synchronisierung …" image:[UIImage systemImageNamed:@"icloud"] identifier:nil
+            handler:^(UIAction *a) { [weakSelf presentViewController:[XSSyncSheetViewController sheetFor:path] animated:YES completion:nil]; }]];
         if (discard) [actions addObject:discard];
         return actions;
     }

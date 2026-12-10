@@ -415,4 +415,39 @@ namespace xournal::tests
         ExpectSame(original[edit], Normalized(*page.Snapshot()));
         for (auto const& p : doc->Pages()) p->Ink().Detach();
     }
+
+    TEST(PageEditor, RecolorKeepsEachStrokesIdElementAndPlaceAndUndoesInOneStep)
+    {
+        Editing e(R"(<page width="200" height="200"><background type="solid" color="#ffffffff" style="plain"/>
+<layer>
+<stroke tool="pen" color="#ff0000ff" width="2 1 1.5 2 2.5" extra="x">0 10 10 10 20 10 30 10 40 10</stroke>
+<stroke tool="highlighter" color="#ffff007f" width="8">0 30 40 30</stroke>
+<stroke tool="pen" color="#000000ff" width="1.41">0 150 40 150</stroke>
+<stroke tool="pen" color="#00ff00ff" width="1.41">100 150 140 150</stroke>
+</layer></page>)");
+        auto original = e.Snapshot();
+        auto editor = e.Editor();
+        // the first three strokes (the last is outside), recolored blue
+        auto selection = editor.Select({ { -5, 0 }, { 60, 0 }, { 60, 160 }, { -5, 160 } }, Measure);
+        ASSERT_EQ(3u, selection.strokes.size());
+        auto undo = editor.Recolor(selection, { 0xFF, 0x33, 0x33, 0xCC });
+        ASSERT_TRUE(undo.has_value());
+        auto strokes = e.Strokes();
+        ASSERT_EQ(4u, strokes.size());
+        // in their places, widths and unknown attributes kept; the highlighter keeps its transparency
+        EXPECT_EQ(L"#3333ccff", strokes[0]->AttributeOr(L"color", L""));
+        EXPECT_EQ(L"2 1 1.5 2 2.5", strokes[0]->AttributeOr(L"width", L""));
+        EXPECT_EQ(L"x", strokes[0]->AttributeOr(L"extra", L""));
+        EXPECT_EQ(L"#3333cc7f", strokes[1]->AttributeOr(L"color", L""));
+        EXPECT_EQ(L"#3333ccff", strokes[2]->AttributeOr(L"color", L""));
+        EXPECT_EQ(L"#00ff00ff", strokes[3]->AttributeOr(L"color", L""));
+        auto recolored = e.Snapshot();
+        // the selection stays the same strokes: recoloring again to the same color changes nothing
+        EXPECT_FALSE(editor.Recolor(selection, { 0xFF, 0x33, 0x33, 0xCC }).has_value());
+
+        auto redo = editor.Restore(*undo);
+        ExpectSame(original, e.Snapshot());
+        editor.Restore(redo);
+        ExpectSame(recolored, e.Snapshot());
+    }
 }

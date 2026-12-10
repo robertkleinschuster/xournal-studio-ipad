@@ -222,6 +222,9 @@ static NSString *const kSortKey = @"sort";
 // when the tap launched the app, from viewDidAppear).
 - (void)reminderOpened {
     if (!self.navigationController || self.navigationController.viewControllers.firstObject != self) return;
+    // with several windows: the one in front shows it
+    UIWindowScene *scene = self.view.window.windowScene;
+    if (scene && scene.activationState != UISceneActivationStateForegroundActive && UIApplication.sharedApplication.connectedScenes.count > 1) return;
     NSURL *file = [XSTaskReminders.shared takeOpenedFile];
     if (!file) return;
     [self dismissViewControllerAnimated:NO completion:nil];
@@ -293,6 +296,25 @@ static NSString *const kSortKey = @"sort";
 
 - (void)openURL:(NSURL *)url { [self openURL:url page:-1]; }
 
++ (NSUserActivity *)activityForNote:(NSURL *)url page:(NSInteger)page {
+    NSUserActivity *a = [[NSUserActivity alloc] initWithActivityType:XSNoteActivityType];
+    a.title = url.URLByDeletingPathExtension.lastPathComponent;
+    a.userInfo = @{@"note": [XSLibrary.shared storedPathOf:url], @"page": @(page)};
+    return a;
+}
+
+// "In neuem Fenster öffnen": a second window with the note (Split View: the exercise next to the notes).
+- (void)openInNewWindow:(NSURL *)url {
+    XSEditorViewController *open = [XSEditorViewController editorShowing:url];
+    UISceneSession *session = open.view.window.windowScene.session;
+    UISceneSessionActivationRequest *request = session ? [UISceneSessionActivationRequest requestWithSession:session]
+                                                       : [UISceneSessionActivationRequest request];
+    if (!session) request.userActivity = [XSLibraryViewController activityForNote:url page:-1];
+    [UIApplication.sharedApplication activateSceneSessionForRequest:request errorHandler:^(NSError *e) {
+        NSLog(@"new window: %@", e.localizedDescription);
+    }];
+}
+
 - (void)openURL:(NSURL *)url page:(NSInteger)page {
     NSError *error = nil;
     NSString *ext = url.pathExtension.lowercaseString;
@@ -303,9 +325,25 @@ static NSString *const kSortKey = @"sort";
         [XSToast show:@"Diese Datei kann Xournal Studio nicht öffnen." in:self.view action:nil handler:nil];
         return;
     }
+    // open in another window already: that window comes forward (one note, one window: one autosave, one undo)
+    XSEditorViewController *open = [XSEditorViewController editorShowing:url];
+    if (open) {
+        if (page >= 0) [open goToPage:page animated:NO];
+        UISceneSession *session = open.view.window.windowScene.session;
+        if (session && session != self.view.window.windowScene.session) {
+            [UIApplication.sharedApplication activateSceneSessionForRequest:
+                [UISceneSessionActivationRequest requestWithSession:session] errorHandler:nil];
+            return;
+        }
+        if (open.navigationController == self.navigationController) {
+            [self.navigationController popToViewController:open animated:YES];
+            return;
+        }
+    }
     XSDocument *doc = [XSDocument openURL:url error:&error];
     if (!doc) { [self showError:error]; return; }
     [XSLibrary.shared noteOpened:url];
+    if (page < 0) page = [XSLibrary.shared lastPageOf:url];   // where it was left
     [self.navigationController pushViewController:[[XSEditorViewController alloc] initWithDocument:doc page:page] animated:YES];
 }
 

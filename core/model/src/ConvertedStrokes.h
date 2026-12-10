@@ -2,8 +2,8 @@
 
 // The elements of strokes drawn in this session (they have no element from the file): each is converted once and reused
 // by every later snapshot (saving, the recovery copy every few seconds, export) while it is written with the same
-// transform. A stroke's samples and look never change; its transform does (moved, scaled, undone) - then it is
-// converted again.
+// transform and look. A stroke's samples never change; its transform (moved, scaled, undone) and its look (recolored,
+// undone) do - then it is converted again.
 
 #include "xournal/model/Ink.h"
 #include "xournal/model/Xml.h"
@@ -32,6 +32,7 @@ namespace xournal
         struct Converted
         {
             Matrix transform;
+            InkLook look;
             XmlElementPtr element;
         };
 

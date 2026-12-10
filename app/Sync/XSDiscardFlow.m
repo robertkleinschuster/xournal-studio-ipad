@@ -25,7 +25,7 @@ static NSString *NameOf(NSString *path) {
 + (UIAlertController *)questionFor:(XSDiscardPlan *)plan name:(NSString *)name openNote:(BOOL)openNote
                          confirmed:(void (^)(void))confirmed cancelled:(void (^)(void))cancelled {
     NSMutableArray *parts = [NSMutableArray new];
-    NSString *restore = [self list:plan.restore heading:@"Bekommen den Stand der letzten Synchronisierung zurück:"];
+    NSString *restore = [self list:plan.restore heading:@"Bekommen den Stand des letzten Commits zurück:"];
     if (restore.length) {
         if (plan.overwritten.count) {
             restore = [restore stringByAppendingString:plan.overwritten.count == 1 ? @"Die jetzige Fassung kommt in den Papierkorb.\n"
@@ -33,7 +33,7 @@ static NSString *NameOf(NSString *path) {
         }
         [parts addObject:restore];
     }
-    NSString *remove = [self list:plan.remove heading:@"Neu seit der letzten Synchronisierung – kommen in den Papierkorb:"];
+    NSString *remove = [self list:plan.remove heading:@"Neu seit dem letzten Commit – kommen in den Papierkorb:"];
     if (remove.length) [parts addObject:remove];
     if (openNote) [parts addObject:@"Die offene Notiz wird danach neu geladen.\n"];
     NSString *message = [[parts componentsJoinedByString:@"\n"] stringByTrimmingCharactersInSet:NSCharacterSet.newlineCharacterSet];
@@ -56,7 +56,7 @@ static NSString *NameOf(NSString *path) {
         if (!c) return;
         if (!plan) { [XSToast show:error.localizedDescription in:c.view action:nil handler:nil]; return; }
         if (plan.empty) {
-            [XSToast show:[NSString stringWithFormat:@"„%@“ hat keine Änderungen seit der letzten Synchronisierung.", name]
+            [XSToast show:[NSString stringWithFormat:@"„%@“ hat keine Änderungen seit dem letzten Commit.", name]
                        in:c.view action:nil handler:nil];
             return;
         }

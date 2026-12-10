@@ -7,6 +7,7 @@
 #import "XSInkTool.h"
 #import "XSLaserTool.h"
 #import "XSRuler.h"
+#import "XSLibrary.h"
 #import "XSLassoTool.h"
 #import "XSPageNavigator.h"
 #import "XSPageView.h"
@@ -56,8 +57,24 @@ static const CGFloat kGap = 18;          // between pages, points at zoom 1
     return [self initWithDocument:document page:page editing:NO];
 }
 
+static NSHashTable<XSEditorViewController *> *OpenEditors(void) {
+    static NSHashTable *editors;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ editors = [NSHashTable weakObjectsHashTable]; });
+    return editors;
+}
+
++ (XSEditorViewController *)editorShowing:(NSURL *)note {
+    NSString *path = note.URLByStandardizingPath.path;
+    for (XSEditorViewController *e in OpenEditors()) {
+        if (e.navigationController && [e.document.url.URLByStandardizingPath.path isEqualToString:path]) return e;
+    }
+    return nil;
+}
+
 - (instancetype)initWithDocument:(XSDocument *)document page:(NSInteger)page editing:(BOOL)editing {
     if ((self = [super initWithNibName:nil bundle:nil])) {
+        [OpenEditors() addObject:self];
         _compactEditing = editing;
         _document = document;
         _pendingPage = page >= 0 && page < document.pageCount ? page : -1;
@@ -157,6 +174,7 @@ static const CGFloat kGap = 18;          // between pages, points at zoom 1
     self.navigationController.interactiveContentPopGestureRecognizer.enabled = YES;   // the library swipes back as usual
     BOOL closing = self.isMovingFromParentViewController;
     XSDocument *doc = _document;
+    [XSLibrary.shared setLastPage:_currentPage of:doc.url];   // it opens here again
     [self saveThen:^{
         if (!closing) return;
         [XSSyncCenter.shared documentClosed:doc];   // closed and saved: its workspace syncs

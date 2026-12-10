@@ -40,7 +40,7 @@ namespace {
     if (_constrain) p = _constrain(p);
     float pressure = 0.5f;
     if (!_look.highlighter && t.type == UITouchTypePencil && t.maximumPossibleForce > 0 && t.force > 0) { // a highlighter has one width, as Xournal++'s
-        pressure = (float)MIN(1.0, t.force / t.maximumPossibleForce);
+        pressure = (float)InkWidth::PressureOfForce(t.force);
         _pressure = true;
     }
     return {{p.x * _unitsPerPoint, p.y * _unitsPerPoint}, pressure};

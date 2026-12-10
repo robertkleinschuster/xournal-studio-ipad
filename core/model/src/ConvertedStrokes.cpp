@@ -7,9 +7,10 @@ namespace xournal
     XmlElementPtr ConvertedStrokes::ElementOf(StrokeId id, InkView const& ink, Matrix const& transform)
     {
         auto it = elements.find(id);
-        if (it == elements.end() || it->second.transform != transform)
+        StrokeInk const& stroke = ink.InkOf(id);
+        if (it == elements.end() || it->second.transform != transform || it->second.look != stroke.look)
         {
-            Converted converted{ transform, Strokes::ToXml(ink.InkOf(id), transform) };
+            Converted converted{ transform, stroke.look, Strokes::ToXml(stroke, transform) };
             it = elements.insert_or_assign(id, std::move(converted)).first;
             ++conversions;
         }
