@@ -262,6 +262,10 @@ namespace xournal
             {
                 it->second->SetAttribute(L"color", *placement[i].color);
             }
+            else if (placement[i].coordinates)
+            {
+                it->second->RemoveAttribute(L"color"); // captured without one: a recolor's undo takes it away again
+            }
         }
     }
 

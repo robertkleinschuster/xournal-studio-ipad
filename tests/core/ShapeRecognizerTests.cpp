@@ -180,6 +180,19 @@ namespace xournal::tests
         EXPECT_FALSE(RecognizeShape(Through({ { 100, 300 }, { 200, 120 }, { 300, 300 }, { 200, 300 } })));
     }
 
+    // TestFlight feedback 2026-12-10 ("Pfeile auch automatisch erkennen wenn länger gehalten wird"): the screenshot's
+    // arrow, drawn upwards in one stroke (shaft, left leg there and back, right leg) and held still at its end - the
+    // samples piling up where the Pencil rests (screen pixels halved: page points).
+    TEST(ShapeRecognizer, TheHeldArrowOfTheScreenshot)
+    {
+        auto stroke = Through({ { 302, 595 }, { 320, 462 }, { 302, 497 }, { 320, 462 }, { 335, 500 } });
+        for (int i = 0; i < 40; ++i) stroke.push_back({ 335 + 0.2 * (i % 3), 500 + 0.2 * (i % 2) });
+        auto arrow = RecognizeShape(stroke);
+        ASSERT_TRUE(arrow);
+        EXPECT_EQ(RecognizedKind::Arrow, arrow->kind);
+        EXPECT_LT(Distance(arrow->points[1], { 320, 462 }), 6);   // the tip at the top
+    }
+
     TEST(ShapeRecognizer, Arrows)
     {
         // shaft, one leg there and back, the other leg: one stroke

@@ -120,6 +120,7 @@ static NSString *const kSortKey = @"sort";
     }
     [self installQuickNoteButton];
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(reload) name:XSLibraryDidChange object:nil];
+    [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(itemMoved:) name:XSLibraryItemMoved object:nil];
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(updateTasksBadge) name:XSTaskListDidChange object:nil];
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(reminderOpened) name:XSTaskReminderOpened object:nil];
     [[NSNotificationCenter defaultCenter] addObserver:self selector:@selector(updateTasksBadge)
@@ -181,8 +182,40 @@ static NSString *const kSortKey = @"sort";
     [self reload];
 }
 
+// The folder shown was renamed or moved (here or in a parent): it is shown under its new path. TestFlight feedback
+// 2026-12-10 "Kann keine Unterordner erstellen": a folder opened while its new name was still being typed kept the old
+// path, and everything created in it failed.
+- (void)itemMoved:(NSNotification *)note {
+    NSString *from = [note.userInfo[XSMovedFrom] URLByStandardizingPath].path, *to = [note.userInfo[XSMovedTo] URLByStandardizingPath].path;
+    NSString *mine = _folder.URLByStandardizingPath.path;
+    if (!from || !to || !mine) return;
+    NSString *now = [mine isEqualToString:from] ? to
+                  : [mine hasPrefix:[from stringByAppendingString:@"/"]] ? [to stringByAppendingString:[mine substringFromIndex:from.length]]
+                  : nil;
+    if (!now) return;
+    _folder = [NSURL fileURLWithPath:now isDirectory:YES];
+    if (![self isRoot]) self.title = _folder.lastPathComponent;
+}
+
+// The folder shown is gone (deleted or renamed elsewhere, the Files app, a git pull): back to the nearest folder that
+// is still there.
+- (BOOL)leaveIfGone {
+    if ([self isRoot] || self.scope != XSScopeFolder) return NO;
+    BOOL directory = NO;
+    if ([NSFileManager.defaultManager fileExistsAtPath:_folder.path isDirectory:&directory] && directory) return NO;
+    UINavigationController *nav = self.navigationController;
+    if (nav.topViewController != self) return NO;   // only the folder in front moves; the ones under it on their turn
+    for (UIViewController *vc in nav.viewControllers.reverseObjectEnumerator) {
+        if (vc == self || ![vc isKindOfClass:XSLibraryViewController.class]) continue;
+        [nav popToViewController:vc animated:YES];
+        return YES;
+    }
+    return NO;
+}
+
 - (void)reload {
     if (!self.isViewLoaded) return;
+    if ([self leaveIfGone]) return;
     NSArray<XSItem *> *list = self.query.length ? [XSLibrary.shared search:self.query]
         : self.scope == XSScopeRecents ? [XSLibrary.shared recents]
         : self.scope == XSScopeFavorites ? [XSLibrary.shared favorites]
@@ -280,6 +313,12 @@ static NSString *const kSortKey = @"sort";
 
 - (void)collectionView:(UICollectionView *)cv didSelectItemAtIndexPath:(NSIndexPath *)ip {
     if (cv.editing) { [self updateSelectionBar]; return; }
+    for (XSItemCell *cell in cv.visibleCells) {
+        if (![cell isKindOfClass:XSItemCell.class] || !cell.renaming) continue;
+        [cv deselectItemAtIndexPath:ip animated:NO];
+        [self.view endEditing:YES];   // a tap ends the naming first (the name is taken); the next tap opens
+        return;
+    }
     [cv deselectItemAtIndexPath:ip animated:YES];
     XSItem *item = self.items[[_source itemIdentifierForIndexPath:ip]];
     if (!item) return;

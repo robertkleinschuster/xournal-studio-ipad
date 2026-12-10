@@ -15,6 +15,8 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)showSync:(XSSyncItemState)state;
 /// Starts renaming; `done` gets the new name (nil: cancelled).
 - (void)beginRenaming:(void (^)(NSString *_Nullable name))done;
+/// The name field is open.
+@property (nonatomic, readonly) BOOL renaming;
 @end
 
 NS_ASSUME_NONNULL_END

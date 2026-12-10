@@ -4,6 +4,8 @@
 
 #include <gtest/gtest.h>
 
+#include <cmath>
+
 namespace xournal::tests
 {
     namespace
@@ -95,5 +97,27 @@ namespace xournal::tests
         ASSERT_EQ(2u, near.size());
         EXPECT_EQ(0, near[0].front().x);
         EXPECT_EQ(200, near[1].front().x);
+    }
+
+    TEST(StrokeSnap, AShortLineWhoseEndsFindOnePointKeepsItsEnd)
+    {
+        std::vector<std::vector<Point>> tick{ { { 100, 100 }, { 104, 100 } } };
+        auto s = StrokeSnap::Apply({ { 101, 103 }, { 106, 104 } }, true, tick, { true, false, 8, 6 });
+        ExpectAt(s[0], 100, 100);   // onto the nearer end
+        ExpectAt(s[1], 106, 104);   // not onto the other: the line would be gone
+    }
+
+    TEST(StrokeSnap, HandwritingIsNoDrawing)
+    {
+        double r = 8;
+        EXPECT_FALSE(StrokeSnap::IsDrawing({ { 10, 10 }, { 10.5, 10.4 } }, r));               // an i's dot
+        EXPECT_FALSE(StrokeSnap::IsDrawing({ { 0, 0 }, { 10, 20 }, { 20, 0 } }, r));          // a letter
+        std::vector<Point> word;                                                              // a written word: loops
+        for (int i = 0; i <= 200; ++i) word.push_back({ i * 0.8, 10 * std::sin(i * 0.5) + 10 });
+        EXPECT_FALSE(StrokeSnap::IsDrawing(word, r));
+        EXPECT_TRUE(StrokeSnap::IsDrawing({ { 0, 0 }, { 30, 2 }, { 60, 1 } }, r));           // a line
+        std::vector<Point> arc;                                                               // a half circle
+        for (int i = 0; i <= 30; ++i) arc.push_back({ 50 * std::cos(i * 3.14159 / 30), 50 * std::sin(i * 3.14159 / 30) });
+        EXPECT_TRUE(StrokeSnap::IsDrawing(arc, r));
     }
 }

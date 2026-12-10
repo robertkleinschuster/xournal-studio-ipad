@@ -39,9 +39,19 @@ NS_ASSUME_NONNULL_BEGIN
 /// without pressure, the tool's width). NO when the stroke is too short to be a line.
 - (BOOL)straighten;
 @property (nonatomic, readonly) BOOL straightened;
+/// The stroke's points so far (page units): what a hold recognizes.
+- (std::vector<xournal::Point>)points;
+/// Held still and recognized: the stroke shows as this clean shape (page units, drawn without pressure in the tool's
+/// width) and stays so - the Pencil moving on changes nothing. -finish: still returns the stroke as it was drawn (the
+/// shape's undo brings it back).
+- (void)shapeAs:(std::vector<xournal::Point> const &)points;
+@property (nonatomic, readonly) BOOL shaped;
 /// The finished stroke (samples in page units; its look's ignorePressure set from the samples).
 - (xournal::StrokeInk)finish:(UITouch *)touch event:(UIEvent *)event;
 - (void)cancel;
+/// After -finish:, the stroke as it is written (its ends snapped): the same samples at these points (page units), so
+/// the canvas - showing until the tiles have the stroke - never shows it twice.
+- (void)showPoints:(std::vector<xournal::Point> const &)points;
 
 @end
 

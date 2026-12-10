@@ -347,7 +347,7 @@ static NSString *const kSizeNames[] = {@"Fein", @"Mittel", @"Dick"};
         case XSToolPencil:
         case XSToolHighlighter: {
             NSMutableArray *items = [NSMutableArray arrayWithObject:
-                [self option:@"Halten begradigt den Strich" symbol:@"line.diagonal" on:s.holdToStraighten handler:^{
+                [self option:@"Halten macht Linien, Pfeile und Formen" symbol:@"line.diagonal" on:s.holdToStraighten handler:^{
                     s.holdToStraighten = !s.holdToStraighten;
                 }]];
             [items addObject:[self option:@"Enden verbinden" symbol:@"link" on:s.snapEnds handler:^{ s.snapEnds = !s.snapEnds; }]];

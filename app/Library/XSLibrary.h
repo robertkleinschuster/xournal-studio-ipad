@@ -31,6 +31,11 @@ typedef NS_ENUM(NSInteger, XSSort) { XSSortName, XSSortDate };
 
 /// Posted (main thread) when something in the library changed - by the app or by another (the Files app).
 extern NSNotificationName const XSLibraryDidChange;
+/// Posted (main thread) when the app renamed or moved a file or folder: userInfo XSMovedFrom / XSMovedTo (NSURL). A
+/// folder shown follows its new name instead of pointing at a path that is gone.
+extern NSNotificationName const XSLibraryItemMoved;
+extern NSString *const XSMovedFrom;
+extern NSString *const XSMovedTo;
 
 @interface XSLibrary : NSObject
 

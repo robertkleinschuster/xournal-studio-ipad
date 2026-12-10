@@ -295,7 +295,7 @@ namespace xournal
             {
                 Color old = ParseColor(element->Attribute(L"color"), Colors::Black);
                 written = color;
-                if (entry.ink.look.highlighter) written->a = old.a; // the highlighter keeps its transparency
+                written->a = old.a; // a stroke keeps its transparency (a highlighter's, a translucent pen's)
                 if (*written == old) written.reset();
             }
             if (entry.ink.look.color == inkColor && !written) continue;

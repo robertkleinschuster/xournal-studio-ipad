@@ -292,13 +292,13 @@ static bool Holds(Selection const *s, XmlElementPtr const &e) {
 // that removed a page is undone before any step on it, so the page is there again when it runs). The tools' edits:
 // XSDocument+Editing.mm.
 
-- (BOOL)addStroke:(StrokeInk const &)ink toPage:(NSInteger)index {
+- (std::optional<StrokeId>)addStroke:(StrokeInk const &)ink toPage:(NSInteger)index {
     auto &store = *_slots.at((size_t)index)->ink;
     auto id = store.AddNew(ink);
-    if (!id) return NO;
+    if (!id) return std::nullopt;
     [self registerSwap:PageSwap{{*id}, {}, {}, {}} page:index name:@"Strich"];
     [self pageChanged:index rect:XSCGRect(store.Get(*id).bounds) added:YES];
-    return YES;
+    return id;
 }
 
 - (std::optional<StrokeId>)addStroke:(StrokeInk const &)ink recognizedAs:(StrokeInk const &)shape

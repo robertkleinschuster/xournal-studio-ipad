@@ -8,9 +8,9 @@ and zoom - or write, see [Input](#input-pencil-fingers-palm-rejection). When the
 
 | Tool | What it does | Options (tap again) | Written as |
 |---|---|---|---|
-| Stift | ink with pressure (Pencil 1st gen) or constant width (USB-C) | "Halten begradigt den Strich", "Formen erkennen" | `<stroke tool="pen">`, per-segment widths with pressure |
-| Bleistift | graphite colors; tilted, it shades wider (see below) | "Halten begradigt den Strich" | `<stroke tool="pen">`, per-segment widths carrying pressure and tilt |
-| Textmarker | one width, translucent | "Halten begradigt den Strich" | `<stroke tool="highlighter">` with alpha 0x7f |
+| Stift | ink with pressure (Pencil 1st gen) or constant width (USB-C) | "Halten macht Linien, Pfeile und Formen", "Formen erkennen" | `<stroke tool="pen">`, per-segment widths with pressure |
+| Bleistift | graphite colors; tilted, it shades wider (see below) | "Halten macht Linien, Pfeile und Formen" | `<stroke tool="pen">`, per-segment widths carrying pressure and tilt |
+| Textmarker | one width, translucent | "Halten macht Linien, Pfeile und Formen" | `<stroke tool="highlighter">` with alpha 0x7f |
 | Radierer | exact: cuts strokes at its circle; or whole strokes | "Genau (an der Kontur)" / "Ganze Striche" | pieces of the stroke (see below) |
 | Lasso | draw around things to select them, or tap one | - | moved/scaled elements in place |
 | Formen | line, arrow, rectangle, ellipse dragged out | the shape | one pen stroke of even width, as Xournal++'s shape tools |
@@ -99,9 +99,15 @@ its layer stays until the tiles show it again (no flicker).
 
 Shapes are previewed while dragging and written as one ordinary stroke without pressure (a rectangle closed in five
 points, an ellipse in 73, an arrow as line and head in one polyline whose head grows with the width - core
-`ShapeOutline`). Holding the Pencil still for half a second while writing with the pen or highlighter turns the stroke
-into a straight line from its start, whose end then follows the Pencil; it is written as a two-point stroke without
-pressure.
+`ShapeOutline`). Holding the Pencil still for half a second while writing ("Halten macht Linien, Pfeile und Formen"):
+
+- with the Stift or Bleistift, a stroke drawn as an **arrow, rectangle, triangle, quadrilateral, circle or ellipse**
+  turns into that shape at once, by the rules of "Formen erkennen" below (whether that option is on or not) - alone or
+  joined with the lines drawn just before it: a shaft drawn (freely or held straight) and then its head held make an
+  arrow (TestFlight feedback 2026-12-10, "Pfeile auch automatisch erkennen wenn länger gehalten wird"). The shape stays
+  as shown when the Pencil moves on; undo brings the stroke back as drawn, as with "Formen erkennen";
+- anything else (and every stroke of the Textmarker, or along the ruler) turns into a straight line from its start,
+  whose end then follows the Pencil; it is written as a two-point stroke without pressure.
 
 ## Freehand shapes ("Formen erkennen")
 
@@ -203,8 +209,11 @@ options of Stift, Bleistift and Textmarker (tap the tool again), both on by defa
 - **Enden verbinden:** a stroke's first and last point within 12 screen points (any zoom) of another stroke go onto
   it - onto that stroke's end when one is in reach (an axis corner closes exactly), else onto the nearest point of its
   line. A freehand stroke bends towards its new end, the move fading out along at most four radii, so the writing
-  stays where it was drawn.
-- **Waagrecht und senkrecht einrasten:** a straightened line ("Halten begradigt") within 6 degrees of horizontal or
+  stays where it was drawn. Only strokes that look drawn snap (`StrokeSnap::IsDrawing`: at least five radii long and
+  not looping like writing), never the Textmarker's: an i's dot, a letter's end or a highlighted line stay exactly as
+  written. A short line whose two ends would land on one point keeps its end (it never collapses); a stroke along the
+  ruler never snaps.
+- **Waagrecht und senkrecht einrasten:** a straightened line (held still) within 6 degrees of horizontal or
   vertical becomes exactly that, turning about its connected end (else its start); a line connected at both ends stays
   connected.
 

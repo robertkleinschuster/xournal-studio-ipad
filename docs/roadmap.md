@@ -161,6 +161,16 @@ drag and drop, Cmd-V) and Vision's quality on real handwriting on the iPad; OCR 
   pinch, or the resting hand lifting right after a character, was an undo. **Done:** the undo/redo taps are removed,
   the bar's buttons remain (user: "es reicht der Button"; build 41+).
 
+- 2026-12-10 14:26, iPad: "Kann keine unterordner erstellen" - the screenshot: an empty folder "Neuer Ordner", the
+  toast "Die Datei „Neuer Ordner“ existiert nicht.". Cause: a new folder tapped open while its name was still being
+  typed - the folder view kept the old path, the rename then moved the folder away from under it, and everything created
+  in it failed. **Done:** a tap while naming ends the naming first; a folder shown follows its rename or move; a folder
+  that is gone goes back to the nearest one still there (build 42+).
+
+- 2026-12-10 14:10, iPad: "Pfeile auch automatisch erkennen wenn länger gehalten wird" - the screenshot: an arrow drawn
+  in one stroke. **Done:** holding still makes the stroke its shape (arrow, rectangle, triangle, circle, ...) when it is
+  one, alone or with a shaft drawn before; else a straight line as before ([editor.md](editor.md); build 42+).
+
 ## Then
 
 - A home-screen widget (needs a WidgetKit extension: SwiftUI, so a Swift toolchain this Mac does not have yet).

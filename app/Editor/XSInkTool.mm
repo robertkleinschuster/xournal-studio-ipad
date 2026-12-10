@@ -26,6 +26,8 @@ static const CGFloat kSnapPoints = 12;     // screen points a stroke's end reach
     xournal::ShapeQueue _shapes;   // the lines drawn last, for shapes of several strokes
     NSInteger _shapesPage;   // the page they are on
     xournal::StrokeSnap::Options _snap;   // this stroke's snapping (page units)
+    BOOL _holdShapes;        // holding still may make this stroke a shape (Stift, Bleistift), not only a line
+    std::optional<xournal::JoinedShape> _heldShape;   // what holding still made of this stroke
 }
 
 - (instancetype)initWithHost:(id<XSEditorHost>)host {
@@ -44,6 +46,9 @@ static const CGFloat kSnapPoints = 12;     // screen points a stroke's end reach
     XSTool tool = settings.tool;
     _touch = touch;
     _page = page;
+    _snap = {};          // nothing from the stroke before (a stroke along the ruler snaps to nothing)
+    _heldShape.reset();
+    _holdShapes = tool == XSToolPen || tool == XSToolPencil;
     _recognize = tool == XSToolPen && settings.recognizeShapes;
     _canvas = [[XSInkCanvas alloc] initWithFrame:page.bounds];
     _canvas.unitsPerPoint = 1 / page.unit;
@@ -66,6 +71,7 @@ static const CGFloat kSnapPoints = 12;     // screen points a stroke's end reach
             return CGPointMake(e0.x + t * dx, e0.y + t * dy);
         };
         _recognize = NO;
+        _holdShapes = NO;
     } else {
         [self armSnapping:settings];
     }
@@ -97,9 +103,25 @@ static const CGFloat kSnapPoints = 12;     // screen points a stroke's end reach
     }
 }
 
+// Held still: a shape when the stroke is drawn as one - an arrow, rectangle, triangle, circle, ... alone or with the
+// lines drawn just before (core ShapeQueue; TestFlight feedback 2026-12-10 "Pfeile auch automatisch erkennen wenn
+// länger gehalten wird") - else a straight line whose end follows the Pencil.
 - (void)held {
     _hold = nil;
+    if ([self shapeHeld]) return;
     if (![_canvas straighten]) [self armHold:NSDate.distantFuture];   // too short for a line yet: the next hold counts
+}
+
+- (BOOL)shapeHeld {
+    if (!_holdShapes) return NO;
+    NSInteger page = _page.page;
+    if (page != _shapesPage) [self forgetShapes];
+    _shapesPage = page;
+    auto recognized = _shapes.Recognize([_canvas points]);
+    if (!recognized || recognized->shape.kind == xournal::RecognizedKind::Line) return NO;
+    _heldShape = std::move(recognized);
+    [_canvas shapeAs:_heldShape->shape.points];
+    return YES;
 }
 
 // "Enden verbinden" / "Waagrecht und senkrecht einrasten" (core StrokeSnap): the straightened line snaps while it
@@ -123,15 +145,66 @@ static const CGFloat kSnapPoints = 12;     // screen points a stroke's end reach
     };
 }
 
+// Only a stroke that looks drawn - a line, a curve - not writing (core StrokeSnap::IsDrawing), and never the
+// highlighter's: an i's dot or a letter's end stays where it was written.
 - (void)snapFreehand:(xournal::StrokeInk &)ink {
-    if (!_snap.ends || ink.samples.size() < 2) return;   // only lines snap to the axes
+    if (!_snap.ends || ink.samples.size() < 2 || ink.look.highlighter) return;   // only lines snap to the axes
     std::vector<xournal::Point> points;
     points.reserve(ink.samples.size());
     for (auto const &s : ink.samples) points.push_back(s.position);
+    if (!xournal::StrokeSnap::IsDrawing(points, _snap.radius)) return;
     auto lines = [_host.document linesNear:points.front() or:points.back() radius:_snap.radius onPage:_page.page];
     if (lines.empty()) return;
     points = xournal::StrokeSnap::Apply(std::move(points), false, lines, _snap);
     for (size_t i = 0; i < points.size(); i++) ink.samples[i].position = points[i];
+    [_canvas showPoints:points];
+}
+
+// The stroke as drawn, replaced by the shape holding still made of it (and of the lines it joins): undone in two steps
+// as a recognized shape is - first the drawn stroke comes back, then it goes.
+- (void)writeHeldShape:(xournal::StrokeInk const &)ink {
+    auto shape = std::move(*_heldShape);
+    _heldShape.reset();
+    auto written = [_host.document addStroke:ink recognizedAs:[self inkOf:shape.shape like:ink] joining:shape.joined
+                                      toPage:_page.page];
+    if (written) _shapes.Written(shape, *written);
+    else [self forgetShapes];
+}
+
+// A stroke as drawn (drawn into the idle tiles at once). One that is a line by itself is kept for a held stroke after
+// it: a shaft drawn freely and then its head held make an arrow. Anything else: the next stroke starts afresh.
+- (void)writeFreehand:(xournal::StrokeInk const &)ink {
+    NSInteger page = _page.page;
+    if (page != _shapesPage) [self forgetShapes];
+    auto written = [_host.document addStroke:ink toPage:page];
+    std::optional<xournal::RecognizedShape> line;
+    if (written && _holdShapes) {
+        std::vector<xournal::Point> points;
+        points.reserve(ink.samples.size());
+        for (auto const &s : ink.samples) points.push_back(s.position);
+        line = xournal::RecognizeShape(points);
+    }
+    if (!line || line->kind != xournal::RecognizedKind::Line) {
+        [self forgetShapes];
+        return;
+    }
+    _shapesPage = page;
+    _shapes.Written({std::move(*line), {}}, *written);
+}
+
+// A straightened line: written as it is, and kept for the next held stroke - a shaft and then its head held make an
+// arrow, as with "Formen erkennen".
+- (void)writeLine:(xournal::StrokeInk const &)ink {
+    NSInteger page = _page.page;
+    if (page != _shapesPage) [self forgetShapes];
+    auto written = [_host.document addStroke:ink toPage:page];
+    if (!written || ink.samples.size() != 2 || !_holdShapes) {
+        [self forgetShapes];
+        return;
+    }
+    _shapesPage = page;
+    xournal::JoinedShape line{{xournal::RecognizedKind::Line, {ink.samples.front().position, ink.samples.back().position}}, {}};
+    _shapes.Written(line, *written);
 }
 
 - (void)pencilEnded:(UITouch *)touch event:(UIEvent *)event cancelled:(BOOL)cancelled {
@@ -139,14 +212,13 @@ static const CGFloat kSnapPoints = 12;     // screen points a stroke's end reach
     if (!cancelled) {
         BOOL straightened = _canvas.straightened;
         xournal::StrokeInk ink = [_canvas finish:touch event:event];
-        if (!straightened && !_recognize) [self snapFreehand:ink];   // a recognized shape is drawn clean by itself
+        if (!straightened && !_heldShape && !_recognize) [self snapFreehand:ink];   // a shape is drawn clean by itself
         XSInterval measured = XSIntervalBegin(XSMetricCommit);
         id<XSEditorHost> host = _host;
-        if (_recognize && !straightened) [self recognize:ink];
-        else {
-            [self forgetShapes];   // not a recognized stroke: the next one starts afresh
-            [host.document addStroke:ink toPage:_page.page];   // drawn into the idle tiles at once
-        }
+        if (_heldShape) [self writeHeldShape:ink];
+        else if (straightened) [self writeLine:ink];
+        else if (_recognize) [self recognize:ink];
+        else [self writeFreehand:ink];
         XSIntervalEnd(measured);
         [host toolChangedDocument];
         // a tile that was still rendering shows the stroke only after its next render: the canvas stays until then
@@ -182,7 +254,7 @@ static const CGFloat kSnapPoints = 12;     // screen points a stroke's end reach
     xournal::StrokeInk shape;
     for (auto const &p : recognized.points) shape.samples.push_back({p, 0.5f});
     shape.look = ink.look;
-    shape.look.size = [_host.settings sizeFor:XSToolPen];
+    shape.look.size = [_host.settings sizeFor:_host.settings.tool];
     shape.look.ignorePressure = true;
     return shape;
 }

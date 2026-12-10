@@ -24,6 +24,9 @@ namespace {
     bool _pressure;                    // some sample had force
     NSTimeInterval _newest;            // the newest real sample's time (touch timestamps: CACurrentMediaTime's clock)
     xournal::Point _lineStart;         // a straightened line's start as drawn (snapping moves the shown one)
+    std::vector<InkSample> _drawn;     // a shaped stroke as it was drawn (_samples show the shape)
+    std::vector<Tilt> _drawnTilt;
+    bool _drawnPressure;
 }
 
 - (instancetype)initWithFrame:(CGRect)frame {
@@ -93,6 +96,9 @@ namespace {
     _predictedTilt.clear();
     _pressure = false;
     _straightened = NO;
+    _shaped = NO;
+    _drawn.clear();
+    _drawnTilt.clear();
     _newest = touch.timestamp;
     _samples.push_back([self sampleOf:touch]);
     if (_pencil) _tilt.push_back([self tiltOf:touch]);
@@ -102,6 +108,7 @@ namespace {
 - (void)move:(UITouch *)touch event:(UIEvent *)event {
     NSArray<UITouch *> *coalesced = [event coalescedTouchesForTouch:touch] ?: @[touch];
     _newest = coalesced.lastObject.timestamp;
+    if (_shaped) return;   // the shape stays as recognized
     if (_straightened) {   // a line: its end follows the Pencil
         CGRect dirty = [self boundsFrom:0 of:_samples];
         _samples.back() = [self sampleOf:coalesced.lastObject];
@@ -151,6 +158,29 @@ namespace {
     return YES;
 }
 
+- (std::vector<xournal::Point>)points {
+    std::vector<xournal::Point> out;
+    out.reserve(_samples.size());
+    for (auto const &s : _samples) out.push_back(s.position);
+    return out;
+}
+
+- (void)shapeAs:(std::vector<xournal::Point> const &)points {
+    if (_shaped || _straightened || points.size() < 2) return;
+    CGRect dirty = CGRectUnion([self boundsFrom:0 of:_samples], [self boundsFrom:0 of:_predicted]);
+    _drawn = _samples;
+    _drawnTilt = _tilt;
+    _drawnPressure = _pressure;
+    _samples.clear();
+    for (auto const &p : points) _samples.push_back({p, 0.5f});
+    _predicted.clear();
+    _tilt.clear();
+    _predictedTilt.clear();
+    _pressure = false;
+    _shaped = YES;
+    [self invalidate:CGRectUnion(dirty, [self boundsFrom:0 of:_samples])];
+}
+
 // The straightened line from its start as drawn to the Pencil's end, both snapped.
 - (void)snapLineEnds {
     if (!_snapLine || _samples.size() != 2) return;
@@ -161,6 +191,17 @@ namespace {
 }
 
 - (StrokeInk)finish:(UITouch *)touch event:(UIEvent *)event {
+    if (_shaped) {   // as drawn (the caller writes the shape over it); the canvas goes on showing the shape
+        std::vector<InkSample> shown = std::move(_samples);
+        _samples = _drawn;
+        _tilt = _drawnTilt;
+        _pressure = _drawnPressure;
+        StrokeInk ink = _pencil ? PencilTip::Ink([self pencilSamples:_samples tilt:_tilt], _look.size, _look.color) : [self inkOfSamples];
+        _samples = std::move(shown);
+        _tilt.clear();
+        _pressure = false;
+        return ink;
+    }
     if (_straightened) {
         NSArray<UITouch *> *coalesced = [event coalescedTouchesForTouch:touch];
         if (coalesced.count) _samples.back() = [self sampleOf:coalesced.lastObject];
@@ -174,6 +215,19 @@ namespace {
         }
         if (_pencil) return PencilTip::Ink([self pencilSamples:_samples tilt:_tilt], _look.size, _look.color);
     }
+    return [self inkOfSamples];
+}
+
+- (void)showPoints:(std::vector<xournal::Point> const &)points {
+    if (points.size() != _samples.size()) return;
+    CGRect dirty = CGRectUnion([self boundsFrom:0 of:_samples], [self boundsFrom:0 of:_predicted]);
+    for (size_t i = 0; i < points.size(); i++) _samples[i].position = points[i];
+    _predicted.clear();
+    _predictedTilt.clear();
+    [self invalidate:CGRectUnion(dirty, [self boundsFrom:0 of:_samples])];
+}
+
+- (StrokeInk)inkOfSamples {
     StrokeInk ink;
     ink.samples = _samples;
     ink.look = _look;
@@ -196,7 +250,7 @@ namespace {
 - (void)drawSamples:(std::vector<InkSample> const &)s tilt:(std::vector<Tilt> const &)tilt in:(CGContextRef)ctx {
     if (s.empty()) return;
     CGFloat k = 1 / _unitsPerPoint;
-    if (_pencil && !_straightened) {   // each segment as wide as the tilted lead reaches across it
+    if (_pencil && !_straightened && !_shaped) {   // each segment as wide as the tilted lead reaches across it
         std::vector<double> widths = PencilTip::SegmentWidths([self pencilSamples:s tilt:tilt], _look.size);
         if (s.size() == 1) {
             double w = widths[0] * k;

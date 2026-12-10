@@ -50,7 +50,7 @@ opens its own page).
 | Browse | a grid of thumbnails (first page, cached on disk by path + size + date), names and dates; folders first; sorted by name (as Finder and File Explorer: "2" before "10") or by date |
 | Root | "Alle" (the folder), "Zuletzt" (recently opened), "Favoriten" (pinned) |
 | Quick note | "Schnellnotiz": the round button at the bottom corner (and the app icon's quick action) - a new note in the folder shown, opened ready to write (on the iPhone too) |
-| New | "Neue Notiz" in the folder shown - named like Xournal++ (`2026-12-05-Notiz-19-30`), never a save dialog, autosaved; "Neuer Ordner", named right away in place |
+| New | "Neue Notiz" in the folder shown - named like Xournal++ (`2026-12-05-Notiz-19-30`), never a save dialog, autosaved; "Neuer Ordner", named right away in place (a tap while naming takes the name first; a folder shown follows when it is renamed or moved, and one that is gone elsewhere goes back to the nearest folder still there) |
 | Rename | in place, in the cell (the name field replaces the label) |
 | Duplicate | "Name - Kopie" next to it |
 | Move | "Verschieben nach…" (the app's own folder list), or drag and drop onto a folder |

@@ -134,6 +134,8 @@
     self.accessibilityLabel = word && _baseLabel ? [NSString stringWithFormat:@"%@, %@", _baseLabel, word] : _baseLabel;
 }
 
+- (BOOL)renaming { return !_field.hidden; }
+
 - (void)beginRenaming:(void (^)(NSString *))done {
     _renamed = [done copy];
     _field.text = _item.name;

@@ -450,4 +450,25 @@ namespace xournal::tests
         editor.Restore(redo);
         ExpectSame(recolored, e.Snapshot());
     }
+
+    TEST(PageEditor, RecolorKeepsATranslucentPensAlphaAndItsUndoRemovesAColorTheFileNeverHad)
+    {
+        Editing e(R"(<page width="200" height="200"><background type="solid" color="#ffffffff" style="plain"/>
+<layer>
+<stroke tool="pen" color="#ff000080" width="2">0 10 40 10</stroke>
+<stroke tool="pen" width="2">0 50 40 50</stroke>
+</layer></page>)");
+        auto original = e.Snapshot();
+        auto editor = e.Editor();
+        auto selection = editor.Select({ { -5, 0 }, { 60, 0 }, { 60, 60 }, { -5, 60 } }, Measure);
+        ASSERT_EQ(2u, selection.strokes.size());
+        auto undo = editor.Recolor(selection, { 0xFF, 0x33, 0x33, 0xCC });
+        ASSERT_TRUE(undo.has_value());
+        auto strokes = e.Strokes();
+        EXPECT_EQ(L"#3333cc80", strokes[0]->AttributeOr(L"color", L""));   // as the screen shows it, translucent
+        EXPECT_EQ(L"#3333ccff", strokes[1]->AttributeOr(L"color", L""));
+        editor.Restore(*undo);
+        ExpectSame(original, e.Snapshot());
+        EXPECT_EQ(nullptr, e.Strokes()[1]->Attribute(L"color"));
+    }
 }

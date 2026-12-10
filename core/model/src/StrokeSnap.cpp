@@ -87,6 +87,10 @@ namespace xournal
             auto startTarget = Target(points.front(), others, options.radius);
             auto endTarget = Target(points.back(), others, options.radius);
             double reach = std::min(4 * options.radius, Length(points) / 2);
+            if (straight && startTarget && endTarget && Distance(*startTarget, *endTarget) < options.radius)
+            {
+                endTarget.reset(); // both ends onto (nearly) one point: the line would vanish
+            }
             if (straight)
             {
                 if (startTarget) points.front() = *startTarget;
@@ -120,6 +124,19 @@ namespace xournal
             }
         }
         return points;
+    }
+
+    bool StrokeSnap::IsDrawing(std::vector<Point> const& points, double radius)
+    {
+        if (points.size() < 2) return false;
+        double minX = points[0].x, maxX = minX, minY = points[0].y, maxY = minY;
+        for (Point p : points)
+        {
+            minX = std::min(minX, p.x), maxX = std::max(maxX, p.x);
+            minY = std::min(minY, p.y), maxY = std::max(maxY, p.y);
+        }
+        double w = maxX - minX, h = maxY - minY;
+        return std::max(w, h) >= 5 * radius && Length(points) <= 2 * (w + h);
     }
 
     std::vector<std::vector<Point>> StrokeSnap::Neighbours(InkStore const& ink, Point a, Point b, double radius)

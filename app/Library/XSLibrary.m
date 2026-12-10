@@ -4,6 +4,9 @@
 #import "XSFolderWatcher.h"
 
 NSNotificationName const XSLibraryDidChange = @"XSLibraryDidChange";
+NSNotificationName const XSLibraryItemMoved = @"XSLibraryItemMoved";
+NSString *const XSMovedFrom = @"from";
+NSString *const XSMovedTo = @"to";
 
 static NSString *const kRecents = @"recents", *const kFavorites = @"favorites";
 static NSString *const kLastPages = @"lastPages";           // note (as recents name it) -> page
@@ -330,6 +333,8 @@ static BOOL AtOrBelow(NSString *path, NSString *root) {
 
 // A rename or move: the lists follow (the item itself, and everything below a folder).
 - (void)moved:(NSString *)from to:(NSString *)to {
+    [NSNotificationCenter.defaultCenter postNotificationName:XSLibraryItemMoved object:self
+                                                    userInfo:@{XSMovedFrom: [self absolute:from], XSMovedTo: [self absolute:to]}];
     NSDictionary *pages = [NSUserDefaults.standardUserDefaults dictionaryForKey:kLastPages];
     if (pages.count) {
         NSMutableDictionary *d = [NSMutableDictionary dictionary];
