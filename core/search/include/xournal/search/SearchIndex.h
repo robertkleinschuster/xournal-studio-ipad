@@ -53,6 +53,13 @@ namespace xournal::search
         std::uint64_t key = 0;
     };
 
+    /// A page of a PDF whose text layer is empty (a scan): its text is read from its picture once.
+    struct ScanTask
+    {
+        std::string pdf;
+        int page = 0;   // 0-based
+    };
+
     struct SearchHit
     {
         std::string note;
@@ -75,9 +82,17 @@ namespace xournal::search
         std::vector<std::string> PdfsWithoutText() const;
         void StorePdfText(std::string const& pdf, std::vector<std::wstring> const& pages);
 
+        /// Pages of PDFs that notes show with no text of their own (scans) and not read yet, in the notes' order, at most
+        /// `limit`. Only pages a note shows: a PDF's other pages are never found anyway.
+        std::vector<ScanTask> ScansToRead(size_t limit = SIZE_MAX) const;
+        /// The text read from a scanned PDF page ("" when nothing legible): stored as the page's PDF text, not read
+        /// again until the PDF changes (its key).
+        void StoreScanText(std::string const& pdf, int page, std::wstring const& text);
+
         /// Pages to recognise, each key of each source once, in the notes' and pages' order (a page's handwriting before
         /// its pictures), at most `limit`.
         std::vector<RecognitionTask> ToRecognize(size_t limit = SIZE_MAX) const;
+        /// Handwriting, pictures and scanned PDF pages still to read.
         size_t RecognitionPending() const;
         /// Whether a key's text is stored (handwriting or pictures).
         bool HasRecognized(Source source, std::uint64_t key) const;
@@ -116,6 +131,7 @@ namespace xournal::search
 
         std::map<std::string, Note> notes;
         std::map<std::string, std::vector<Text>> pdfTexts;
+        std::map<std::string, std::set<int>> pdfScansRead; // pages of a PDF whose text was read from their picture
         Recognized handwriting;
         Recognized pictureText;
     };

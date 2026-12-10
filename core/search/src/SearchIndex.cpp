@@ -10,7 +10,7 @@ namespace xournal::search
     namespace
     {
         constexpr char Magic[4] = { 'X', 'S', 'S', 'I' };
-        constexpr std::uint32_t FormatVersion = 2; // 2: pictures' keys and texts
+        constexpr std::uint32_t FormatVersion = 3; // 2: pictures' keys and texts; 3: scanned PDF pages read
 
         struct Writer
         {
@@ -56,6 +56,12 @@ namespace xournal::search
                 return ok ? n : 0;
             }
         };
+
+        bool Blank(std::wstring const& s)
+        {
+            for (wchar_t c : s) if (!IsSpace(c)) return false;
+            return true;
+        }
 
         bool Contains(std::wstring const& folded, std::wstring const& needle) { return folded.find(needle) != std::wstring::npos; }
     }
@@ -112,6 +118,36 @@ namespace xournal::search
         auto& texts = pdfTexts[pdf];
         texts.clear();
         for (auto const& p : pages) texts.push_back(Make(p));
+        pdfScansRead.erase(pdf);
+    }
+
+    std::vector<ScanTask> SearchIndex::ScansToRead(size_t limit) const
+    {
+        std::vector<ScanTask> tasks;
+        std::set<std::pair<std::string, int>> seen;
+        for (auto const& [id, n] : notes)
+        {
+            auto pdf = n.pdf.empty() ? pdfTexts.end() : pdfTexts.find(n.pdf);
+            if (pdf == pdfTexts.end()) continue;
+            auto read = pdfScansRead.find(n.pdf);
+            for (int page : n.pdfPages)
+            {
+                if (tasks.size() >= limit) return tasks;
+                if (page < 0 || static_cast<size_t>(page) >= pdf->second.size()) continue;
+                if (!Blank(pdf->second[static_cast<size_t>(page)].original)) continue;
+                if (read != pdfScansRead.end() && read->second.count(page)) continue;
+                if (seen.insert({ n.pdf, page }).second) tasks.push_back({ n.pdf, page });
+            }
+        }
+        return tasks;
+    }
+
+    void SearchIndex::StoreScanText(std::string const& pdf, int page, std::wstring const& text)
+    {
+        auto it = pdfTexts.find(pdf);
+        if (it == pdfTexts.end() || page < 0 || static_cast<size_t>(page) >= it->second.size()) return;
+        it->second[static_cast<size_t>(page)] = Make(text);
+        pdfScansRead[pdf].insert(page);
     }
 
     std::vector<RecognitionTask> SearchIndex::ToRecognize(size_t limit) const
@@ -133,7 +169,7 @@ namespace xournal::search
         return tasks;
     }
 
-    size_t SearchIndex::RecognitionPending() const { return ToRecognize().size(); }
+    size_t SearchIndex::RecognitionPending() const { return ToRecognize().size() + ScansToRead().size(); }
 
     bool SearchIndex::HasRecognized(Source source, std::uint64_t key) const { return Of(source).count(key) > 0; }
 
@@ -181,6 +217,7 @@ namespace xournal::search
             pictureKeys.insert(n.pictures.begin(), n.pictures.end());
         }
         for (auto it = pdfTexts.begin(); it != pdfTexts.end();) it = pdfs.count(it->first) ? std::next(it) : pdfTexts.erase(it);
+        for (auto it = pdfScansRead.begin(); it != pdfScansRead.end();) it = pdfs.count(it->first) ? std::next(it) : pdfScansRead.erase(it);
         auto keep = [](Recognized& texts, std::set<std::uint64_t> const& keys) {
             for (auto it = texts.begin(); it != texts.end();) it = keys.count(it->first) ? std::next(it) : texts.erase(it);
         };
@@ -215,6 +252,9 @@ namespace xournal::search
             w.Str(pdf);
             w.U64(pages.size());
             for (auto const& t : pages) w.WStr(t.original);
+            auto read = pdfScansRead.find(pdf);
+            w.U64(read == pdfScansRead.end() ? 0 : read->second.size());
+            if (read != pdfScansRead.end()) for (int page : read->second) w.U64(static_cast<std::uint64_t>(page));
         }
         for (auto const* texts : { &handwriting, &pictureText })
         {
@@ -261,6 +301,12 @@ namespace xournal::search
             std::vector<std::wstring> pages;
             for (auto n = r.Count(); r.ok && n--;) pages.push_back(r.WStr());
             index.StorePdfText(pdf, pages);
+            for (auto n = r.Count(); r.ok && n--;)
+            {
+                auto page = r.U64();
+                if (page >= pages.size()) r.ok = false;
+                else index.pdfScansRead[pdf].insert(static_cast<int>(page));
+            }
         }
         for (Source source : { Source::Handwriting, Source::Picture })
         {

@@ -240,4 +240,43 @@ namespace xournal::tests
         other[4] = 9; // another version
         EXPECT_TRUE(SearchIndex::Deserialize(other).Notes().empty());
     }
+
+    TEST(SearchIndex, ScannedPdfPagesThatNotesShowAreReadOnce)
+    {
+        SearchIndex index;
+        // pages 0 and 2 of "scan" have no text layer; the note shows pages 2, 1, 2 (twice the same page), not page 0
+        index.Update("a.xopp", NoteWith({ { L"", 2, 0 }, { L"", 1, 0 }, { L"", 2, 0 } }, "scan"));
+        index.Update("b.xopp", NoteWith({ { L"", 2, 0 } }, "scan"));
+        EXPECT_TRUE(index.ScansToRead().empty()); // the PDF's own text first
+        index.StorePdfText("scan", { L"", L"Gedruckter Text", L" \n " });
+        auto tasks = index.ScansToRead();
+        ASSERT_EQ(1u, tasks.size());
+        EXPECT_EQ("scan", tasks[0].pdf);
+        EXPECT_EQ(2, tasks[0].page);
+        EXPECT_EQ(1u, index.RecognitionPending());
+
+        index.StoreScanText("scan", 2, L"Klausur Aufgabe 3");
+        EXPECT_TRUE(index.ScansToRead().empty());
+        auto hits = index.Find(L"aufgabe 3");
+        ASSERT_EQ(3u, hits.size()); // both of a.xopp's pages that show it, and b.xopp's
+        EXPECT_EQ(Source::Pdf, hits[0].source);
+        EXPECT_EQ(0, hits[0].page);
+        EXPECT_EQ(2, hits[1].page);
+
+        // nothing legible: done all the same, also after storing and reading back
+        index.Update("c.xopp", NoteWith({ { L"", 0, 0 } }, "leer"));
+        index.StorePdfText("leer", { L"" });
+        index.StoreScanText("leer", 0, L"");
+        EXPECT_TRUE(index.ScansToRead().empty());
+        auto back = SearchIndex::Deserialize(index.Serialize());
+        EXPECT_TRUE(back.ScansToRead().empty());
+        EXPECT_EQ(3u, back.Find(L"klausur").size());
+        EXPECT_EQ(index.Serialize(), back.Serialize());
+
+        // the PDF changed (a new key extracted again): its scans are read again
+        index.StorePdfText("leer", { L"" });
+        EXPECT_EQ(1u, index.ScansToRead().size());
+        index.StoreScanText("leer", 5, L"x"); // a page it does not have: ignored
+        EXPECT_EQ(1u, index.ScansToRead().size());
+    }
 }

@@ -2,6 +2,7 @@
 
 #import "XSHandwriting.h"
 #import "XSLibrary.h"
+#import "XSPdfScanText.h"
 #import "XSPictureText.h"
 
 #include "xournal/base/Text.h"
@@ -206,6 +207,7 @@ static NSString *Recognize(xournal::XoppPage const &page, search::Source source,
 - (void)recognizeNext {
     if (_recognizing || _paused) return;
     auto tasks = [self index].ToRecognize(1);
+    if (tasks.empty() && [self readNextScan]) return;
     if (tasks.empty()) {
         if (_unsaved) [self save];
         dispatch_async(_recognizer, ^{ self->_open.reset(); self->_openURL = nil; });
@@ -243,6 +245,29 @@ static NSString *Recognize(xournal::XoppPage const &page, search::Source source,
             [self recognizeNext];
         });
     });
+}
+
+// On _queue: the next PDF page without a text layer (a scan) to the recognizer, after handwriting and pictures; NO
+// when there is none.
+- (BOOL)readNextScan {
+    auto scans = [self index].ScansToRead(1);
+    if (scans.empty()) return NO;
+    _recognizing = YES;
+    search::ScanTask task = scans.front();
+    NSURL *pdf = [self pdfOfKey:task.pdf];
+    dispatch_async(_recognizer, ^{
+        NSString *text = nil;
+        @autoreleasepool { text = pdf ? [XSPdfScanText textOfPage:task.page inPDF:pdf] : @""; }
+        dispatch_async(self->_queue, ^{
+            self->_recognizing = NO;
+            // a failure is stored as nothing legible: read again only when the PDF changes
+            [self index].StoreScanText(task.pdf, task.page, FromUtf8((text ?: @"").UTF8String));
+            if (++self->_unsaved >= kSaveEvery) [self save];
+            [self changed];
+            [self recognizeNext];
+        });
+    });
+    return YES;
 }
 
 - (void)background {
