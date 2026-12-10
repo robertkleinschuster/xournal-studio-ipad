@@ -216,9 +216,13 @@ typedef void (^XSInsertDone)(NSString *_Nullable);
 - (NSArray<NSURL *> *)filesExcept:(NSURL *)note {
     NSURL *root = XSLibrary.shared.root;
     NSMutableArray<NSURL *> *files = [NSMutableArray array];
-    NSDirectoryEnumerator *e = [NSFileManager.defaultManager enumeratorAtURL:root includingPropertiesForKeys:nil
-                                                                     options:NSDirectoryEnumerationSkipsHiddenFiles errorHandler:nil];
-    for (NSURL *u in e) {
+    NSMutableArray<NSURL *> *all = [NSMutableArray array];   // the library's and the opened folders'
+    for (NSURL *r in XSLibrary.shared.roots) {
+        NSDirectoryEnumerator *e = [NSFileManager.defaultManager enumeratorAtURL:r includingPropertiesForKeys:nil
+                                                                         options:NSDirectoryEnumerationSkipsHiddenFiles errorHandler:nil];
+        for (NSURL *u in e) [all addObject:u];
+    }
+    for (NSURL *u in all) {
         NSString *ext = u.pathExtension.lowercaseString;
         if (!([ext isEqualToString:@"pdf"] || [ext isEqualToString:@"xopp"])) continue;
         if ([u.URLByStandardizingPath.path isEqualToString:note.URLByStandardizingPath.path]) continue;
@@ -270,12 +274,14 @@ typedef void (^XSInsertDone)(NSString *_Nullable);
     UITableViewCell *cell = [tv dequeueReusableCellWithIdentifier:@"f"] ?: [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:@"f"];
     NSURL *u = _shown[(NSUInteger)ip.row];
     BOOL pdf = [u.pathExtension.lowercaseString isEqualToString:@"pdf"];
-    NSString *root = XSLibrary.shared.root.URLByStandardizingPath.path;
+    NSURL *place = [XSLibrary.shared rootOf:u] ?: XSLibrary.shared.root;
+    NSString *root = place.URLByStandardizingPath.path;
     NSString *folder = u.URLByDeletingLastPathComponent.URLByStandardizingPath.path;
+    NSString *top = [place.path isEqualToString:XSLibrary.shared.root.path] ? @"Bibliothek" : place.lastPathComponent;
     UIListContentConfiguration *c = [UIListContentConfiguration subtitleCellConfiguration];
     c.text = u.URLByDeletingPathExtension.lastPathComponent;
     c.secondaryText = [NSString stringWithFormat:@"%@ · %@", pdf ? @"PDF" : @"Notiz",
-                       folder.length > root.length ? [folder substringFromIndex:root.length + 1] : @"Bibliothek"];
+                       folder.length > root.length ? [top stringByAppendingPathComponent:[folder substringFromIndex:root.length + 1]] : top];
     c.secondaryTextProperties.color = UIColor.secondaryLabelColor;
     c.image = [UIImage systemImageNamed:pdf ? @"doc.richtext" : @"doc.text"];
     cell.contentConfiguration = c;

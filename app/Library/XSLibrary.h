@@ -6,6 +6,11 @@
 // Rules (as on Windows, docs/library.md): every file and folder is shown (only hidden ones - a leading dot - are
 // not); nothing is renamed, moved or deleted along with something else; deleting moves into the app's own trash
 // (outside the library, never synced) and can be undone; new notes are named like Xournal++ names them.
+//
+// Opened folders (Orte): any folder the Files app reaches - iCloud Drive, "Auf meinem iPad", an external drive,
+// another app's folder - can be opened as a project folder (docs/library.md). It stays where it is; the library keeps
+// a security-scoped bookmark and shows it in its root like a folder of its own. Everything works there as in the
+// library: notes, search, tasks, git sync. Removing it from the library forgets the bookmark only.
 #import <Foundation/Foundation.h>
 
 NS_ASSUME_NONNULL_BEGIN
@@ -19,7 +24,9 @@ typedef NS_ENUM(NSInteger, XSSort) { XSSortName, XSSortDate };
 @property (nonatomic, readonly) NSString *name;          // shown: without .xopp
 @property (nonatomic, readonly) NSDate *modified;
 @property (nonatomic, readonly) unsigned long long size;
-@property (nonatomic, readonly) NSString *relativePath;  // from the library's root
+@property (nonatomic, readonly) NSString *relativePath;  // from the library's root ("/..." for an opened folder's)
+/// An opened folder (a place outside the library, shown in its root).
+@property (nonatomic, readonly) BOOL location;
 @end
 
 /// Posted (main thread) when something in the library changed - by the app or by another (the Files app).
@@ -29,6 +36,17 @@ extern NSNotificationName const XSLibraryDidChange;
 
 @property (class, nonatomic, readonly) XSLibrary *shared;
 @property (nonatomic, readonly) NSURL *root;
+/// The opened folders (bookmarks resolved, access started), by name.
+@property (nonatomic, readonly) NSArray<NSURL *> *locations;
+/// The library's root and the opened folders: where everything of the library is (search, tasks, sync).
+@property (nonatomic, readonly) NSArray<NSURL *> *roots;
+/// The root (library or opened folder) a file or folder is in; nil: none.
+- (nullable NSURL *)rootOf:(NSURL *)url;
+/// Opens a folder chosen in the Files app as a project folder (its bookmark kept); NO with an error when it cannot be
+/// kept or is in the library already.
+- (BOOL)addLocation:(NSURL *)folder error:(NSError **)error;
+/// Forgets an opened folder (nothing in it is touched).
+- (void)removeLocation:(NSURL *)folder;
 
 - (NSArray<XSItem *> *)itemsIn:(NSURL *)folder sort:(XSSort)sort;
 /// Every note and PDF whose name contains the text (case and diacritics ignored), the whole library.

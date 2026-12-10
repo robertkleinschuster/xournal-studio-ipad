@@ -99,11 +99,12 @@
 - (void)showItem:(XSItem *)item favorite:(BOOL)favorite {
     _item = item;
     _name.text = item.name;
-    _date.text = item.kind == XSItemFolder ? @"Ordner"
+    _date.text = item.location ? @"Geöffneter Ordner" : item.kind == XSItemFolder ? @"Ordner"
         : [NSDateFormatter localizedStringFromDate:item.modified dateStyle:NSDateFormatterShortStyle timeStyle:NSDateFormatterShortStyle];
     _star.hidden = !favorite;
     [self updateCheck];
-    NSString *symbol = item.kind == XSItemFolder ? @"folder.fill" : item.kind == XSItemOther ? @"doc" : @"doc.text";
+    NSString *symbol = item.location ? @"externaldrive.fill" : item.kind == XSItemFolder ? @"folder.fill"
+                     : item.kind == XSItemOther ? @"doc" : @"doc.text";
     _symbol.image = [UIImage systemImageNamed:symbol];
     _symbol.tintColor = item.kind == XSItemFolder ? UIColor.systemBlueColor : UIColor.secondaryLabelColor;
     _symbol.hidden = NO;

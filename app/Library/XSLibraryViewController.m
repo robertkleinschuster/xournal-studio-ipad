@@ -29,7 +29,7 @@ static NSString *const kSortKey = @"sort";
 - (instancetype)initWithFolder:(NSURL *)folder {
     if ((self = [super initWithNibName:nil bundle:nil])) {
         _folder = folder;
-        BOOL root = [folder.URLByStandardizingPath isEqual:XSLibrary.shared.root];
+        BOOL root = [folder.URLByStandardizingPath.path isEqualToString:XSLibrary.shared.root.path];
         self.title = root ? @"Bibliothek" : folder.lastPathComponent;
         self.sort = (XSSort)[NSUserDefaults.standardUserDefaults integerForKey:kSortKey];
     }

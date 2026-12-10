@@ -159,9 +159,13 @@ static search::FileStamp StampOf(NSURL *url) {
         NSMutableSet<NSString *> *seen = [NSMutableSet new];
         std::set<std::string> keep;
         BOOL changed = NO;
-        NSDirectoryEnumerator *e = [NSFileManager.defaultManager enumeratorAtURL:self->_root includingPropertiesForKeys:nil
-                                                                         options:NSDirectoryEnumerationSkipsHiddenFiles errorHandler:nil];
-        for (NSURL *u in e) {
+        NSMutableArray<NSURL *> *notes = [NSMutableArray array];   // the library's and the opened folders'
+        for (NSURL *root in XSLibrary.shared.roots) {
+            NSDirectoryEnumerator *e = [NSFileManager.defaultManager enumeratorAtURL:root includingPropertiesForKeys:nil
+                                                                             options:NSDirectoryEnumerationSkipsHiddenFiles errorHandler:nil];
+            for (NSURL *u in e) [notes addObject:u];
+        }
+        for (NSURL *u in notes) {
             if (![u.pathExtension.lowercaseString isEqualToString:@"xopp"]) continue;
             NSString *rel = [self relative:u];
             if ([seen containsObject:rel]) continue;

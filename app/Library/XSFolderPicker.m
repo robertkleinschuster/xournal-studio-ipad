@@ -40,12 +40,14 @@
 - (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
     UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:@"f"] ?: [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:@"f"];
     NSURL *f = _folders[(NSUInteger)indexPath.row];
-    NSString *root = XSLibrary.shared.root.path;
-    NSString *rel = [f.path isEqualToString:root] ? @"" : [f.path substringFromIndex:root.length + 1];
+    NSURL *top = [XSLibrary.shared rootOf:f] ?: XSLibrary.shared.root;
+    BOOL library = [top.path isEqualToString:XSLibrary.shared.root.path];
+    NSString *root = top.URLByStandardizingPath.path, *path = f.URLByStandardizingPath.path;
+    NSString *rel = [path isEqualToString:root] || path.length <= root.length ? @"" : [path substringFromIndex:root.length + 1];
     NSUInteger depth = rel.length ? rel.pathComponents.count : 0;
     UIListContentConfiguration *c = cell.defaultContentConfiguration;
-    c.text = depth ? f.lastPathComponent : @"Bibliothek";
-    c.image = [UIImage systemImageNamed:depth ? @"folder" : @"books.vertical"];
+    c.text = depth ? f.lastPathComponent : library ? @"Bibliothek" : top.lastPathComponent;
+    c.image = [UIImage systemImageNamed:depth ? @"folder" : library ? @"books.vertical" : @"externaldrive"];
     c.directionalLayoutMargins = NSDirectionalEdgeInsetsMake(0, 16 + 20 * (CGFloat)depth, 0, 0);
     cell.contentConfiguration = c;
     cell.accessoryType = [indexPath isEqual:_selected] ? UITableViewCellAccessoryCheckmark : UITableViewCellAccessoryNone;

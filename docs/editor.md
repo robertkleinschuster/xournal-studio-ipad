@@ -179,3 +179,20 @@ What to look at on the iPad 10th gen (60 Hz, one frame = 16.7 ms): "Strich zeich
 (a few ms) and "Frames verpasst" at 0 while writing; "Kachel rendern" tells how long a page area takes to appear after
 zooming (PDF pages are the slowest); "Speicher" should stay flat while scrolling through a long note (tiles out of sight
 are released).
+
+## Rectangle selection, laser pointer, ruler
+
+As the Windows app has them:
+
+- **Auswählen: Lasso / Rechteck** (the tool tapped again): a rectangle dragged from corner to corner selects what lies
+  wholly inside (the lasso's rule). A rectangle that selects nothing on a PDF page offers **PDF-Bereich als Bild
+  kopieren**: that area of the PDF page (the PDF only, at about 290 dpi) goes to the clipboard as the app's clip - an
+  upstream `<image>` of the rectangle's size, pasted with "Einfügen" (a tap with Auswählen) on any page - and as PNG for
+  other apps and "Bild aus Zwischenablage" (`XSDocument clipOfPdfArea:`).
+- **Laserpointer** (the last tool): the Pencil draws a glowing red trail that is not written and fades 1, 2 or 4 s
+  after the Pencil lifts (the tool tapped again) - for showing a page on a projector or AirPlay screen (`XSLaserTool`).
+- **Lineal** (the bar's ruler button, regular width): a translucent bar with millimetre ticks of the page at the current
+  zoom, moved with one finger and turned with two (snapping to every 45° within 3°, the angle shown on it). A pen,
+  pencil or highlighter stroke that starts within about 22 points of a long edge follows that edge exactly (every
+  sample projected onto it: `XSInkCanvas constrain`); the Pencil writes through the ruler (its touches go on to the
+  editor), fingers on it move it instead of scrolling (`XSRuler`). The ruler is not part of the note.

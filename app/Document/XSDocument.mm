@@ -61,13 +61,28 @@ static std::shared_ptr<xs::Picture> Decode(XmlElement const &e) {
 }
 
 + (nullable instancetype)openURL:(NSURL *)url error:(NSError **)error {
-    try {
-        auto doc = io::DocumentFile::Load(PathOf(url));
-        return [[self alloc] initWithDocument:std::move(doc) url:url];
-    } catch (std::exception const &e) {
-        if (error) *error = ErrorFrom(e);
+    // read coordinated: in an opened folder of another provider (iCloud Drive, ...) that brings the file to the device
+    // first; its PDF likewise
+    __block std::unique_ptr<XoppDocument> doc;
+    __block NSError *failed = nil;
+    NSError *coordination = nil;
+    NSFileCoordinator *coordinator = [[NSFileCoordinator alloc] initWithFilePresenter:nil];
+    [coordinator coordinateReadingItemAtURL:url options:0 error:&coordination byAccessor:^(NSURL *readable) {
+        try {
+            doc = io::DocumentFile::Load(PathOf(readable));
+        } catch (std::exception const &e) {
+            failed = ErrorFrom(e);
+        }
+    }];
+    if (!doc) {
+        if (error) *error = failed ?: coordination;
         return nil;
     }
+    if (doc->PdfPath()) {
+        NSURL *pdf = [NSURL fileURLWithPath:[NSString stringWithUTF8String:doc->PdfPath()->c_str()]];
+        [coordinator coordinateReadingItemAtURL:pdf options:NSFileCoordinatorReadingWithoutChanges error:nil byAccessor:^(NSURL *u) {}];
+    }
+    return [[self alloc] initWithDocument:std::move(doc) url:url];
 }
 
 + (BOOL)write:(XoppDocument &)doc to:(NSURL *)url error:(NSError **)error {

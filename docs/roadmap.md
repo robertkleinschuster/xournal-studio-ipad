@@ -118,10 +118,20 @@ drag and drop, Cmd-V) and Vision's quality on real handwriting on the iPad; OCR 
   switched on.
 - To check on the iPad: [pdf.md](pdf.md#to-check-on-the-ipad); a reminder arriving and opening its list.
 
+## Milestone 9: the rest of the Windows tools, opened folders (done)
+
+- Rectangle selection (Auswählen: Lasso / Rechteck) and "PDF-Bereich als Bild kopieren" (a rectangle that selects
+  nothing on a PDF page: the area as a picture of its size, pasted with "Einfügen"; PNG for other apps), the laser
+  pointer (a fading red trail, 1/2/4 s, not written), the ruler ("Lineal" in the bar: moved with one finger, turned
+  with two, snapping to 45°; strokes started at a long edge follow it) - [editor.md](editor.md).
+- Any folder as a project folder ("Ordner öffnen …", [library.md](library.md#opened-folders-any-folder-as-a-project-folder)).
+- To check on the iPad: the ruler's feel (moving it while the Pencil rests, an edge stroke at an angle), the laser on
+  an AirPlay screen, a PDF area pasted onto graph paper; an iCloud Drive folder and a git client's folder opened, a
+  note in it not yet downloaded, sync in an opened repository.
+
 ## Then
 
 - A home-screen widget (needs a WidgetKit extension: SwiftUI, so a Swift toolchain this Mac does not have yet).
-- Still missing against the Windows app: the ruler, the laser pointer, rectangle selection.
 
 - An end-to-end push check against a real GitHub repository.
 - TestFlight: built and uploaded from the 10.9 Mac ([testflight.md](testflight.md)); App Store release later.

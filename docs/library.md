@@ -14,6 +14,23 @@ directly on a plain folder tree in the app's container - fast, and the same ever
   "Xournal Studio") for backup and export. Changes made there reach the library through an `NSFilePresenter`
   (`XSFolderWatcher`) - no polling. The app's own file operations are coordinated (`NSFileCoordinator`).
 
+## Opened folders (any folder as a project folder)
+
+"+" -> **Ordner öffnen …** opens any folder the Files app reaches - iCloud Drive, "Auf meinem iPad", an external
+drive, another app's folder (a git client's working copy) - as a project folder, where it is: nothing is copied. The
+library keeps a security-scoped bookmark (`XSLibrary addLocation:`; stale bookmarks are renewed at launch, one that does
+not resolve - a drive not connected - is kept and shown again when it is back) and shows the folder in its root like a
+folder of its own (drive symbol, "Geöffneter Ordner"). Inside it everything works as in the library: notes, PDFs,
+folders, search (names and contents), the tasks of its todo.txt (and its reminders), "Seiten aus PDF oder Notiz", and
+git sync when it is a repository. Its changes by other apps reach the library like the library's own (an
+`NSFilePresenter` per folder). Notes are read coordinated (`NSFileCoordinator`), so a file a provider keeps in the
+cloud only is brought to the device before it opens.
+
+The opened folder itself is never renamed, moved, duplicated or deleted from the app: its menu has only **Aus der
+Bibliothek entfernen** (the bookmark is forgotten, the folder and its files stay) and, in a repository, the sync's
+actions. Settings that name files in it (recents, favorites, the last task list) keep their absolute paths; the
+library's own keep paths relative to it (its container moves with app updates).
+
 ## What the library does
 
 | | |

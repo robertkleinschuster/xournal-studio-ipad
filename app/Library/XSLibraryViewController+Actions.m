@@ -38,6 +38,8 @@ static UTType *XoppType(void) {
         }],
         [self pictureNoteMenu],
         [self scanAction],
+        [UIAction actionWithTitle:@"Ordner öffnen …" image:[UIImage systemImageNamed:@"externaldrive.badge.plus"] identifier:nil
+                          handler:^(UIAction *a) { [weakSelf openFolderFromFiles]; }],
     ]];
 }
 
@@ -81,6 +83,16 @@ static UTType *XoppType(void) {
     __weak XSLibraryViewController *weakSelf = self;
     return [UIContextMenuConfiguration configurationWithIdentifier:nil previewProvider:nil
         actionProvider:^UIMenu *(NSArray<UIMenuElement *> *suggested) {
+        if (item.location) {   // an opened folder: only taken out of the library again (its git sync stays available)
+            UIAction *remove = [UIAction actionWithTitle:@"Aus der Bibliothek entfernen" image:[UIImage systemImageNamed:@"minus.circle"]
+                                              identifier:nil handler:^(UIAction *a) { [XSLibrary.shared removeLocation:item.url]; }];
+            remove.subtitle = @"Der Ordner und seine Dateien bleiben, wo sie sind";
+            NSMutableArray *groups = [NSMutableArray array];
+            NSArray *sync = [weakSelf syncMenuElementsFor:item];
+            if (sync.count) [groups addObject:[UIMenu menuWithTitle:@"" image:nil identifier:nil options:UIMenuOptionsDisplayInline children:sync]];
+            [groups addObject:remove];
+            return [UIMenu menuWithChildren:groups];
+        }
         BOOL favorite = [XSLibrary.shared isFavorite:item];
         UIAction *rename = [UIAction actionWithTitle:@"Umbenennen" image:[UIImage systemImageNamed:@"pencil"] identifier:nil
                                              handler:^(UIAction *a) { [weakSelf rename:item]; }];
@@ -158,6 +170,14 @@ static UTType *XoppType(void) {
 
 // The in-app import button: the system's picker only to reach outside the library (another app's files); the copy
 // lands in the folder shown.
+// "Ordner öffnen …": any folder the Files app reaches becomes a place of the library (XSLibrary addLocation:).
+- (void)openFolderFromFiles {
+    UIDocumentPickerViewController *p = [[UIDocumentPickerViewController alloc] initForOpeningContentTypes:@[UTTypeFolder]];
+    p.allowsMultipleSelection = NO;
+    p.delegate = self;
+    [self presentViewController:p animated:YES completion:nil];
+}
+
 - (void)importFromFiles {
     UIDocumentPickerViewController *p = [[UIDocumentPickerViewController alloc] initForOpeningContentTypes:@[UTTypePDF, XoppType()] asCopy:YES];
     p.allowsMultipleSelection = YES;
@@ -166,6 +186,14 @@ static UTType *XoppType(void) {
 }
 
 - (void)documentPicker:(UIDocumentPickerViewController *)controller didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
+    NSNumber *dir = nil;
+    if (urls.count == 1 && [urls.firstObject getResourceValue:&dir forKey:NSURLIsDirectoryKey error:nil] && dir.boolValue) {
+        NSError *error = nil;
+        if (![XSLibrary.shared addLocation:urls.firstObject error:&error]) { [self showError:error]; return; }
+        [self reload];
+        [self.navigationController pushViewController:[[XSLibraryViewController alloc] initWithFolder:urls.firstObject] animated:YES];
+        return;
+    }
     NSURL *open = nil;
     for (NSURL *u in urls) {
         NSError *error = nil;

@@ -6,6 +6,7 @@
 NSNotificationName const XSLibraryDidChange = @"XSLibraryDidChange";
 
 static NSString *const kRecents = @"recents", *const kFavorites = @"favorites";
+static NSString *const kLocations = @"library.locations";   // the opened folders' bookmarks
 static const NSUInteger kMaxRecents = 30;
 
 @interface XSItem ()
@@ -14,6 +15,7 @@ static const NSUInteger kMaxRecents = 30;
 @property (nonatomic, readwrite) NSString *name, *relativePath;
 @property (nonatomic, readwrite) NSDate *modified;
 @property (nonatomic, readwrite) unsigned long long size;
+@property (nonatomic, readwrite) BOOL location;
 @end
 @implementation XSItem
 - (BOOL)isEqual:(id)other { return [other isKindOfClass:XSItem.class] && [((XSItem *)other).url isEqual:_url]; }
@@ -34,6 +36,8 @@ static NSError *Fail(NSString *text) {
     NSFileManager *_fm;
     NSURL *_trash;
     XSFolderWatcher *_watcher;
+    NSMutableArray<NSURL *> *_opened;             // opened folders, access started (kept for the app's life)
+    NSMutableArray<XSFolderWatcher *> *_watchers; // theirs
 }
 
 + (XSLibrary *)shared {
@@ -53,8 +57,115 @@ static NSError *Fail(NSString *text) {
         _watcher = [[XSFolderWatcher alloc] initWithFolder:_root changed:^{
             [[NSNotificationCenter defaultCenter] postNotificationName:XSLibraryDidChange object:nil];
         }];
+        [self openLocations];
     }
     return self;
+}
+
+#pragma mark - Opened folders
+
+static NSString *PathOfURL(NSURL *u) { return u.URLByStandardizingPath.URLByResolvingSymlinksInPath.path; }
+
+static BOOL AtOrBelow(NSString *path, NSString *root) {
+    return [path isEqualToString:root] || [path hasPrefix:[root stringByAppendingString:@"/"]];
+}
+
+// The bookmarks resolved and their access started; a stale one is written again, one that no longer resolves is kept
+// (the place may come back: an external drive, a provider signed out) but not shown.
+- (void)openLocations {
+    _opened = [NSMutableArray array];
+    _watchers = [NSMutableArray array];
+    NSMutableArray *kept = [NSMutableArray array];
+    for (NSData *bookmark in [NSUserDefaults.standardUserDefaults arrayForKey:kLocations]) {
+        if (![bookmark isKindOfClass:NSData.class]) continue;
+        BOOL stale = NO;
+        NSURL *url = [NSURL URLByResolvingBookmarkData:bookmark options:NSURLBookmarkResolutionWithoutUI relativeToURL:nil
+                                   bookmarkDataIsStale:&stale error:nil];
+        NSData *keep = bookmark;
+        if (url && [url startAccessingSecurityScopedResource]) {
+            if (stale) keep = [url bookmarkDataWithOptions:0 includingResourceValuesForKeys:nil relativeToURL:nil error:nil] ?: bookmark;
+            [self watch:url];
+        }
+        [kept addObject:keep];
+    }
+    [NSUserDefaults.standardUserDefaults setObject:kept forKey:kLocations];
+}
+
+- (void)watch:(NSURL *)url {
+    [_opened addObject:url.URLByStandardizingPath];
+    [_watchers addObject:[[XSFolderWatcher alloc] initWithFolder:url changed:^{
+        [[NSNotificationCenter defaultCenter] postNotificationName:XSLibraryDidChange object:nil];
+    }]];
+}
+
+- (NSArray<NSURL *> *)locations {
+    return [_opened sortedArrayUsingComparator:^NSComparisonResult(NSURL *a, NSURL *b) {
+        return [a.lastPathComponent localizedStandardCompare:b.lastPathComponent];
+    }];
+}
+
+- (NSArray<NSURL *> *)roots { return [@[_root] arrayByAddingObjectsFromArray:self.locations]; }
+
+- (NSURL *)rootOf:(NSURL *)url {
+    NSString *path = PathOfURL(url);
+    for (NSURL *r in _opened) if (AtOrBelow(path, PathOfURL(r))) return r;
+    return AtOrBelow(path, PathOfURL(_root)) ? _root : nil;
+}
+
+- (BOOL)addLocation:(NSURL *)folder error:(NSError **)error {
+    BOOL access = [folder startAccessingSecurityScopedResource];
+    NSString *path = PathOfURL(folder);
+    for (NSURL *r in self.roots) {
+        if (AtOrBelow(path, PathOfURL(r)) || AtOrBelow(PathOfURL(r), path)) {
+            if (access) [folder stopAccessingSecurityScopedResource];
+            if (error) *error = Fail(r == _root ? @"Dieser Ordner ist schon in der Bibliothek."
+                                                : [NSString stringWithFormat:@"„%@“ ist schon geöffnet.", r.lastPathComponent]);
+            return NO;
+        }
+    }
+    NSError *e = nil;
+    NSData *bookmark = [folder bookmarkDataWithOptions:0 includingResourceValuesForKeys:nil relativeToURL:nil error:&e];
+    if (!bookmark || !access) {
+        if (access) [folder stopAccessingSecurityScopedResource];
+        if (error) *error = Fail([NSString stringWithFormat:@"Der Ordner lässt sich nicht öffnen%@",
+                                  e.localizedDescription ? [@": " stringByAppendingString:e.localizedDescription] : @"."]);
+        return NO;
+    }
+    NSMutableArray *list = [[NSUserDefaults.standardUserDefaults arrayForKey:kLocations] ?: @[] mutableCopy];
+    [list addObject:bookmark];
+    [NSUserDefaults.standardUserDefaults setObject:list forKey:kLocations];
+    [self watch:folder];
+    [self changed];
+    return YES;
+}
+
+- (void)removeLocation:(NSURL *)folder {
+    NSString *path = PathOfURL(folder);
+    NSMutableArray *list = [NSMutableArray array];
+    for (NSData *bookmark in [NSUserDefaults.standardUserDefaults arrayForKey:kLocations]) {
+        BOOL stale = NO;
+        NSURL *url = [NSURL URLByResolvingBookmarkData:bookmark options:NSURLBookmarkResolutionWithoutUI relativeToURL:nil
+                                   bookmarkDataIsStale:&stale error:nil];
+        if (url && [PathOfURL(url) isEqualToString:path]) continue;
+        [list addObject:bookmark];
+    }
+    [NSUserDefaults.standardUserDefaults setObject:list forKey:kLocations];
+    for (NSUInteger i = 0; i < _opened.count; i++) {
+        if (![PathOfURL(_opened[i]) isEqualToString:path]) continue;
+        [_opened[i] stopAccessingSecurityScopedResource];
+        [_opened removeObjectAtIndex:i];
+        [_watchers removeObjectAtIndex:i];
+        break;
+    }
+    // recents and favorites inside it go too
+    for (NSString *key in @[kRecents, kFavorites]) {
+        [self update:key with:^NSArray *(NSArray<NSString *> *l) {
+            return [l filteredArrayUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(NSString *p, id b) {
+                return !AtOrBelow(p, path);
+            }]];
+        }];
+    }
+    [self changed];
 }
 
 // always on the main thread: an import from a drop runs on a loader's thread
@@ -63,14 +174,19 @@ static NSError *Fail(NSString *text) {
     if (NSThread.isMainThread) post(); else dispatch_async(dispatch_get_main_queue(), post);
 }
 
+// Paths kept in the settings: relative to the library's root (its container moves with app updates), absolute ("/...")
+// in an opened folder.
 - (NSString *)relative:(NSURL *)url {
     NSString *root = _root.path, *path = url.URLByStandardizingPath.path;
-    if ([path hasPrefix:root]) path = [path substringFromIndex:root.length];
+    if (!AtOrBelow(path, root)) return path;
+    path = [path substringFromIndex:root.length];
     while ([path hasPrefix:@"/"]) path = [path substringFromIndex:1];
     return path;
 }
 
-- (NSURL *)absolute:(NSString *)relative { return [_root URLByAppendingPathComponent:relative]; }
+- (NSURL *)absolute:(NSString *)relative {
+    return [relative hasPrefix:@"/"] ? [NSURL fileURLWithPath:relative] : [_root URLByAppendingPathComponent:relative];
+}
 
 #pragma mark - Listing
 
@@ -107,17 +223,26 @@ static NSError *Fail(NSString *text) {
         XSItem *i = [self itemAt:u];
         if (i) [items addObject:i];
     }
+    if ([folder.URLByStandardizingPath.path isEqualToString:_root.path]) {   // the opened folders, in the root
+        for (NSURL *u in _opened) {
+            XSItem *i = [self itemAt:u];
+            i.location = YES;
+            if (i) [items addObject:i];
+        }
+    }
     return [self sorted:items sort:sort];
 }
 
 - (NSArray<XSItem *> *)search:(NSString *)text {
     NSMutableArray *hits = [NSMutableArray new];
-    NSDirectoryEnumerator *e = [_fm enumeratorAtURL:_root includingPropertiesForKeys:nil
-                                            options:NSDirectoryEnumerationSkipsHiddenFiles errorHandler:nil];
-    for (NSURL *u in e) {
-        if (![u.lastPathComponent localizedStandardContainsString:text]) continue;
-        XSItem *i = [self itemAt:u];
-        if (i) [hits addObject:i];
+    for (NSURL *root in self.roots) {
+        NSDirectoryEnumerator *e = [_fm enumeratorAtURL:root includingPropertiesForKeys:nil
+                                                options:NSDirectoryEnumerationSkipsHiddenFiles errorHandler:nil];
+        for (NSURL *u in e) {
+            if (![u.lastPathComponent localizedStandardContainsString:text]) continue;
+            XSItem *i = [self itemAt:u];
+            if (i) [hits addObject:i];
+        }
     }
     return [self sorted:hits sort:XSSortDate];
 }
@@ -135,17 +260,20 @@ static NSError *Fail(NSString *text) {
 - (NSArray<XSItem *> *)favorites { return [self sorted:[self itemsFor:kFavorites] sort:XSSortName]; }
 
 - (NSArray<NSURL *> *)allFolders {
-    NSMutableArray *out = [NSMutableArray arrayWithObject:_root];
+    NSMutableArray *out = [NSMutableArray array];
     __block void (^walk)(NSURL *);
     __weak __block void (^weakWalk)(NSURL *);
     weakWalk = walk = ^(NSURL *folder) {
         for (XSItem *i in [self itemsIn:folder sort:XSSortName]) {
-            if (i.kind != XSItemFolder) continue;
+            if (i.kind != XSItemFolder || i.location) continue;
             [out addObject:i.url];
             weakWalk(i.url);
         }
     };
-    walk(_root);
+    for (NSURL *root in self.roots) {   // the library, then each opened folder with what is in it
+        [out addObject:root];
+        walk(root);
+    }
     return out;
 }
 
@@ -269,6 +397,7 @@ static NSError *Fail(NSString *text) {
     NSMutableArray *moved = [NSMutableArray new];
     NSString *target = folder.URLByStandardizingPath.path;
     for (XSItem *i in items) {
+        if (i.location) continue;   // an opened folder stays where it is
         NSString *path = i.url.path;
         if ([target isEqualToString:path] || [target hasPrefix:[path stringByAppendingString:@"/"]]) continue; // into itself
         if ([i.url.URLByDeletingLastPathComponent.URLByStandardizingPath.path isEqualToString:target]) continue; // already there
@@ -290,6 +419,7 @@ static NSError *Fail(NSString *text) {
     XSTrashToken *token = [XSTrashToken new];
     NSMutableArray *moves = [NSMutableArray new];
     for (XSItem *i in items) {
+        if (i.location) continue;   // an opened folder is removed from the library, never deleted from here
         NSURL *place = [self freeURLIn:_trash name:i.url.lastPathComponent.stringByDeletingPathExtension extension:i.url.pathExtension];
         if ([self coordinateMove:i.url to:place copy:NO error:error]) [moves addObject:@[place, i.url]];
     }

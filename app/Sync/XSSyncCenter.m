@@ -129,10 +129,12 @@ static BOOL IsAtOrBelow(NSString *path, NSString *folder) {
 - (void)discoverThen:(nullable dispatch_block_t)then {
     if (_refreshing) { _refreshAgain = YES; if (then) dispatch_async(_queue, ^{ dispatch_async(dispatch_get_main_queue(), then); }); return; }
     _refreshing = YES;
-    NSString *library = PathOf(XSLibrary.shared.root);
+    NSMutableArray<NSString *> *places = [NSMutableArray array];   // the library and the opened folders
+    for (NSURL *r in XSLibrary.shared.roots) [places addObject:PathOf(r)];
     NSDictionary *errors = [_errors copy];
     dispatch_async(_queue, ^{
-        NSArray<NSString *> *roots = [XSGitBridge workspacesIn:library];
+        NSMutableArray<NSString *> *roots = [NSMutableArray array];
+        for (NSString *place in places) [roots addObjectsFromArray:[XSGitBridge workspacesIn:place]];
         NSMutableDictionary *states = [NSMutableDictionary new];
         for (NSString *root in roots) {
             NSError *error = nil;

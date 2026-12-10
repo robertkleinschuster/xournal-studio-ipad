@@ -164,7 +164,8 @@ static XSTaskValues *ValuesFrom(TaskValues const &values) {
 
 + (NSURL *)fileForFolder:(NSURL *)folder {
     NSFileManager *fm = NSFileManager.defaultManager;
-    NSString *root = PathOf(XSLibrary.shared.root), *path = PathOf(folder);
+    // within the folder's place: the library, or an opened folder (whose root counts as the library's does)
+    NSString *root = PathOf([XSLibrary.shared rootOf:folder] ?: XSLibrary.shared.root), *path = PathOf(folder);
     for (NSString *dir = path; [dir hasPrefix:root]; dir = dir.stringByDeletingLastPathComponent) {
         NSString *todo = [dir stringByAppendingPathComponent:@"todo.txt"];
         if ([fm fileExistsAtPath:todo]) return [NSURL fileURLWithPath:todo];
@@ -172,10 +173,11 @@ static XSTaskValues *ValuesFrom(TaskValues const &values) {
     }
     NSString *workspace = [XSSyncCenter.shared workspaceOf:folder];
     if (workspace) return [NSURL fileURLWithPath:[workspace stringByAppendingPathComponent:@"todo.txt"]];
-    if ([path isEqualToString:root]) {
+    if ([path isEqualToString:PathOf(XSLibrary.shared.root)]) {
         NSString *last = [NSUserDefaults.standardUserDefaults stringForKey:kLastListKey];
         NSArray<NSURL *> *all = [self allFiles];
-        for (NSURL *u in all) if (last && [PathOf(u) isEqualToString:[root stringByAppendingPathComponent:last]]) return u;
+        NSString *wanted = [last hasPrefix:@"/"] ? last : [root stringByAppendingPathComponent:last ?: @""];
+        for (NSURL *u in all) if (last && [PathOf(u) isEqualToString:wanted]) return u;
         if (all.count) return all.firstObject;
     }
     return [NSURL fileURLWithPath:[root stringByAppendingPathComponent:@"todo.txt"]];
@@ -183,9 +185,11 @@ static XSTaskValues *ValuesFrom(TaskValues const &values) {
 
 + (NSArray<NSURL *> *)allFiles {
     NSMutableArray<NSURL *> *found = [NSMutableArray new];
-    NSDirectoryEnumerator *e = [NSFileManager.defaultManager enumeratorAtURL:XSLibrary.shared.root includingPropertiesForKeys:nil
-        options:NSDirectoryEnumerationSkipsHiddenFiles | NSDirectoryEnumerationSkipsPackageDescendants errorHandler:nil];
-    for (NSURL *u in e) if ([u.lastPathComponent isEqualToString:@"todo.txt"]) [found addObject:u.URLByStandardizingPath];
+    for (NSURL *root in XSLibrary.shared.roots) {   // the library and the opened folders
+        NSDirectoryEnumerator *e = [NSFileManager.defaultManager enumeratorAtURL:root includingPropertiesForKeys:nil
+            options:NSDirectoryEnumerationSkipsHiddenFiles | NSDirectoryEnumerationSkipsPackageDescendants errorHandler:nil];
+        for (NSURL *u in e) if ([u.lastPathComponent isEqualToString:@"todo.txt"]) [found addObject:u.URLByStandardizingPath];
+    }
     [found sortUsingComparator:^NSComparisonResult(NSURL *a, NSURL *b) { return [a.path localizedStandardCompare:b.path]; }];
     return found;
 }
@@ -215,9 +219,9 @@ static XSTaskValues *ValuesFrom(TaskValues const &values) {
 
 - (void)rememberShown {
     NSString *root = PathOf(XSLibrary.shared.root), *path = _file.path;
-    if ([path hasPrefix:[root stringByAppendingString:@"/"]]) {
-        [NSUserDefaults.standardUserDefaults setObject:[path substringFromIndex:root.length + 1] forKey:kLastListKey];
-    }
+    // relative in the library (its container moves with app updates), absolute in an opened folder
+    [NSUserDefaults.standardUserDefaults setObject:[path hasPrefix:[root stringByAppendingString:@"/"]]
+                                                       ? [path substringFromIndex:root.length + 1] : path forKey:kLastListKey];
 }
 
 - (NSString *)name { return [XSTaskList nameOf:_file]; }
