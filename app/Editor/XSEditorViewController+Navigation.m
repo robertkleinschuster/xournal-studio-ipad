@@ -116,9 +116,15 @@ static const CGFloat kZoomStep = 1.25;
 - (void)zoomIn { [self zoomTo:_scroll.zoomScale * kZoomStep]; }
 - (void)zoomOut { [self zoomTo:MAX([self wholePageZoom], _scroll.zoomScale / kZoomStep)]; }
 
+/// The scroll view's left and right safe-area insets (its adjusted insets without its own content insets).
+- (CGFloat)safeSideInsets {
+    UIEdgeInsets adjusted = _scroll.adjustedContentInset, own = _scroll.contentInset;
+    return MAX(0, adjusted.left - own.left) + MAX(0, adjusted.right - own.right);
+}
+
 /// Narrower than the screen (zoomed out below the width): the pages in the middle.
 - (void)centerContent {
-    CGFloat side = MAX(0, (_scroll.bounds.size.width - _scroll.contentSize.width) / 2);
+    CGFloat side = MAX(0, (_scroll.bounds.size.width - [self safeSideInsets] - _scroll.contentSize.width) / 2);
     UIEdgeInsets inset = _scroll.contentInset;
     if (inset.left == side && inset.right == side) return;
     inset.left = inset.right = side;

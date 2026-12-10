@@ -334,7 +334,10 @@ static NSHashTable<XSEditorViewController *> *OpenEditors(void) {
         _scroll.contentInset = inset;
         _scroll.verticalScrollIndicatorInsets = inset;
     }
-    CGFloat width = _scroll.bounds.size.width - _scroll.adjustedContentInset.left - _scroll.adjustedContentInset.right;
+    // the width the pages fit: the safe area's, never minus centerContent's insets (they depend on this width - the
+    // pages shifted right, and every layout pass re-laid them out and jumped to a page top; TestFlight feedback
+    // "Scrolling rastet beim Loslassen auf nächste Seite ein")
+    CGFloat width = _scroll.bounds.size.width - [self safeSideInsets];
     if (width <= 0 || width == _laidOutWidth) return;
     NSInteger keep = _pendingPage >= 0 ? _pendingPage : _currentPage;
     _laidOutWidth = width;

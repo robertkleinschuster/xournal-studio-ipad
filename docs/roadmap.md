@@ -195,6 +195,12 @@ drag and drop, Cmd-V) and Vision's quality on real handwriting on the iPad; OCR 
   only a lasso tap on an empty place (and Cmd+V). **Done:** "Kopiertes einfügen" in the bar's + menu, and a toast after
   copy and cut saying where (build 45+, [editor.md](editor.md#lasso-selection)).
 
+- 2026-12-10 17:35, iPad (9th generation): "Scrolling rastet beim loslassen auf nächste Seite ein anstatt smooth
+  auszulaufen" - the screenshot: the page shifted right, cut at the right edge. Cause (build 44's zoom below the
+  width): the page width was taken minus the scroll view's adjusted insets, which now include the centring insets that
+  depend on that width - the pages were laid out narrower and off-center, and each layout pass that changed the width
+  re-laid them out and jumped to the page's top. **Done:** the width is the safe area's only (build 46+).
+
 ## Milestone 12: the code review of 2026-12-10
 
 A review of the whole app (git sync, iPad markup, editor, the Windows app's features). Fixed (build 43+):

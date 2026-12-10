@@ -162,6 +162,8 @@ NS_ASSUME_NONNULL_BEGIN
 - (NSArray<UIKeyCommand *> *)navigationKeyCommands;
 /// Zoomed out below the width: the pages in the middle.
 - (void)centerContent;
+/// The scroll view's left plus right safe-area insets (without the centering insets).
+- (CGFloat)safeSideInsets;
 @end
 
 @interface XSEditorViewController (Search)

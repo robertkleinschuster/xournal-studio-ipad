@@ -268,7 +268,9 @@ the forward places, scrolling is no jump. After a jump a capsule "Zurück zu Sei
 Vorwärts, Gehe zu Seite and the zoom presets are also in the Mehr menu.
 
 **Zoom presets:** Seitenbreite (the layout's width), Ganze Seite (the page in sight whole), Originalgröße (a page point
-on a screen point). Pinching goes below the width too (down to 40 %, the pages centred), up to 600 %.
+on a screen point). Pinching goes below the width too (down to 40 %, the pages centred), up to 600 %. The pages fit the safe area's width;
+the centring insets never count into that width (they did in build 44: the pages sat shifted right, and a layout pass
+while scrolling re-laid them out and jumped to a page's top - "Scrolling rastet beim Loslassen auf nächste Seite ein").
 
 **Keyboard** (a hardware keyboard; hold Cmd to see them): Cmd+Z / Shift+Cmd+Z undo and redo, Cmd+F search, Cmd+G Gehe
 zu Seite, Cmd+[ / Cmd+] and Alt+←/→ Zurück / Vorwärts, Cmd+0 Ganze Seite, Cmd+1 Originalgröße, Cmd+2 Seitenbreite,
