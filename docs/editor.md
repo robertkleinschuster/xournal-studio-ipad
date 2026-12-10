@@ -55,6 +55,11 @@ finger the pencil draws its plain width. A reopened pencil stroke is a pen strok
 - **Two-finger tap = undo, three-finger tap = redo**, with a short confirmation naming the step ("Rückgängig: Radieren").
   The three-finger tap waits for the three-finger long press (the measurements) to fail, the two-finger tap for the
   three-finger tap - lifting the fingers decides, so neither delays the other noticeably.
+  Never an accident (TestFlight feedback 2026-12-10: "Beim Zoomen wird rückgängig gemacht", "Unabsichtliche Löschung
+  von Zeichen, wenn man am Bildschirm ankommt" - both an undo): the taps wait for the scroll view's pinch and pan to
+  fail, so a zoom or a scroll that began is never also a tap; none counts while the Pencil writes, within a second of
+  its last touch, or when the Pencil comes down during it (the resting hand lifting after a character); and a contact of
+  a palm's size (`majorRadius` 32 points or more) is no finger of a tap.
 - **Pencil hover** (`UIHoverGestureRecognizer`, Pencil only): a ring where the Pencil would write, of the tool's width
   and color (the eraser: its circle). Only iPads with M2 or later report hover; the **iPad 10th generation and the
   iPhone never do**, so there it never shows - no device check, nothing runs.

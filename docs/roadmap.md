@@ -155,6 +155,12 @@ drag and drop, Cmd-V) and Vision's quality on real handwriting on the iPad; OCR 
   to horizontal/vertical within a few degrees; each a switch in the pen's options. **Done** (build 36+,
   [editor.md](editor.md#connecting-ends-snapping-to-the-axes)).
 
+- 2026-12-10 12:55 and 12:57, iPad: "Unabsichtliche Löschung von Zeichen, wenn man am Bildschirm ankommt" and "Beim
+  Zoomen wird rückgängig gemacht" - the screenshots: the last character gone and redo enabled, i.e. an undo fired.
+  Cause: the two-finger undo tap ran alongside pinch and pan and was only blocked while the Pencil was down - a short
+  pinch, or the resting hand lifting right after a character, was an undo. **Done** (build 40+,
+  [editor.md](editor.md#input-pencil-fingers-palm-rejection)).
+
 ## Then
 
 - A home-screen widget (needs a WidgetKit extension: SwiftUI, so a Swift toolchain this Mac does not have yet).
