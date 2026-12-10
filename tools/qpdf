@@ -1,0 +1,107 @@
+#!/bin/bash
+# qpdf -- the PDF structure library of the iPad markup import/export (core/markup, docs/ipad-markup.md): reads and
+# writes annotations with Apple's keys (/AAPL:AKExtras), copies appearance streams, flattens annotations. The same
+# library and version as the Windows app's import/ (qpdf 12.4.2 with libjpeg-turbo 3.2.1, both static), so the two apps'
+# PDFs are made by the same code. Built from the pinned, checksummed release tarballs with upstream's CMake:
+#
+#   tools/qpdf ios     build/deps/qpdf-ios/{include,lib/libqpdf.a,lib/libjpeg.a}   arm64, iOS SDK (XS_IOS_SDK), clang-22
+#   tools/qpdf mac     build/deps/qpdf-mac/{include,lib/libqpdf.a,lib/libjpeg.a}   this Mac, for tools/core-test
+#
+# Built once; tools/ios and tools/core-test call it when the library is missing. Also fetches protozero 1.8.2 (header
+# only, the PencilKit protobuf reader) into build/deps/protozero-1.8.2.
+#
+# Options: qpdf's own crypto ("native": AES/MD5/RC4/SHA2 in qpdf, no OpenSSL/GnuTLS - PDF encryption needs nothing
+# else), zlib from the SDK / the system; libjpeg-turbo without SIMD (portable C; qpdf decodes DCT only when asked to)
+# and without its tools, TurboJPEG API and tests. Only libqpdf is built (no CLI, examples, tests or manual).
+set -eu
+unset DYLD_INSERT_LIBRARIES
+
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$ROOT"
+QPDF=12.4.2
+QPDF_SHA=8a58af5b6141319287c1883bec8bd1bd545b7567b7fc5e6ce5d25a1c85f36397   # = upstream's qpdf-12.4.2.sha256
+JPEG=3.2.1
+JPEG_SHA=c27ad72a68da151177929aa969ae773a2da5ac2af9ce946079314fdac8cece7f
+PROTOZERO=1.8.2
+PROTOZERO_SHA=68d1df951b4d8397355c8fc9ffed40d9c06282a877fe847403feac6edcee3ef1
+DEPS=build/deps
+CLANG=/opt/local/bin/clang-mp-22
+CLANGXX=/opt/local/bin/clang++-mp-22
+CMAKE=/opt/local/bin/cmake
+NINJA=/opt/local/bin/ninja
+AR=/opt/local/bin/llvm-ar-mp-22
+RANLIB=/opt/local/bin/llvm-ranlib-mp-22
+MIN_IOS=26.0   # the app's deployment target (tools/ios)
+
+die() { echo "qpdf: $*" >&2; exit 1; }
+
+fetch() { # name url sha dir
+  local name="$1" url="$2" sha="$3" dir="$4"
+  [ -d "$DEPS/$dir" ] && return 0
+  mkdir -p "$DEPS"
+  local tgz="$DEPS/$name"
+  [ -f "$tgz" ] || curl -sSLf -o "$tgz" "$url"
+  echo "$sha  $tgz" | shasum -a 256 -c - >/dev/null || { rm -f "$tgz"; die "checksum of $tgz"; }
+  tar xzf "$tgz" -C "$DEPS"
+}
+
+fetch_all() {
+  fetch "qpdf-$QPDF.tar.gz" "https://github.com/qpdf/qpdf/releases/download/v$QPDF/qpdf-$QPDF.tar.gz" "$QPDF_SHA" "qpdf-$QPDF"
+  fetch "libjpeg-turbo-$JPEG.tar.gz" "https://github.com/libjpeg-turbo/libjpeg-turbo/releases/download/$JPEG/libjpeg-turbo-$JPEG.tar.gz" \
+    "$JPEG_SHA" "libjpeg-turbo-$JPEG"
+  fetch "protozero-$PROTOZERO.tar.gz" "https://github.com/mapbox/protozero/archive/refs/tags/v$PROTOZERO.tar.gz" \
+    "$PROTOZERO_SHA" "protozero-$PROTOZERO"
+}
+
+build() { # platform
+  local platform="$1" out="$ROOT/$DEPS/qpdf-$1" log="$ROOT/$DEPS/qpdf-$1.log" args=() flags=""
+  fetch_all
+  [ -f "$out/lib/libqpdf.a" ] && [ -f "$out/lib/libjpeg.a" ] && return 0
+  case "$platform" in
+    ios)
+      local sdk="${XS_IOS_SDK:-$HOME/Developer/SDKs/iPhoneOS27.2.sdk}"
+      [ -d "$sdk" ] || die "missing the iOS SDK $sdk"
+      flags="--no-default-config -target arm64-apple-ios$MIN_IOS"
+      # CMAKE_SYSTEM_PROCESSOR: CMake leaves it empty when cross-compiling; libjpeg-turbo needs it
+      args=(-DCMAKE_SYSTEM_NAME=iOS -DCMAKE_SYSTEM_PROCESSOR=aarch64 -DCMAKE_OSX_SYSROOT="$sdk" -DCMAKE_OSX_ARCHITECTURES=arm64
+            -DCMAKE_OSX_DEPLOYMENT_TARGET=$MIN_IOS -DCMAKE_TRY_COMPILE_TARGET_TYPE=STATIC_LIBRARY
+            -DCMAKE_MACOSX_BUNDLE=OFF   # qpdf's CLI targets (configured, never built) are no app bundles
+            -DZLIB_H_PATH="$sdk/usr/include" -DZLIB_LIB_PATH="$sdk/usr/lib/libz.tbd") ;;
+    mac) # the system's zlib (as the SDK's on iOS), not MacPorts' in /opt/local; clang-22's libc++ (as tools/core-test)
+      flags="-D_LIBCPP_DISABLE_AVAILABILITY"
+      args=(-DCMAKE_IGNORE_PREFIX_PATH=/opt/local -DZLIB_H_PATH=/usr/include -DZLIB_LIB_PATH=/usr/lib/libz.dylib) ;;
+    *) die "unknown platform $platform (ios, mac)" ;;
+  esac
+  local common=(-G Ninja -DCMAKE_MAKE_PROGRAM="$NINJA" -DCMAKE_C_COMPILER="$CLANG" -DCMAKE_CXX_COMPILER="$CLANGXX"
+    -DCMAKE_AR="$AR" -DCMAKE_RANLIB="$RANLIB" -DCMAKE_BUILD_TYPE=Release -DPKG_CONFIG_EXECUTABLE=/usr/bin/false
+    -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags")
+  rm -rf "$out" "$out-build"
+  mkdir -p "$out/lib" "$out/include"
+  : >"$log"
+
+  echo "qpdf: libjpeg-turbo $JPEG for $platform"
+  "$CMAKE" -S "$DEPS/libjpeg-turbo-$JPEG" -B "$out-build/jpeg" "${common[@]}" ${args[@]+"${args[@]}"} \
+    -DENABLE_SHARED=OFF -DENABLE_STATIC=ON -DWITH_SIMD=OFF -DWITH_TURBOJPEG=OFF -DWITH_TOOLS=OFF -DWITH_TESTS=OFF \
+    -DWITH_FUZZ=OFF -DCMAKE_INSTALL_PREFIX="$out-build/jpeg-install" >>"$log" 2>&1 \
+    || { tail -40 "$log"; die "configure libjpeg-turbo ($platform), log: $log"; }
+  "$NINJA" -C "$out-build/jpeg" install >>"$log" 2>&1 || { tail -40 "$log"; die "build libjpeg-turbo ($platform), log: $log"; }
+  local jpeglib; jpeglib=$(find "$out-build/jpeg-install" -name libjpeg.a | head -1)
+  cp "$jpeglib" "$out/lib/libjpeg.a"
+
+  echo "qpdf: qpdf $QPDF for $platform"
+  "$CMAKE" -S "$DEPS/qpdf-$QPDF" -B "$out-build/qpdf" "${common[@]}" ${args[@]+"${args[@]}"} \
+    -DBUILD_SHARED_LIBS=OFF -DBUILD_STATIC_LIBS=ON -DBUILD_DOC=OFF -DINSTALL_EXAMPLES=OFF -DINSTALL_MANUAL=OFF \
+    -DUSE_IMPLICIT_CRYPTO=OFF -DREQUIRE_CRYPTO_NATIVE=ON -DSTATIC_JPEG=ON \
+    -DLIBJPEG_H_PATH="$out-build/jpeg-install/include" -DLIBJPEG_LIB_PATH="$out/lib/libjpeg.a" >>"$log" 2>&1 \
+    || { tail -40 "$log"; die "configure qpdf ($platform), log: $log"; }
+  "$NINJA" -C "$out-build/qpdf" libqpdf >>"$log" 2>&1 || { tail -40 "$log"; die "build qpdf ($platform), log: $log"; }
+  cp "$out-build/qpdf/libqpdf/libqpdf.a" "$out/lib/libqpdf.a"
+  cp -R "$DEPS/qpdf-$QPDF/include/qpdf" "$out/include/"
+  # headers qpdf's configure generates (qpdf-config.h is internal; DLL.h etc. are in the source tree)
+  find "$out-build/qpdf/include" -name '*.h' -path '*qpdf/*' -exec cp {} "$out/include/qpdf/" \; 2>/dev/null || true
+  rm -rf "$out-build"
+  echo "qpdf: $out/lib/libqpdf.a, libjpeg.a"
+}
+
+[ $# -ge 1 ] || die "usage: tools/qpdf ios|mac"
+for p in "$@"; do build "$p"; done
