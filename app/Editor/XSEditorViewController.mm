@@ -6,6 +6,7 @@
 #import "XSEraserTool.h"
 #import "XSInkTool.h"
 #import "XSLaserTool.h"
+#import "XSRuler.h"
 #import "XSLassoTool.h"
 #import "XSPageNavigator.h"
 #import "XSPageView.h"
@@ -230,6 +231,31 @@ static const CGFloat kGap = 18;          // between pages, points at zoom 1
 - (XSPageView *)pageViewOfPage:(NSInteger)page { return _pageViews[@(page)]; }
 - (XSPageView *)pageViewAtOverlayPoint:(CGPoint)point { return [self pageAtContentPoint:[_overlay convertPoint:point toView:_content]]; }
 
+- (BOOL)rulerEdgeNear:(CGPoint)point inView:(UIView *)view a:(CGPoint *)a b:(CGPoint *)b {
+    return _ruler && [_ruler edgeNear:point inView:view a:a b:b];
+}
+
+#pragma mark - Ruler
+
+- (BOOL)rulerShown { return _ruler != nil; }
+
+- (void)toggleRuler {
+    if (_ruler) {
+        [_ruler removeFromSuperview];
+        _ruler = nil;
+    } else {
+        _ruler = [[XSRuler alloc] initWithTarget:(id<XSRulerPencilTarget>)self];
+        _ruler.center = CGPointMake(CGRectGetMidX(_scroll.frame), CGRectGetMidY(_scroll.frame));
+        [self.view insertSubview:_ruler aboveSubview:_scroll];
+        [self updateRulerScale];
+    }
+    [self configureBars];
+}
+
+- (void)updateRulerScale {
+    _ruler.pointsPerMillimetre = 72 / 25.4 * _unit * _scroll.zoomScale;
+}
+
 - (void)toolChangedDocument {
     [self updateUndo];
     if (!self.isFirstResponder && self.view.window) [self becomeFirstResponder];   // the keyboard's commands again (after a text)
@@ -269,6 +295,7 @@ static const CGFloat kGap = 18;          // between pages, points at zoom 1
     _laidOutWidth = 0;
     [self.view setNeedsLayout];
     [self.view layoutIfNeeded];
+    [self updateRulerScale];
 }
 
 - (CGRect)frameOfPage:(NSInteger)index {
@@ -362,7 +389,10 @@ static const CGFloat kGap = 18;          // between pages, points at zoom 1
     [self viewportChanged];
 }
 
-- (void)scrollViewDidZoom:(UIScrollView *)scrollView { [self viewportChanged]; }
+- (void)scrollViewDidZoom:(UIScrollView *)scrollView {
+    [self viewportChanged];
+    [self updateRulerScale];
+}
 
 - (void)scrollViewDidEndZooming:(UIScrollView *)scrollView withView:(UIView *)view atScale:(CGFloat)scale {
     [self updateVisiblePages];

@@ -26,6 +26,8 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic) xournal::InkLook look;
 /// The pencil: tilt widens the segments (set before -begin:).
 @property (nonatomic) BOOL pencil;
+/// Where a sample really goes (this view's points): the ruler's edge (set before -begin:; nil: where the Pencil is).
+@property (nonatomic, copy, nullable) CGPoint (^constrain)(CGPoint point);
 
 - (void)begin:(UITouch *)touch event:(UIEvent *)event;
 - (void)move:(UITouch *)touch event:(UIEvent *)event;

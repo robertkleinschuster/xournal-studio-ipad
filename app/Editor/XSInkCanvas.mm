@@ -37,6 +37,7 @@ namespace {
 
 - (InkSample)sampleOf:(UITouch *)t {
     CGPoint p = [t preciseLocationInView:self];
+    if (_constrain) p = _constrain(p);
     float pressure = 0.5f;
     if (!_look.highlighter && t.type == UITouchTypePencil && t.maximumPossibleForce > 0 && t.force > 0) { // a highlighter has one width, as Xournal++'s
         pressure = (float)MIN(1.0, t.force / t.maximumPossibleForce);

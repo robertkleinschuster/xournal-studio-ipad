@@ -63,6 +63,7 @@
     BOOL compactEditing = !regular && _compactEditing;
     if (compactEditing && ![_compactPalette.tools containsObject:@(_settings.tool)]) [self selectTool:XSToolPen];
     if (![self editable]) [self finishTool];
+    if (!regular && self.rulerShown) [self toggleRuler];   // the ruler is the full editor's
     _palette.hidden = !regular;
     _compactPalette.hidden = !compactEditing;
     _labelAtBottom.active = !compactEditing;

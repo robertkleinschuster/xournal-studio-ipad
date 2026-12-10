@@ -59,7 +59,10 @@
     UIBarButtonItem *plus = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"plus"] menu:add];
     plus.title = @"Einfügen";
     plus.accessibilityLabel = @"Einfügen";
-    self.navigationItem.rightBarButtonItems = @[more, share, pages, plus, _redo, _undo];
+    UIBarButtonItem *ruler = [self item:@"ruler" title:@"Lineal" action:@selector(toggleRuler)];
+    ruler.selected = self.rulerShown;
+    ruler.accessibilityValue = self.rulerShown ? @"Ein" : @"Aus";
+    self.navigationItem.rightBarButtonItems = @[more, share, pages, plus, ruler, _redo, _undo];
 }
 
 - (void)appendPage {

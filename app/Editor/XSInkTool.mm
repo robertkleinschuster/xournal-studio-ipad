@@ -54,6 +54,16 @@ static const CGFloat kStillDistance = 3;   // screen points the Pencil may wande
     look.ignorePressure = false;
     _canvas.look = look;
     _canvas.pencil = tool == XSToolPencil;
+    CGPoint e0, e1;
+    if ([host rulerEdgeNear:[touch preciseLocationInView:page] inView:page a:&e0 b:&e1]) {
+        // along the ruler: every sample onto its edge (a straight stroke; holding still has nothing to straighten)
+        CGFloat dx = e1.x - e0.x, dy = e1.y - e0.y, len2 = MAX(1e-6, dx * dx + dy * dy);
+        _canvas.constrain = ^CGPoint(CGPoint p) {
+            CGFloat t = ((p.x - e0.x) * dx + (p.y - e0.y) * dy) / len2;
+            return CGPointMake(e0.x + t * dx, e0.y + t * dy);
+        };
+        _recognize = NO;
+    }
     _canvas.layer.zPosition = XSToolLayerZ;
     [page addSubview:_canvas];
     [_canvas begin:touch event:event];

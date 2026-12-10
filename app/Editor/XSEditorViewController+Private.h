@@ -8,6 +8,7 @@
 #import "XSEditorTool.h"
 #import "XSToolSettings.h"
 
+@class XSRuler;
 @class XSDebugOverlay, XSHoverIndicator, XSPageView, XSToolPalette, XSPageNavigator, XSPicturePicker, XSPdfBackground,
     XSPdfLink, XSPdfSelectionView;
 
@@ -56,10 +57,15 @@ NS_ASSUME_NONNULL_BEGIN
     XSPdfSelectionView *_pdfSelection;
     CGPoint _pdfAnchor;            // where the selection started (page units)
     uint64_t _pdfAnchorPage;
+    XSRuler *_ruler;               // while shown (Lineal)
 }
 /// Lays the pages out again (pages inserted, removed, moved; the width changed).
 - (void)relayout;
 - (void)updateUndo;
+/// Lineal: shown or put away (regular width).
+- (void)toggleRuler;
+@property (nonatomic, readonly) BOOL rulerShown;
+- (void)updateRulerScale;
 /// The page's frame in the scroll view's content at the current zoom.
 - (CGRect)frameOfPage:(NSInteger)index;
 /// The current tool (nil in the viewer).

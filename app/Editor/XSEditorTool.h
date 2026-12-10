@@ -20,6 +20,9 @@ NS_ASSUME_NONNULL_BEGIN
 - (nullable XSPageView *)pageViewAtOverlayPoint:(CGPoint)point;
 /// The document changed through a tool (the undo buttons follow).
 - (void)toolChangedDocument;
+/// The ruler's long edge a stroke starting at `point` (in `view`) follows, its ends in `view`; NO: no ruler or not at an
+/// edge (XSRuler).
+- (BOOL)rulerEdgeNear:(CGPoint)point inView:(UIView *)view a:(CGPoint *)a b:(CGPoint *)b;
 @end
 
 @protocol XSEditorTool <NSObject>
