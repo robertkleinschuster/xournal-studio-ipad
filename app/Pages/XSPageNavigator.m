@@ -31,7 +31,6 @@
 - (void)viewDidLoad {
     [super viewDidLoad];
     self.view.backgroundColor = UIColor.secondarySystemBackgroundColor;
-    [self.navigationController setNavigationBarHidden:YES animated:NO];
 
     UILabel *title = [UILabel new];
     title.text = @"Seiten";

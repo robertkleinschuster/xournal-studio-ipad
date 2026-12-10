@@ -91,7 +91,9 @@ into its corners; "Ganze Striche" with it removes the strokes the square touches
 
 Xournal++'s rule: a stroke is selected when all its points are inside the lasso, a text or picture when its whole area
 is. A tap selects the topmost thing under the Pencil (texts over strokes over pictures); a tap on an empty place offers
-"Einfügen" when the clipboard holds a copy. The selection is lifted above its page: rendered once into a layer while the
+"Einfügen" when the clipboard holds a copy. Pasting is also the bar's **+ › Kopiertes einfügen** (in the middle of
+the page in sight, the lasso taking over) and Cmd+V; after copy and cut a toast says so (TestFlight feedback "Es ist
+nicht offensichtlich, wie man kopierte Dinge wieder einfügen kann"). The selection is lifted above its page: rendered once into a layer while the
 tiles leave it out, so moving and scaling is only a layer transform until the Pencil lifts - then the document changes
 once. The inside moves, the corners scale around the opposite corner (proportional; strokes keep their widths, texts
 scale their size - the core's rules). The bar above the frame cuts, copies, duplicates and deletes. Copies are an

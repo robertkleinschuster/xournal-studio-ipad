@@ -6,6 +6,7 @@
 #import "XSEditorViewController+Sync.h"
 #import "XSExportSheet.h"
 #import "XSInsertPagesSheet.h"
+#import "XSLassoTool.h"
 #import "XSLibrary.h"
 #import "XSScanner.h"
 #import "XSToast.h"
@@ -56,7 +57,17 @@
     UIAction *scan = [UIAction actionWithTitle:@"Seiten scannen" image:[UIImage systemImageNamed:@"doc.viewfinder"] identifier:nil
                                        handler:^(UIAction *a) { [weakSelf scanPages]; }];
     if (!XSScanner.available) scan.attributes = UIMenuElementAttributesDisabled;
-    UIMenu *add = [UIMenu menuWithChildren:@[append, fromFile, scan, [self pictureMenu]]];
+    // what the lasso copied or cut (also Cmd+V, or a lasso tap on an empty place); enabled when the clipboard has it
+    UIDeferredMenuElement *pasteCopied = [UIDeferredMenuElement elementWithUncachedProvider:^(void (^completion)(NSArray<UIMenuElement *> *)) {
+        UIAction *paste = [UIAction actionWithTitle:@"Kopiertes einfügen" image:[UIImage systemImageNamed:@"doc.on.clipboard"]
+                                         identifier:nil handler:^(UIAction *a) { [weakSelf paste:nil]; }];
+        if (![UIPasteboard.generalPasteboard containsPasteboardTypes:@[XSClipPasteboardType]])
+            paste.attributes = UIMenuElementAttributesDisabled;
+        completion(@[paste]);
+    }];
+    UIMenu *add = [UIMenu menuWithChildren:@[
+        [UIMenu menuWithTitle:@"" image:nil identifier:nil options:UIMenuOptionsDisplayInline children:@[pasteCopied]],
+        append, fromFile, scan, [self pictureMenu]]];
     UIBarButtonItem *plus = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"plus"] menu:add];
     plus.title = @"Einfügen";
     plus.accessibilityLabel = @"Einfügen";

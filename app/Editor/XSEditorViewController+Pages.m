@@ -35,6 +35,9 @@ static const CGFloat kSidebarWidth = 210;
     XSPageNavigator *nav = [self navigator];
     if (nav.parentViewController) [self removeSidebar];
     UINavigationController *sheet = [[UINavigationController alloc] initWithRootViewController:nav];
+    // the navigator has its own header; hidden on the sheet's own bar - never on the editor's (as the sidebar child its
+    // navigationController is the editor's: hiding there left the editor without its bar, TestFlight feedback)
+    sheet.navigationBarHidden = YES;
     sheet.modalPresentationStyle = UIModalPresentationPageSheet;
     sheet.sheetPresentationController.detents = @[UISheetPresentationControllerDetent.mediumDetent,
                                                   UISheetPresentationControllerDetent.largeDetent];

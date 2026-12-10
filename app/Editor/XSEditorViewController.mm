@@ -263,6 +263,8 @@ static NSHashTable<XSEditorViewController *> *OpenEditors(void) {
     return _ruler && [_ruler edgeNear:point inView:view a:a b:b];
 }
 
+- (void)toolHint:(NSString *)text { [self showHUD:text]; }
+
 - (BOOL)protractorRimNear:(CGPoint)point inView:(UIView *)view center:(CGPoint *)center radius:(CGFloat *)radius {
     return _protractor && [_protractor rimNear:point inView:view center:center radius:radius];
 }

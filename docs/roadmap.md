@@ -186,6 +186,15 @@ drag and drop, Cmd-V) and Vision's quality on real handwriting on the iPad; OCR 
   their ends to nearby ends, as the pen's straightened lines do. **Done:** line and arrow snap while dragged, the
   pen's two switches also in the Formen menu (build 44+, [editor.md](editor.md#connecting-ends-snapping-to-the-axes)).
 
+- 2026-12-10 16:15, iPad: "Wenn man sich die Seiten anschaut und dieses Fenster dann wieder schließt ist man im
+  Vollbildmodus und kommt nicht wieder heraus" - the screenshot: the editor without its bar (no Vollbild button, no exit
+  button: not the full screen mode). Cause: the page navigator hid its navigation controller's bar on load - as the
+  sidebar child that is the editor's. **Done:** only the sheet's own bar is hidden (build 45+).
+
+- 2026-12-10 16:11, iPad: "Es ist nicht offensichtlich, wie man kopierte Dinge wieder einfügen kann" - pasting was
+  only a lasso tap on an empty place (and Cmd+V). **Done:** "Kopiertes einfügen" in the bar's + menu, and a toast after
+  copy and cut saying where (build 45+, [editor.md](editor.md#lasso-selection)).
+
 ## Milestone 12: the code review of 2026-12-10
 
 A review of the whole app (git sync, iPad markup, editor, the Windows app's features). Fixed (build 43+):

@@ -14,6 +14,9 @@ NSString *const XSClipPasteboardType = @"tools.robs.xournalstudio.clip";
 
 static const CGFloat kTapDistance = 4;          // screen points: a lasso shorter than this is a tap
 static const CGFloat kMaxLiftedPixels = 4096;   // the lifted picture's longest side
+// After copy and cut: where pasting is (TestFlight feedback "Es ist nicht offensichtlich, wie man kopierte Dinge wieder
+// einfügen kann").
+static NSString *const kPasteHint = @"Kopiert – einfügen mit + › Kopiertes einfügen, oder mit dem Lasso auf eine freie Stelle tippen";
 
 using xournal::Matrix;
 
@@ -308,10 +311,12 @@ using xournal::Matrix;
     switch (command) {
         case XSSelectionCopy:
             [UIPasteboard.generalPasteboard setData:[doc clipOfSelection:_selection onPage:index] forPasteboardType:XSClipPasteboardType];
+            [host toolHint:kPasteHint];
             break;
         case XSSelectionCut:
             [UIPasteboard.generalPasteboard setData:[doc clipOfSelection:_selection onPage:index] forPasteboardType:XSClipPasteboardType];
             [doc removeSelection:_selection onPage:index name:@"Ausschneiden"];
+            [host toolHint:kPasteHint];
             [self discardSelection];
             break;
         case XSSelectionDelete:
