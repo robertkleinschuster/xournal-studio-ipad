@@ -8,7 +8,8 @@ NS_ASSUME_NONNULL_BEGIN
 
 /// Stored by value (NSUserDefaults): new tools are added at the end. Bleistift (XSToolPencil) is written as a pen stroke
 /// whose per-segment widths carry pressure and tilt (core PencilTip; Xournal++ has no pencil and stores no tilt).
-typedef NS_ENUM(NSInteger, XSTool) { XSToolPen, XSToolHighlighter, XSToolEraser, XSToolLasso, XSToolShape, XSToolText, XSToolPencil };
+typedef NS_ENUM(NSInteger, XSTool) { XSToolPen, XSToolHighlighter, XSToolEraser, XSToolLasso, XSToolShape, XSToolText, XSToolPencil,
+                                     XSToolLaser };
 /// The order of xournal::ShapeKind.
 typedef NS_ENUM(NSInteger, XSShape) { XSShapeLine, XSShapeArrow, XSShapeRectangle, XSShapeEllipse };
 /// Pango's generic families, as Xournal++ writes them.
@@ -31,6 +32,8 @@ extern const NSInteger XSToolSizeSteps;   // sizes offered per tool (fine, mediu
 /// Stift: a stroke drawn as a line, rectangle, triangle, circle, ellipse or arrow becomes that shape (core
 /// ShapeRecognizer); off by default, as in Xournal++.
 @property (nonatomic) BOOL recognizeShapes;
+/// Laserpointer: seconds the trail stays after the Pencil lifts (1, 2 or 4).
+@property (nonatomic) NSInteger laserSeconds;
 /// Auswählen: a rectangle dragged from corner to corner instead of a lasso drawn around (as the Windows app offers).
 @property (nonatomic) BOOL rectangleSelection;
 

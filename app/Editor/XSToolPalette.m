@@ -12,6 +12,7 @@ static NSArray<NSString *> *ToolInfo(XSTool tool) {
         case XSToolLasso: return @[@"lasso", @"Lasso", @"Umkreisen wählt aus; ziehen verschiebt, die Ecken skalieren"];
         case XSToolShape: return @[@"line.diagonal", @"Formen", @"Nochmal tippen: Linie, Pfeil, Rechteck, Ellipse"];
         case XSToolText: return @[@"textformat", @"Text", @"Auf die Seite tippen und schreiben; nochmal tippen: Schrift"];
+        case XSToolLaser: return @[@"cursorarrow.rays", @"Laserpointer", @"Zeigt, ohne zu schreiben; nochmal tippen: wie lange die Spur bleibt"];
     }
     return @[@"questionmark", @"", @""];
 }
@@ -38,7 +39,7 @@ static NSString *const kSizeNames[] = {@"Fein", @"Mittel", @"Dick"};
         _compact = compact;
         _tools = compact ? @[@(XSToolPen), @(XSToolHighlighter), @(XSToolEraser)]
                          : @[@(XSToolPen), @(XSToolPencil), @(XSToolHighlighter), @(XSToolEraser), @(XSToolLasso),
-                             @(XSToolShape), @(XSToolText)];
+                             @(XSToolShape), @(XSToolText), @(XSToolLaser)];
         [self buildFrame];
         [self buildTools];
         if (compact) [self buildCompactControls];
@@ -257,7 +258,7 @@ static NSString *const kSizeNames[] = {@"Fein", @"Mittel", @"Dick"};
         b.accessibilityTraits = b.tag == color ? UIAccessibilityTraitSelected | UIAccessibilityTraitButton : UIAccessibilityTraitButton;
     }
     _separators[0].hidden = colors.count == 0;
-    BOOL sizes = tool != XSToolLasso;
+    BOOL sizes = tool != XSToolLasso && tool != XSToolLaser;
     _separators[1].hidden = !sizes;
     NSInteger size = [s sizeIndexFor:tool];
     for (UIButton *b in _sizeButtons) {
@@ -366,6 +367,15 @@ static NSString *const kSizeNames[] = {@"Fein", @"Mittel", @"Dick"};
                 [self option:@"Lasso" symbol:@"lasso" on:!s.rectangleSelection handler:^{ s.rectangleSelection = NO; }],
                 [self option:@"Rechteck" symbol:@"rectangle.dashed" on:s.rectangleSelection handler:^{ s.rectangleSelection = YES; }],
             ]];
+        case XSToolLaser: {
+            NSMutableArray *items = [NSMutableArray new];
+            for (NSNumber *n in @[@1, @2, @4]) {
+                NSInteger sec = n.integerValue;
+                [items addObject:[self option:[NSString stringWithFormat:@"%ld Sekunde%@", (long)sec, sec == 1 ? @"" : @"n"] symbol:nil
+                                           on:s.laserSeconds == sec handler:^{ s.laserSeconds = sec; }]];
+            }
+            return [UIMenu menuWithTitle:@"Spur bleibt" children:items];
+        }
         case XSToolShape: {
             NSArray *names = @[@"Linie", @"Pfeil", @"Rechteck", @"Ellipse"];
             NSMutableArray *items = [NSMutableArray new];

@@ -2,7 +2,7 @@
 
 const NSInteger XSToolSizeSteps = 3;
 static NSString *const kDefaultsKey = @"XSToolSettings";
-enum { kTools = XSToolPencil + 1 };
+enum { kTools = XSToolLaser + 1 };
 
 // Xournal++'s pen widths (fine, medium, thick) and highlighter widths; eraser radii around the Windows app's default
 // (4); text sizes around Xournal++'s default (12).
@@ -14,6 +14,7 @@ static const double kSizes[kTools][3] = {
     {0.85, 1.41, 2.26},   // shapes
     {12, 16, 24},         // text
     {0.85, 1.41, 2.26},   // pencil: the lead upright at full pressure (tilted it shades up to four times as wide)
+    {0, 0, 0},            // laser pointer
 };
 
 static UIColor *RGB(int v) {
@@ -42,6 +43,8 @@ static UIColor *RGB(int v) {
     s->_holdToStraighten = d[@"straighten"] ? [d[@"straighten"] boolValue] : YES;
     s->_recognizeShapes = [d[@"recognizeShapes"] boolValue];
     s->_rectangleSelection = [d[@"rectangleSelection"] boolValue];
+    NSInteger laser = [d[@"laserSeconds"] integerValue];
+    s->_laserSeconds = laser == 1 || laser == 2 || laser == 4 ? laser : 2;
     return s;
 }
 
@@ -54,6 +57,7 @@ static UIColor *RGB(int v) {
         _sizes[XSToolText] = 0;
         _previousTool = XSToolPen;
         _holdToStraighten = YES;
+        _laserSeconds = 2;
     }
     return self;
 }
@@ -67,7 +71,7 @@ static UIColor *RGB(int v) {
     [NSUserDefaults.standardUserDefaults setObject:@{
         @"colors": colors, @"sizes": sizes, @"tool": @(_tool), @"previous": @(_previousTool),
         @"wholeStrokes": @(_wholeStrokeEraser), @"shape": @(_shape), @"font": @(_textFont), @"straighten": @(_holdToStraighten),
-        @"recognizeShapes": @(_recognizeShapes), @"rectangleSelection": @(_rectangleSelection),
+        @"recognizeShapes": @(_recognizeShapes), @"rectangleSelection": @(_rectangleSelection), @"laserSeconds": @(_laserSeconds),
     } forKey:kDefaultsKey];
 }
 
@@ -84,6 +88,7 @@ static UIColor *RGB(int v) {
 - (void)setHoldToStraighten:(BOOL)v { _holdToStraighten = v; [self save]; }
 - (void)setRecognizeShapes:(BOOL)v { _recognizeShapes = v; [self save]; }
 - (void)setRectangleSelection:(BOOL)v { _rectangleSelection = v; [self save]; }
+- (void)setLaserSeconds:(NSInteger)v { _laserSeconds = v; [self save]; }
 
 - (NSArray<UIColor *> *)colorsFor:(XSTool)tool {
     switch (tool) {

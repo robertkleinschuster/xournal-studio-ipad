@@ -5,6 +5,7 @@
 #import "XSEditorViewController+Sync.h"
 #import "XSEraserTool.h"
 #import "XSInkTool.h"
+#import "XSLaserTool.h"
 #import "XSLassoTool.h"
 #import "XSPageNavigator.h"
 #import "XSPageView.h"
@@ -197,7 +198,8 @@ static const CGFloat kGap = 18;          // between pages, points at zoom 1
     id<XSEditorTool> tool = _tools[@(kind)];
     if (!tool) {
         Class cls = kind == XSToolEraser ? XSEraserTool.class : kind == XSToolLasso ? XSLassoTool.class
-                  : kind == XSToolShape ? XSShapeTool.class : kind == XSToolText ? XSTextTool.class : XSInkTool.class;
+                  : kind == XSToolShape ? XSShapeTool.class : kind == XSToolText ? XSTextTool.class
+                  : kind == XSToolLaser ? XSLaserTool.class : XSInkTool.class;
         // pen, pencil and highlighter share one (the settings differ)
         if (kind == XSToolPen || kind == XSToolHighlighter || kind == XSToolPencil) {
             tool = _tools[@(XSToolPen)] ?: _tools[@(XSToolHighlighter)] ?: _tools[@(XSToolPencil)];
