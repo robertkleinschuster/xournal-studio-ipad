@@ -20,12 +20,15 @@ if [ ! -d "$GT" ]; then
 fi
 GIT2=build/deps/libgit2-mac
 [ -f "$GIT2/lib/libgit2.a" ] || tools/libgit2 mac
+QPDF=build/deps/qpdf-mac
+[ -f "$QPDF/lib/libqpdf.a" ] || tools/qpdf mac
 CXX=/opt/local/bin/clang++-mp-22
 # libc++ 22 (MacPorts, /opt/local/lib/libcxx via the clang config) has <filesystem> and <format> on 10.9; its headers
 # only gate them by the deployment target, so that gate is lifted for this test build.
 FLAGS=(-std=c++20 -O1 -g -Wall -Wextra -Wno-unused-parameter -D_LIBCPP_DISABLE_AVAILABILITY
        -I core/base/include -I core/model/include -I core/model/src -I core/io/include -I core/search/include -I core/tasks/include -I core/git/include
-       -I "$GIT2/include" -I /usr/include/libxml2 -isystem "$GT/include" -I "$GT" -I tests/core -I tests/git -DXOURNAL_EXAMPLES_DIR="\"$ROOT/tests/examples\"")
+       -I core/import/include -I "$QPDF/include" -isystem build/deps/protozero-1.8.2/include
+       -I "$GIT2/include" -I /usr/include/libxml2 -isystem "$GT/include" -I "$GT" -I tests/core -I tests/git -I tests/import -DXOURNAL_EXAMPLES_DIR="\"$ROOT/tests/examples\"")
 mkdir -p "$OUT/obj"
 objs=()
 compile() { # source -> object, only when newer
@@ -35,9 +38,9 @@ compile() { # source -> object, only when newer
   fi
   objs+=("$o")
 }
-for f in core/*/src/*.cpp tests/core/*.cpp tests/search/*.cpp tests/tasks/*.cpp tests/git/*.cpp tests/*.cpp; do compile "$f"; done
+for f in core/*/src/*.cpp tests/core/*.cpp tests/search/*.cpp tests/tasks/*.cpp tests/git/*.cpp tests/import/*.cpp tests/*.cpp; do compile "$f"; done
 for f in core/*/src/*.mm; do compile "$f" "-fobjc-arc -x objective-c++"; done
 compile "$GT/src/gtest-all.cc"
-"$CXX" "${objs[@]}" "$GIT2/lib/libgit2.a" -lz -lxml2 -liconv \
+"$CXX" "${objs[@]}" "$GIT2/lib/libgit2.a" "$QPDF/lib/libqpdf.a" "$QPDF/lib/libjpeg.a" -lz -lxml2 -liconv \
   -framework Foundation -framework CoreFoundation -framework Security -o "$OUT/core-tests"
 "$OUT/core-tests" ${1:+--gtest_filter="$1"}
