@@ -49,6 +49,9 @@ namespace xs
 /// Pages were inserted, removed or moved (autosave, XSDocumentPagesDidChange).
 - (void)pagesChangedShowing:(NSInteger)index;
 
+/// Reads the background PDF again (pages were appended to it); with a url, the note takes that PDF first (it had none).
+- (void)adoptPdf:(NSURL *)url;
+
 - (xournal::XoppPage &)xoppPage:(NSInteger)index;
 - (xournal::InkStore &)inkOfPage:(NSInteger)index;
 /// The core's editor of a page (a light object: made per call).

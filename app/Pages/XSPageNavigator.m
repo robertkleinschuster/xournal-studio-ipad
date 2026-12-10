@@ -1,6 +1,7 @@
 #import "XSPageNavigator.h"
 
 #import "XSDocument.h"
+#import "XSInsertPagesSheet.h"
 #import "XSPageCell.h"
 #import "XSPageThumbnails.h"
 #import "XSToast.h"
@@ -209,7 +210,17 @@
         [actions addObject:[UIAction actionWithTitle:@"PDF-Seite …" image:[UIImage systemImageNamed:@"doc.richtext"] identifier:nil
                                              handler:^(UIAction *a) { [weakSelf askPDFPageAt:at]; }]];
     }
+    [actions addObject:[UIAction actionWithTitle:@"Aus PDF oder Notiz …" image:[UIImage systemImageNamed:@"square.and.arrow.down.on.square"] identifier:nil
+                                         handler:^(UIAction *a) { [weakSelf insertFromFileAt:at]; }]];
     return actions;
+}
+
+- (void)insertFromFileAt:(NSInteger)at {
+    UIView *host = self.view.window ?: self.view;
+    UIViewController *sheet = [XSInsertPagesSheet sheetFor:_document at:at done:^(NSString *error) {
+        if (error) [XSToast show:[@"Seiten nicht eingefügt: " stringByAppendingString:error] in:host action:nil handler:nil];
+    }];
+    [self presentViewController:sheet animated:YES completion:nil];
 }
 
 - (void)askPDFPageAt:(NSInteger)at {

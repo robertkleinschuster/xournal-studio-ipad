@@ -148,6 +148,12 @@ static std::shared_ptr<xs::Picture> Decode(XmlElement const &e) {
 - (NSInteger)pdfPageCount { return _pdf ? (NSInteger)CGPDFDocumentGetNumberOfPages(_pdf) : 0; }
 - (BOOL)hasUnsavedChanges { return _changes != _saved; }
 
+- (void)adoptPdf:(NSURL *)url {
+    if (url) _doc->MovePdf(PathOf(url));
+    if (_pdf) CGPDFDocumentRelease(_pdf);   // tiles being drawn hold their own reference
+    _pdf = _doc->PdfPath() ? CGPDFDocumentCreateWithURL((__bridge CFURLRef)self.pdfURL) : nullptr;
+}
+
 - (NSURL *)pdfURL {
     if (!_doc->PdfPath()) return nil;
     return [NSURL fileURLWithPath:[NSString stringWithUTF8String:_doc->PdfPath()->c_str()]];

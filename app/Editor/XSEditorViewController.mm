@@ -402,6 +402,11 @@ static const CGFloat kGap = 18;          // between pages, points at zoom 1
 // Pages were inserted, removed or moved (navigator, undo): laid out again, the page concerned in sight.
 - (void)pagesChanged:(NSNotification *)n {
     [self finishTool];
+    if (_pdfLoaded && !_pdfSelection) {   // pages of another PDF may have been appended to the background PDF (+Pdf)
+        _pdfLoaded = NO;
+        _pdfBackground = nil;
+        [self configureBars];
+    }
     NSInteger show = [n.userInfo[XSPageKey] integerValue];
     [self relayout];
     [self goToPage:show animated:NO];

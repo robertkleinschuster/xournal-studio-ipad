@@ -84,6 +84,13 @@ typedef NS_ENUM(NSInteger, XSNewPage) {
 - (void)insertPage:(XSNewPage)kind like:(NSInteger)model at:(NSInteger)index;
 /// Inserts a page showing page `pdfPage` (0-based) of the background PDF, its size.
 - (void)insertPDFPage:(NSInteger)pdfPage at:(NSInteger)index;
+/// Inserts pages of another PDF or note (`source`: .pdf or .xopp; `pages`: 0-based, in that order) so that the first
+/// becomes page `index`, as Xournal Studio for Windows does (docs/pdf.md): a note has one background PDF, so PDF pages
+/// not in it are appended to its end (written between syncs; a note without PDF takes the source's PDF); a note's
+/// pages come with everything on them. The pages are one undo step (appended PDF pages stay). `done` (main thread):
+/// nil, or why nothing was inserted.
+- (void)insertPagesOf:(NSURL *)source pages:(NSArray<NSNumber *> *)pages at:(NSInteger)index
+                 done:(void (^)(NSString *_Nullable error))done;
 /// Moves page `from` so that it becomes page `to`.
 - (void)movePageFrom:(NSInteger)from to:(NSInteger)to;
 /// Removes a page with everything on it; NO for the only page.

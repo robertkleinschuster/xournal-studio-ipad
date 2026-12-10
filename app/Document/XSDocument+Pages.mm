@@ -1,8 +1,17 @@
-// XSDocument's page edits (the page navigator): insert, move, remove - each one undo step. A page goes with its slot
+// XSDocument's page edits (the page navigator): insert (also pages of another PDF or note), move, remove - each one undo
+// step. A page goes with its slot
 // (ink layer, identity), so a removed page comes back by undo exactly as it was, strokes and their undo steps included.
 #import "XSDocument+Internal.h"
 
+#import "XSSyncCenter.h"
+
+#include "xournal/io/DocumentFile.h"
+#include "xournal/model/CopyPages.h"
 #include "xournal/model/PageEdits.h"
+
+#import <PDFKit/PDFKit.h>
+
+#include <algorithm>
 
 using namespace xournal;
 
@@ -56,6 +65,119 @@ using namespace xournal;
     bool turned = CGPDFPageGetRotationAngle(p) % 180 != 0;
     double w = turned ? box.size.height : box.size.width, h = turned ? box.size.width : box.size.height;
     [self insertNew:XoppPage::CreatePdf(w, h, (int)pdfPage) at:index];
+}
+
+#pragma mark - Pages of another PDF or note
+
+static BOOL SameFile(NSURL *a, NSURL *b) {
+    return a && b && [a.URLByStandardizingPath.URLByResolvingSymlinksInPath.path
+                         isEqualToString:b.URLByStandardizingPath.URLByResolvingSymlinksInPath.path];
+}
+
+static CGSize SizeOfPdfPage(CGPDFDocumentRef pdf, NSInteger index) {
+    CGPDFPageRef p = CGPDFDocumentGetPage(pdf, (size_t)index + 1);
+    CGRect box = CGPDFPageGetBoxRect(p, kCGPDFCropBox);
+    bool turned = CGPDFPageGetRotationAngle(p) % 180 != 0;
+    return turned ? CGSizeMake(box.size.height, box.size.width) : box.size;
+}
+
+// Appends pages of `from` to the end of the PDF at `to` (written next to it, then replacing it, coordinated with the
+// Files app); the index the first appended page has, or -1 with `error`.
+static NSInteger AppendPdfPages(NSURL *to, NSURL *from, std::vector<int> const &pages, NSString **error) {
+    PDFDocument *target = [[PDFDocument alloc] initWithURL:to], *source = [[PDFDocument alloc] initWithURL:from];
+    if (!target || target.isLocked) { *error = @"Das PDF der Notiz lässt sich nicht lesen."; return -1; }
+    if (!source || source.isLocked) { *error = @"Das PDF der Seiten lässt sich nicht lesen."; return -1; }
+    NSInteger first = (NSInteger)target.pageCount;
+    for (int p : pages) {
+        PDFPage *page = p >= 0 && p < (int)source.pageCount ? [[source pageAtIndex:(NSUInteger)p] copy] : nil;
+        if (!page) { *error = @"Eine PDF-Seite fehlt."; return -1; }
+        [target insertPage:page atIndex:target.pageCount];
+    }
+    __block BOOL written = NO;
+    NSError *coordination = nil;
+    [[[NSFileCoordinator alloc] initWithFilePresenter:nil] coordinateWritingItemAtURL:to options:NSFileCoordinatorWritingForReplacing
+                                                                                error:&coordination byAccessor:^(NSURL *url) {
+        NSURL *temp = [url.URLByDeletingLastPathComponent URLByAppendingPathComponent:[@"." stringByAppendingString:
+                          [url.lastPathComponent stringByAppendingString:@".neu"]]];
+        written = [target writeToURL:temp] &&
+                  [NSFileManager.defaultManager replaceItemAtURL:url withItemAtURL:temp backupItemName:nil options:0
+                                                resultingItemURL:nil error:nil];
+        [NSFileManager.defaultManager removeItemAtURL:temp error:nil];
+    }];
+    if (!written) { *error = @"Das PDF der Notiz konnte nicht geschrieben werden."; return -1; }
+    return first;
+}
+
+- (void)insertPagesOf:(NSURL *)sourceURL pages:(NSArray<NSNumber *> *)chosenPages at:(NSInteger)index
+                 done:(void (^)(NSString *))done {
+    if (index < 0 || index > self.pageCount || !chosenPages.count) return done(nil);
+    std::vector<int> chosen;
+    for (NSNumber *n in chosenPages) chosen.push_back(n.intValue);
+    // the source: a note (its pages and the PDF its PDF pages come from) or a PDF
+    std::shared_ptr<XoppDocument> note;
+    NSURL *sourcePdf = nil;
+    std::vector<CGSize> pdfSizes;
+    if ([sourceURL.pathExtension.lowercaseString isEqualToString:@"xopp"]) {
+        try {
+            note = io::DocumentFile::Load(std::filesystem::path(sourceURL.fileSystemRepresentation));
+        } catch (std::exception const &e) {
+            return done([NSString stringWithFormat:@"%@ lässt sich nicht lesen: %s", sourceURL.lastPathComponent, e.what()]);
+        }
+        for (int p : chosen) if (p < 0 || p >= (int)note->Pages().size()) return done(@"Eine Seite fehlt.");
+        if (note->PdfPath()) sourcePdf = [NSURL fileURLWithPath:[NSString stringWithUTF8String:note->PdfPath()->c_str()]];
+    } else {
+        sourcePdf = sourceURL;
+        CGPDFDocumentRef pdf = CGPDFDocumentCreateWithURL((__bridge CFURLRef)sourceURL);
+        size_t count = pdf ? CGPDFDocumentGetNumberOfPages(pdf) : 0;
+        for (int p : chosen) {
+            if (p < 0 || (size_t)p >= count) {
+                if (pdf) CGPDFDocumentRelease(pdf);
+                return done(@"Das PDF lässt sich nicht lesen.");
+            }
+            pdfSizes.push_back(SizeOfPdfPage(pdf, p));
+        }
+        CGPDFDocumentRelease(pdf);
+    }
+    std::vector<int> needed = note ? note->PdfPagesOf(chosen) : chosen;
+    auto identity = [](int p) { return p; };
+    __weak XSDocument *weakSelf = self;
+    auto finish = [weakSelf, note, chosen, pdfSizes, index, done](std::function<int(int)> pageOf) {
+        XSDocument *s = weakSelf;
+        if (!s) return;
+        std::vector<std::shared_ptr<XoppPage>> pages;
+        if (note) pages = CopyPages(*note, chosen, pageOf);
+        else for (size_t i = 0; i < chosen.size(); i++)
+            pages.push_back(XoppPage::CreatePdf(pdfSizes[i].width, pdfSizes[i].height, pageOf(chosen[i])));
+        NSInteger at = MIN(index, s.pageCount);
+        [s.undoManager beginUndoGrouping];
+        for (size_t i = 0; i < pages.size(); i++)
+            [s place:pages[i] slot:[s slotFor:*pages[i]] at:at + (NSInteger)i action:@"Seiten einfügen"];
+        [s.undoManager endUndoGrouping];
+        [s pagesChangedShowing:at];
+        done(nil);
+    };
+    if (needed.empty() || (sourcePdf && SameFile(sourcePdf, self.pdfURL))) return finish(identity);
+    if (!sourcePdf || ![NSFileManager.defaultManager fileExistsAtPath:sourcePdf.path])
+        return done([NSString stringWithFormat:@"Das PDF der Seiten fehlt (%@).", sourcePdf.lastPathComponent ?: sourceURL.lastPathComponent]);
+    if (!self.pdfURL) {
+        [self adoptPdf:sourcePdf];   // the note takes the source's PDF as its PDF
+        return finish(identity);
+    }
+    // appending writes the note's PDF, which git may be working on: between syncs
+    NSURL *target = self.pdfURL;
+    [XSSyncCenter.shared performBetweenSyncs:^{
+        NSString *error = nil;
+        NSInteger first = AppendPdfPages(target, sourcePdf, needed, &error);
+        dispatch_async(dispatch_get_main_queue(), ^{
+            XSDocument *s = weakSelf;
+            if (!s) return;
+            if (first < 0) return done(error);
+            [s adoptPdf:nil];
+            finish([needed, first](int p) {
+                return (int)first + (int)(std::find(needed.begin(), needed.end(), p) - needed.begin());
+            });
+        });
+    }];
 }
 
 - (void)movePageFrom:(NSInteger)from to:(NSInteger)to {

@@ -5,6 +5,8 @@
 
 #import "XSEditorViewController+Sync.h"
 #import "XSExportSheet.h"
+#import "XSInsertPagesSheet.h"
+#import "XSToast.h"
 
 @implementation XSEditorViewController (Commands)
 
@@ -46,7 +48,9 @@
     __weak XSEditorViewController *weakSelf = self;
     UIAction *append = [UIAction actionWithTitle:@"Seite anfügen" image:[UIImage systemImageNamed:@"doc.badge.plus"] identifier:nil
                                          handler:^(UIAction *a) { [weakSelf appendPage]; }];
-    UIMenu *add = [UIMenu menuWithChildren:@[append, [self pictureMenu]]];
+    UIAction *fromFile = [UIAction actionWithTitle:@"Seiten aus PDF oder Notiz …" image:[UIImage systemImageNamed:@"square.and.arrow.down.on.square"]
+                                        identifier:nil handler:^(UIAction *a) { [weakSelf insertPagesFromFile]; }];
+    UIMenu *add = [UIMenu menuWithChildren:@[append, fromFile, [self pictureMenu]]];
     UIBarButtonItem *plus = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"plus"] menu:add];
     plus.title = @"Einfügen";
     plus.accessibilityLabel = @"Einfügen";
@@ -56,6 +60,16 @@
 - (void)appendPage {
     XSDocument *doc = self.document;
     [doc insertPage:XSNewPageBlank like:doc.pageCount - 1 at:doc.pageCount];
+}
+
+// Pages of another PDF or note after the page in sight (docs/pdf.md).
+- (void)insertPagesFromFile {
+    [self finishTool];
+    UIView *host = self.view;
+    UIViewController *sheet = [XSInsertPagesSheet sheetFor:self.document at:self.currentPage + 1 done:^(NSString *error) {
+        if (error) [XSToast show:[@"Seiten nicht eingefügt: " stringByAppendingString:error] in:host action:nil handler:nil];
+    }];
+    [self presentViewController:sheet animated:YES completion:nil];
 }
 
 - (void)shareNote:(UIBarButtonItem *)sender {
