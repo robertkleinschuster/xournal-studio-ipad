@@ -1,6 +1,8 @@
 #import "XSLibraryViewController+Private.h"
 
+#import "XSDocument.h"
 #import "XSFolderPicker.h"
+#import "XSScanner.h"
 #import "XSToast.h"
 
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
@@ -35,7 +37,27 @@ static UTType *XoppType(void) {
             [weakSelf importFromFiles];
         }],
         [self pictureNoteMenu],
+        [self scanAction],
     ]];
+}
+
+// "Dokument scannen": the scan becomes a PDF in this folder and opens as a new note for it (docs/pdf.md).
+- (UIMenuElement *)scanAction {
+    __weak XSLibraryViewController *weakSelf = self;
+    UIAction *scan = [UIAction actionWithTitle:@"Dokument scannen" image:[UIImage systemImageNamed:@"doc.viewfinder"] identifier:nil
+                                       handler:^(UIAction *a) {
+        XSLibraryViewController *s = weakSelf;
+        NSURL *pdf = [XSLibrary.shared freeURLIn:s.folder name:[@"Scan " stringByAppendingString:XSDocument.defaultName]
+                                       extension:@"pdf"];
+        [XSScanner scanFrom:s into:pdf done:^(NSInteger pages, NSError *error) {
+            XSLibraryViewController *t = weakSelf;
+            if (!pages) { [t showError:error]; return; }
+            [t reload];
+            [t openURL:pdf];   // a PDF opens as a new note named after it, next to it
+        }];
+    }];
+    if (!XSScanner.available) scan.attributes = UIMenuElementAttributesDisabled;
+    return scan;
 }
 
 - (UIMenu *)sortMenu {

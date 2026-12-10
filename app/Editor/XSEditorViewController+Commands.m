@@ -6,6 +6,8 @@
 #import "XSEditorViewController+Sync.h"
 #import "XSExportSheet.h"
 #import "XSInsertPagesSheet.h"
+#import "XSLibrary.h"
+#import "XSScanner.h"
 #import "XSToast.h"
 
 @implementation XSEditorViewController (Commands)
@@ -50,7 +52,10 @@
                                          handler:^(UIAction *a) { [weakSelf appendPage]; }];
     UIAction *fromFile = [UIAction actionWithTitle:@"Seiten aus PDF oder Notiz …" image:[UIImage systemImageNamed:@"square.and.arrow.down.on.square"]
                                         identifier:nil handler:^(UIAction *a) { [weakSelf insertPagesFromFile]; }];
-    UIMenu *add = [UIMenu menuWithChildren:@[append, fromFile, [self pictureMenu]]];
+    UIAction *scan = [UIAction actionWithTitle:@"Seiten scannen" image:[UIImage systemImageNamed:@"doc.viewfinder"] identifier:nil
+                                       handler:^(UIAction *a) { [weakSelf scanPages]; }];
+    if (!XSScanner.available) scan.attributes = UIMenuElementAttributesDisabled;
+    UIMenu *add = [UIMenu menuWithChildren:@[append, fromFile, scan, [self pictureMenu]]];
     UIBarButtonItem *plus = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"plus"] menu:add];
     plus.title = @"Einfügen";
     plus.accessibilityLabel = @"Einfügen";
@@ -70,6 +75,33 @@
         if (error) [XSToast show:[@"Seiten nicht eingefügt: " stringByAppendingString:error] in:host action:nil handler:nil];
     }];
     [self presentViewController:sheet animated:YES completion:nil];
+}
+
+// Scanned pages after the page in sight: a note without PDF takes the scan as its PDF (kept next to it); otherwise the
+// scan's pages are appended to the note's PDF and the scan itself is not kept (docs/pdf.md).
+- (void)scanPages {
+    [self finishTool];
+    XSDocument *doc = self.document;
+    BOOL keep = doc.pdfURL == nil;
+    NSURL *pdf = keep ? [XSLibrary.shared freeURLIn:doc.url.URLByDeletingLastPathComponent
+                                               name:[doc.url.URLByDeletingPathExtension.lastPathComponent stringByAppendingString:@" Scan"]
+                                          extension:@"pdf"]
+                      : [NSFileManager.defaultManager.temporaryDirectory URLByAppendingPathComponent:
+                            [NSUUID.UUID.UUIDString stringByAppendingPathExtension:@"pdf"]];
+    UIView *host = self.view;
+    NSInteger at = self.currentPage + 1;
+    [XSScanner scanFrom:self into:pdf done:^(NSInteger pages, NSError *error) {
+        if (!pages) {
+            [XSToast show:error.localizedDescription ?: @"Der Scan konnte nicht gesichert werden." in:host action:nil handler:nil];
+            return;
+        }
+        NSMutableArray *all = [NSMutableArray array];
+        for (NSInteger i = 0; i < pages; i++) [all addObject:@(i)];
+        [doc insertPagesOf:pdf pages:all at:at done:^(NSString *failed) {
+            if (!keep || failed) [NSFileManager.defaultManager removeItemAtURL:pdf error:nil];
+            if (failed) [XSToast show:[@"Seiten nicht eingefügt: " stringByAppendingString:failed] in:host action:nil handler:nil];
+        }];
+    }];
 }
 
 - (void)shareNote:(UIBarButtonItem *)sender {
