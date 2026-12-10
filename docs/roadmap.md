@@ -140,11 +140,12 @@ drag and drop, Cmd-V) and Vision's quality on real handwriting on the iPad; OCR 
 - Pencil pressure: an average touch writes the nominal width ([editor.md](editor.md)); to check on the iPad whether the
   widths feel right now.
 
-## Milestone 11: iPad markup import/export (in progress)
+## Milestone 11: iPad markup import/export (done)
 
 - The Windows app's "PDF mit iPad-Anmerkungen importieren" and "Für iPad exportieren" (PencilKit/PaperKit ink in
   `/AAPL:AKExtras`, standard annotations with the original element), ported to `core/markup` on qpdf 12.4.2 (the
-  Windows app's library and version, `tools/qpdf`), the same round trip.
+  Windows app's library and version, `tools/qpdf`), the same round trip ([ipad-markup.md](ipad-markup.md)).
+- To check on the iPad: export "Für iPad", write on it with Markierungen in Files, import it again.
 
 ## Queue: TestFlight feedback (checked hourly: `devportal testflight feedback tools.robs.xournalstudio`; implemented in order, crashes first)
 

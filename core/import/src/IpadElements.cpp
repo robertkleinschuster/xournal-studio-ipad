@@ -55,12 +55,6 @@ namespace xournal::import::detail
 
         // ---- boxes (page coordinates, y down)
 
-        Rect Union(Rect a, Rect b)
-        {
-            double l = std::min(a.x, b.x), t = std::min(a.y, b.y), r = std::max(a.x + a.width, b.x + b.width), bt = std::max(a.y + a.height, b.y + b.height);
-            return { l, t, r - l, bt - t };
-        }
-
         Rect StrokeBox(StrokeShape const& s)
         {
             double minX = 1e30, minY = 1e30, maxX = -1e30, maxY = -1e30, widest = s.width;

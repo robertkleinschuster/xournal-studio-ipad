@@ -10,6 +10,10 @@
 
 #include <CoreText/CoreText.h>
 
+#include <cstdint>
+#include <memory>
+#include <span>
+
 namespace xs
 {
     /// Everything of the page that intersects `clip` (page units).
@@ -17,6 +21,9 @@ namespace xs
 
     /// Pictures, strokes and texts of the list that intersect `clip` (no paper): DrawPage's content, and a lifted selection.
     void DrawContent(CGContextRef ctx, PageRender const& page, CGRect clip);
+
+    /// A picture's data decoded (PNG/JPEG through ImageIO; a one-page PDF as a PDF document); empty when unreadable.
+    std::shared_ptr<Picture> DecodePicture(std::span<std::uint8_t const> data);
 
     /// One stroke (used to add a new stroke to tiles that are already drawn).
     void DrawStroke(CGContextRef ctx, xournal::StrokeShape const& shape);

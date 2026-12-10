@@ -17,6 +17,7 @@ typedef NS_ENUM(NSInteger, XSScope) { XSScopeFolder, XSScopeRecents, XSScopeFavo
 @property (nonatomic, copy) NSString *query;
 @property (nonatomic) UIBarButtonItem *syncButton;
 @property (nonatomic) XSPicturePicker *picturePicker;   // while pictures are chosen (+Pictures)
+@property (nonatomic, weak) UIDocumentPickerViewController *markupPicker;   // "PDF mit iPad-Anmerkungen importieren"
 - (void)reload;
 - (void)showError:(NSError *)error;
 - (NSArray<XSItem *> *)selectedItems;

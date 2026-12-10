@@ -4,6 +4,7 @@
 #include "xournal/base/Text.h"
 
 #import <CoreText/CoreText.h>
+#import <ImageIO/ImageIO.h>
 #import <Foundation/Foundation.h>
 
 #include <algorithm>
@@ -225,6 +226,23 @@ namespace xs
             }
         }
         CGContextSetLineDash(ctx, 0, nullptr, 0);
+    }
+
+    std::shared_ptr<Picture> DecodePicture(std::span<std::uint8_t const> data)
+    {
+        auto picture = std::make_shared<Picture>();
+        if (data.empty()) return picture;
+        CFDataRef cf = CFDataCreate(nullptr, data.data(), static_cast<CFIndex>(data.size()));
+        if (xournal::XoppImage::IsPdf(data)) {
+            CGDataProviderRef provider = CGDataProviderCreateWithCFData(cf);
+            picture->pdf = CGPDFDocumentCreateWithProvider(provider);
+            CGDataProviderRelease(provider);
+        } else if (CGImageSourceRef source = CGImageSourceCreateWithData(cf, nullptr)) {
+            picture->image = CGImageSourceCreateImageAtIndex(source, 0, nullptr);
+            CFRelease(source);
+        }
+        CFRelease(cf);
+        return picture;
     }
 
     void DrawPage(CGContextRef ctx, PageRender const& page, CGPDFDocumentRef pdf, CGRect clip)

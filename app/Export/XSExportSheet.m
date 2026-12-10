@@ -16,6 +16,7 @@ typedef NS_ENUM(NSInteger, XSTarget) { XSTargetShare, XSTargetFiles, XSTargetLib
     NSURL *_note;
     NSInteger _currentPage, _pageCount;
     XSExportFormat _format;
+    BOOL _omissionsConfirmed;   // the iPad export's question answered for this export
     XSRange _range;
     UITextField *_rangeField;
     BOOL _busy;
@@ -59,9 +60,9 @@ typedef NS_ENUM(NSInteger, XSTarget) { XSTargetShare, XSTargetFiles, XSTargetLib
 
 // sections: 0 format, 1 pages (PDF only; empty otherwise), 2 where to
 - (NSInteger)tableView:(UITableView *)tv numberOfRowsInSection:(NSInteger)section {
-    if (section == 0) return 2;
+    if (section == 0) return 3;
     if (section == 1) return _format == XSExportPDF ? (_currentPage >= 0 ? 3 : 2) : 0;
-    return _format == XSExportPDF ? 3 : 2;
+    return _format != XSExportNote ? 3 : 2;
 }
 
 - (NSString *)tableView:(UITableView *)tv titleForHeaderInSection:(NSInteger)section {
@@ -70,12 +71,16 @@ typedef NS_ENUM(NSInteger, XSTarget) { XSTargetShare, XSTargetFiles, XSTargetLib
 
 - (NSString *)tableView:(UITableView *)tv titleForFooterInSection:(NSInteger)section {
     if (section == 0) return _format == XSExportPDF ? @"Zum Lesen und Drucken überall: Handschrift und Hintergründe als Vektoren, Texte durchsuchbar."
+                           : _format == XSExportIpad ? @"Zum Weiterschreiben mit „Markierungen“ auf dem iPad (Dateien, Mail, Notizen): die Handschrift bleibt bearbeitbar, alle Seiten. Zurück mit „PDF mit iPad-Anmerkungen importieren“."
                                                     : @"Zum Weiterschreiben in Xournal++ oder Xournal Studio – mit der PDF-Datei der Notiz, falls sie eine hat.";
     if (section == 1 && _format == XSExportPDF)
         return [NSString stringWithFormat:@"Bereich: Seiten 1 bis %ld, zum Beispiel „1–3, 5“ oder „4-“.", (long)_pageCount];
     if (section == 2) return @"Exporte landen nicht in der Bibliothek und werden nicht synchronisiert – außer du sicherst sie dort.";
     return nil;
 }
+
+// The formats in the order shown: PDF, for the iPad, the note.
+- (XSExportFormat)formatOfRow:(NSInteger)row { return row == 0 ? XSExportPDF : row == 1 ? XSExportIpad : XSExportNote; }
 
 - (XSRange)rangeOfRow:(NSInteger)row {
     if (row == 0) return XSRangeAll;
@@ -86,9 +91,10 @@ typedef NS_ENUM(NSInteger, XSTarget) { XSTargetShare, XSTargetFiles, XSTargetLib
     UITableViewCell *cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleValue1 reuseIdentifier:nil];
     UIListContentConfiguration *c = [UIListContentConfiguration valueCellConfiguration];
     if (ip.section == 0) {
-        c.text = ip.row == 0 ? @"PDF" : @"Notiz (.xopp)";
-        c.image = [UIImage systemImageNamed:ip.row == 0 ? @"doc.richtext" : @"pencil.and.outline"];
-        cell.accessoryType = (ip.row == 0) == (_format == XSExportPDF) ? UITableViewCellAccessoryCheckmark : UITableViewCellAccessoryNone;
+        XSExportFormat f = [self formatOfRow:ip.row];
+        c.text = f == XSExportPDF ? @"PDF" : f == XSExportIpad ? @"Für iPad (bearbeitbares PDF)" : @"Notiz (.xopp)";
+        c.image = [UIImage systemImageNamed:f == XSExportPDF ? @"doc.richtext" : f == XSExportIpad ? @"pencil.tip.crop.circle" : @"pencil.and.outline"];
+        cell.accessoryType = f == _format ? UITableViewCellAccessoryCheckmark : UITableViewCellAccessoryNone;
     } else if (ip.section == 1) {
         XSRange r = [self rangeOfRow:ip.row];
         c.text = r == XSRangeAll ? @"Alle Seiten" : r == XSRangeCurrent ? @"Angezeigte Seite" : @"Bereich";
@@ -119,7 +125,7 @@ typedef NS_ENUM(NSInteger, XSTarget) { XSTargetShare, XSTargetFiles, XSTargetLib
     [tv deselectRowAtIndexPath:ip animated:YES];
     if (_busy) return;
     if (ip.section == 0) {
-        _format = ip.row == 0 ? XSExportPDF : XSExportNote;
+        _format = [self formatOfRow:ip.row];
         [_rangeField resignFirstResponder];
         [tv reloadData];
     } else if (ip.section == 1) {
@@ -164,6 +170,27 @@ typedef NS_ENUM(NSInteger, XSTarget) { XSTargetShare, XSTargetFiles, XSTargetLib
 #pragma mark - Export
 
 - (void)export:(XSTarget)target from:(UITableViewCell *)cell {
+    if (_format == XSExportIpad && !_omissionsConfirmed) {
+        // As the Windows app: what the iPad has no counterpart for is left out, never drawn in - said before.
+        __weak XSExportSheet *weakSelf = self;
+        [XSExporter ipadOmissionsOf:_note done:^(NSInteger omitted) {
+            XSExportSheet *s = weakSelf;
+            if (!s) return;
+            if (!omitted) { s->_omissionsConfirmed = YES; [s export:target from:cell]; return; }
+            UIAlertController *ask = [UIAlertController alertControllerWithTitle:@"Nicht alles hat ein iPad-Gegenstück"
+                message:[NSString stringWithFormat:@"%ld Element%@ der Notiz kann das iPad nicht bearbeiten; %@ im PDF weggelassen.",
+                         (long)omitted, omitted == 1 ? @"" : @"e", omitted == 1 ? @"es wird" : @"sie werden"]
+                preferredStyle:UIAlertControllerStyleAlert];
+            [ask addAction:[UIAlertAction actionWithTitle:@"Abbrechen" style:UIAlertActionStyleCancel handler:nil]];
+            [ask addAction:[UIAlertAction actionWithTitle:@"Trotzdem exportieren" style:UIAlertActionStyleDefault handler:^(UIAlertAction *a) {
+                s->_omissionsConfirmed = YES;
+                [s export:target from:cell];
+            }]];
+            [s presentViewController:ask animated:YES completion:nil];
+        }];
+        return;
+    }
+    _omissionsConfirmed = NO;
     _busy = YES;
     _busyTarget = target;
     [_rangeField resignFirstResponder];

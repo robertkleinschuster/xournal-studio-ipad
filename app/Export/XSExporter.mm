@@ -3,7 +3,9 @@
 #import "XSDocument+Core.h"
 #include "XSPageRenderer.h"
 
+#include "xournal/import/IpadExport.h"
 #include "xournal/io/DocumentFile.h"
+#include "xournal/pdf/DocumentExport.h"
 #include "xournal/model/PortableCopy.h"
 
 static NSURL *ExportRoot(void) {
@@ -41,8 +43,10 @@ static dispatch_queue_t ExportQueue(void) {
         NSArray *files = nil;
         if ([fm createDirectoryAtURL:folder withIntermediateDirectories:YES attributes:nil error:&error]) {
             NSString *name = note.URLByDeletingPathExtension.lastPathComponent;
-            files = format == XSExportPDF ? [self pdfOf:note pages:pages to:[folder URLByAppendingPathComponent:[name stringByAppendingPathExtension:@"pdf"]] error:&error]
-                                          : [self copyOf:note to:folder error:&error];
+            NSURL *pdf = [folder URLByAppendingPathComponent:[name stringByAppendingPathExtension:@"pdf"]];
+            files = format == XSExportPDF ? [self pdfOf:note pages:pages to:pdf error:&error]
+                  : format == XSExportIpad ? [self ipadPdfOf:note to:pdf error:&error]
+                                           : [self copyOf:note to:folder error:&error];
         }
         dispatch_async(dispatch_get_main_queue(), ^{ done(files, files ? nil : error); });
     });
@@ -84,6 +88,34 @@ static dispatch_queue_t ExportQueue(void) {
         return nil;
     }
     return @[target];
+}
+
+// "Für iPad": the note as saved, every page (core IpadExport; the pages drawn by XSPdfPages).
++ (NSArray<NSURL *> *)ipadPdfOf:(NSURL *)note to:(NSURL *)target error:(NSError **)error {
+    try {
+        auto doc = xournal::io::DocumentFile::Load(std::filesystem::path(note.fileSystemRepresentation));
+        xournal::pdf::ExportOptions options;
+        options.producer = "Xournal Studio for iPad";
+        xournal::import::ExportForIpad(xournal::pdf::PrepareExport(*doc), std::filesystem::path(target.fileSystemRepresentation), options);
+        return @[target];
+    } catch (std::exception const &e) {
+        NSLog(@"ipad export %@: %s", note.lastPathComponent, e.what());
+        if (error) *error = Failure([NSString stringWithUTF8String:e.what()] ?: @"");
+        return nil;
+    }
+}
+
++ (void)ipadOmissionsOf:(NSURL *)note done:(void (^)(NSInteger))done {
+    dispatch_async(ExportQueue(), ^{
+        NSInteger omitted = 0;
+        try {
+            auto doc = xournal::io::DocumentFile::Load(std::filesystem::path(note.fileSystemRepresentation));
+            omitted = xournal::import::OmittedByIpadExport(xournal::pdf::PrepareExport(*doc)).Total();
+        } catch (std::exception const &e) {
+            NSLog(@"ipad export %@: %s", note.lastPathComponent, e.what());   // the export itself says what fails
+        }
+        dispatch_async(dispatch_get_main_queue(), ^{ done(omitted); });
+    });
 }
 
 // The note as saved, with its attachments copied next to it and referred to by name.

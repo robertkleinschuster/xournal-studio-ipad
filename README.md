@@ -23,9 +23,12 @@ built on a C++ core that started as the Windows app's and is now this app's own.
 - **Tasks (todo.txt) as on Windows:** the repository's `todo.txt` as a list - grouped by course (project), context,
   priority or due date, ticked off with one tap, a task linked to the page in sight and opened there again; the same
   file and rules as the Windows app's Aufgaben pane, synced with the notes, with reminders for what is due ([docs/tasks.md](docs/tasks.md)).
-- **Git sync with the Windows app:** a library folder can be a git repository (e.g. on GitHub); it syncs on its own -
-  same commits, same rebase, same conflict handling, the same "Änderungen verwerfen" as Xournal Studio for Windows, also
-  in the background ([docs/git-sync.md](docs/git-sync.md)).
+- **Git sync with the Windows app:** a library folder can be a git repository (e.g. on GitHub); commit, pull, push and
+  fetch by hand, or let it sync on its own (a switch per folder) - same commits, same rebase, same conflict handling,
+  the same "Änderungen verwerfen" as Xournal Studio for Windows, also in the background ([docs/git-sync.md](docs/git-sync.md)).
+- **Apple's markup in both directions, as the Windows app:** a PDF marked up on an iPad (handwriting, text boxes,
+  stamps) becomes a note, and a note becomes a PDF whose handwriting stays editable with the iPad's markup - the same
+  code as the Windows app's, the round trip stable lap after lap ([docs/ipad-markup.md](docs/ipad-markup.md)).
 - **Everything on the device;** installed and updated through a private development portal
   ([docs/build.md](docs/build.md)).
 
@@ -35,3 +38,16 @@ German user interface; code, comments and docs in English.
 ## License
 
 GPL-2.0-or-later (`LICENSE`), as Xournal++.
+
+Third-party libraries, built from pinned, checksummed releases (`tools/libgit2`, `tools/qpdf`), linked statically:
+
+| Library | Version | License | For |
+|---|---|---|---|
+| libgit2 | 1.9.7 | GPL-2.0 with linking exception (bundled: xdiff LGPL-2.1+, SHA-1 DC MIT, llhttp MIT, PCRE BSD-3-Clause) | git sync |
+| qpdf | 12.4.2 | Apache-2.0 | iPad markup import/export |
+| libjpeg-turbo | 3.2.1 | IJG, BSD-3-Clause, zlib | qpdf |
+| protozero | 1.8.2 | BSD-2-Clause | PencilKit drawings |
+| GoogleTest | 1.15.2 | BSD-3-Clause | tests only |
+
+Apache-2.0 is compatible with GPL version 3 only, so the app as built (with qpdf) is distributed under GPL-3.0, which
+GPL-2.0-or-later allows - the same as the Windows app.

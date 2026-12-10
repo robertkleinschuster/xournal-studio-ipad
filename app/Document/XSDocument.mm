@@ -1,4 +1,5 @@
 #import "XSDocument+Internal.h"
+#include "XSPageRenderer.h"
 
 #include "xournal/base/Error.h"
 #include "xournal/base/Text.h"
@@ -32,23 +33,8 @@ static NSError *ErrorFrom(std::exception const &e) {
 
 static std::filesystem::path PathOf(NSURL *url) { return std::filesystem::path(url.fileSystemRepresentation); }
 
-// Decodes a picture element's data (PNG/JPEG through ImageIO; a <teximage>'s one-page PDF as a PDF document).
-static std::shared_ptr<xs::Picture> Decode(XmlElement const &e) {
-    auto data = XoppImage::GetData(e);
-    auto picture = std::make_shared<xs::Picture>();
-    if (data.empty()) return picture;
-    CFDataRef cf = CFDataCreate(nullptr, data.data(), static_cast<CFIndex>(data.size()));
-    if (XoppImage::IsPdf(data)) {
-        CGDataProviderRef provider = CGDataProviderCreateWithCFData(cf);
-        picture->pdf = CGPDFDocumentCreateWithProvider(provider);
-        CGDataProviderRelease(provider);
-    } else if (CGImageSourceRef source = CGImageSourceCreateWithData(cf, nullptr)) {
-        picture->image = CGImageSourceCreateImageAtIndex(source, 0, nullptr);
-        CFRelease(source);
-    }
-    CFRelease(cf);
-    return picture;
-}
+// Decodes a picture element's data (xs::DecodePicture: PNG/JPEG through ImageIO; a <teximage>'s one-page PDF).
+static std::shared_ptr<xs::Picture> Decode(XmlElement const &e) { return xs::DecodePicture(XoppImage::GetData(e)); }
 
 @implementation XSDocument {
     CGPDFDocumentRef _pdf;

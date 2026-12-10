@@ -2,6 +2,7 @@
 
 #import "XSDocument.h"
 #import "XSFolderPicker.h"
+#import "XSMarkupImport.h"
 #import "XSScanner.h"
 #import "XSToast.h"
 
@@ -36,6 +37,8 @@ static UTType *XoppType(void) {
         [UIAction actionWithTitle:@"PDF oder Notiz importieren…" image:[UIImage systemImageNamed:@"square.and.arrow.down"] identifier:nil handler:^(UIAction *a) {
             [weakSelf importFromFiles];
         }],
+        [UIAction actionWithTitle:@"PDF mit iPad-Anmerkungen importieren…" image:[UIImage systemImageNamed:@"pencil.tip.crop.circle.badge.arrow.forward"]
+                       identifier:nil handler:^(UIAction *a) { [weakSelf importMarkupFromFiles]; }],
         [self pictureNoteMenu],
         [self scanAction],
         [UIAction actionWithTitle:@"Ordner öffnen …" image:[UIImage systemImageNamed:@"externaldrive.badge.plus"] identifier:nil
@@ -189,7 +192,35 @@ static UTType *XoppType(void) {
     [self presentViewController:p animated:YES completion:nil];
 }
 
+// "PDF mit iPad-Anmerkungen importieren" (XSMarkupImport, docs/ipad-markup.md): the markup becomes the note's strokes,
+// texts and pictures, on the PDF without it.
+- (void)importMarkupFromFiles {
+    UIDocumentPickerViewController *p = [[UIDocumentPickerViewController alloc] initForOpeningContentTypes:@[UTTypePDF] asCopy:YES];
+    p.allowsMultipleSelection = NO;
+    p.delegate = self;
+    self.markupPicker = p;
+    [self presentViewController:p animated:YES completion:nil];
+}
+
+- (void)importMarkup:(NSURL *)source {
+    __weak XSLibraryViewController *weakSelf = self;
+    [XSToast show:[NSString stringWithFormat:@"„%@“ wird importiert …", source.URLByDeletingPathExtension.lastPathComponent]
+               in:self.view action:nil handler:nil];
+    [XSMarkupImport importPdf:source into:self.folder done:^(NSURL *note, NSString *summary, NSError *error) {
+        XSLibraryViewController *s = weakSelf;
+        if (!s) return;
+        if (!note) { [s showError:error]; return; }
+        [s reload];
+        [XSToast show:[NSString stringWithFormat:@"Importiert: %@", summary] in:s.view action:nil handler:nil];
+        [s openURL:note];
+    }];
+}
+
 - (void)documentPicker:(UIDocumentPickerViewController *)controller didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
+    if (controller == self.markupPicker) {
+        if (urls.firstObject) [self importMarkup:urls.firstObject];
+        return;
+    }
     NSNumber *dir = nil;
     if (urls.count == 1 && [urls.firstObject getResourceValue:&dir forKey:NSURLIsDirectoryKey error:nil] && dir.boolValue) {
         NSError *error = nil;

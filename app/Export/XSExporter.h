@@ -10,10 +10,15 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-typedef NS_ENUM(NSInteger, XSExportFormat) { XSExportPDF, XSExportNote };
+/// XSExportIpad: "Für iPad (bearbeitbares PDF)" - the Windows app's iPad export (core/import IpadExport, docs/ipad-markup.md):
+/// the pen strokes as Apple's ink annotations the iPad's markup edits, everything else as standard annotations.
+typedef NS_ENUM(NSInteger, XSExportFormat) { XSExportPDF, XSExportNote, XSExportIpad };
 
 @interface XSExporter : NSObject
 + (void)removeOldExports;
+/// What the iPad export would leave out (elements the iPad has no counterpart for), counted in the background; `done` on
+/// the main thread.
++ (void)ipadOmissionsOf:(NSURL *)note done:(void (^)(NSInteger omitted))done;
 /// Exports the note as saved (the editor saves before): a PDF of `pages` (0-based; nil: all) or the note with its
 /// files. Runs in the background; `done` on the main thread with the files (the PDF or the .xopp first) or an error.
 + (void)exportNote:(NSURL *)note format:(XSExportFormat)format pages:(nullable NSIndexSet *)pages
