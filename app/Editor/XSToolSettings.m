@@ -42,6 +42,7 @@ static UIColor *RGB(int v) {
     s->_shape = (XSShape)MAX(0, MIN(XSShapeEllipse, [d[@"shape"] integerValue]));
     s->_textFont = (XSTextFont)MAX(0, MIN(XSTextFontMono, [d[@"font"] integerValue]));
     s->_holdToStraighten = d[@"straighten"] ? [d[@"straighten"] boolValue] : YES;
+    s->_pressure = d[@"pressure"] ? (XSPressure)MAX(0, MIN(XSPressureStrong, [d[@"pressure"] integerValue])) : XSPressureLight;
     s->_recognizeShapes = [d[@"recognizeShapes"] boolValue];
     s->_snapEnds = d[@"snapEnds"] ? [d[@"snapEnds"] boolValue] : YES;
     s->_snapAxes = d[@"snapAxes"] ? [d[@"snapAxes"] boolValue] : YES;
@@ -60,6 +61,7 @@ static UIColor *RGB(int v) {
         _sizes[XSToolText] = 0;
         _previousTool = XSToolPen;
         _holdToStraighten = YES;
+        _pressure = XSPressureLight;
         _snapEnds = YES;
         _snapAxes = YES;
         _laserSeconds = 2;
@@ -77,7 +79,7 @@ static UIColor *RGB(int v) {
         @"colors": colors, @"sizes": sizes, @"tool": @(_tool), @"previous": @(_previousTool),
         @"wholeStrokes": @(_wholeStrokeEraser), @"squareEraser": @(_squareEraser), @"shape": @(_shape), @"font": @(_textFont), @"straighten": @(_holdToStraighten),
         @"recognizeShapes": @(_recognizeShapes), @"rectangleSelection": @(_rectangleSelection), @"laserSeconds": @(_laserSeconds),
-        @"snapEnds": @(_snapEnds), @"snapAxes": @(_snapAxes),
+        @"snapEnds": @(_snapEnds), @"snapAxes": @(_snapAxes), @"pressure": @(_pressure),
     } forKey:kDefaultsKey];
 }
 
@@ -93,6 +95,8 @@ static UIColor *RGB(int v) {
 - (void)setShape:(XSShape)v { _shape = v; [self save]; }
 - (void)setTextFont:(XSTextFont)v { _textFont = v; [self save]; }
 - (void)setHoldToStraighten:(BOOL)v { _holdToStraighten = v; [self save]; }
+- (void)setPressure:(XSPressure)v { _pressure = v; [self save]; }
+- (double)pressureSensitivity { return _pressure == XSPressureStrong ? 1 : _pressure == XSPressureLight ? 0.4 : 0; }
 - (void)setRecognizeShapes:(BOOL)v { _recognizeShapes = v; [self save]; }
 - (void)setSnapEnds:(BOOL)v { _snapEnds = v; [self save]; }
 - (void)setSnapAxes:(BOOL)v { _snapAxes = v; [self save]; }

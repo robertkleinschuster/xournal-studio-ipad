@@ -62,6 +62,7 @@ static const CGFloat kSnapPoints = 12;     // screen points a stroke's end reach
     look.ignorePressure = false;
     _canvas.look = look;
     _canvas.pencil = tool == XSToolPencil;
+    _canvas.pressureSensitivity = settings.pressureSensitivity;
     CGPoint e0, e1, center;
     CGFloat radius;
     if ([host rulerEdgeNear:[touch preciseLocationInView:page] inView:page a:&e0 b:&e1]) {

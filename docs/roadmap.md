@@ -201,6 +201,11 @@ drag and drop, Cmd-V) and Vision's quality on real handwriting on the iPad; OCR 
   depend on that width - the pages were laid out narrower and off-center, and each layout pass that changed the width
   re-laid them out and jumped to the page's top. **Done:** the width is the safe area's only (build 46+).
 
+- 2026-12-11 08:29, iPad (9th generation): "Stift Druck Sensitivität ist zu stark, das führt oft zu inkonsistenten
+  Strichstärken und Knubbeln am Anfang und Ende von Linien" - wanted: a gentler pressure curve, or a "Kugelschreiber"
+  without pressure, ideally a setting for the sensitivity. The screenshot: handwriting with strongly varying widths. **Done:** "Druck" in the pen's and pencil's options - Aus (wie
+  Kugelschreiber), Leicht (default), Stark - and smoothed pressure ([editor.md](editor.md); build 49+).
+
 ## Milestone 12: the code review of 2026-12-10
 
 A review of the whole app (git sync, iPad markup, editor, the Windows app's features). Fixed (build 43+):

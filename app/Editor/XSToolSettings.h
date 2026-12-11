@@ -12,6 +12,8 @@ typedef NS_ENUM(NSInteger, XSTool) { XSToolPen, XSToolHighlighter, XSToolEraser,
                                      XSToolLaser };
 /// The order of xournal::ShapeKind.
 typedef NS_ENUM(NSInteger, XSShape) { XSShapeLine, XSShapeArrow, XSShapeRectangle, XSShapeEllipse };
+/// Stift and Bleistift: how strongly the Pencil's pressure changes the width (core InkWidth::Sensitive).
+typedef NS_ENUM(NSInteger, XSPressure) { XSPressureOff, XSPressureLight, XSPressureStrong };
 /// Pango's generic families, as Xournal++ writes them.
 typedef NS_ENUM(NSInteger, XSTextFont) { XSTextFontSans, XSTextFontSerif, XSTextFontMono };
 
@@ -31,6 +33,10 @@ extern const NSInteger XSToolSizeSteps;   // sizes offered per tool (fine, mediu
 @property (nonatomic) XSShape shape;
 @property (nonatomic) XSTextFont textFont;
 @property (nonatomic) BOOL holdToStraighten;
+/// "Druck" (TestFlight feedback 2026-12-11): Aus (one even width, a ballpoint), Leicht (default), Stark (the full
+/// curve, as before build 49). The share of the pressure that reaches the width: 0, 0.4, 1.
+@property (nonatomic) XSPressure pressure;
+@property (nonatomic, readonly) double pressureSensitivity;
 /// Stift, Bleistift, Textmarker (core StrokeSnap; TestFlight feedback 2026-12-10): a stroke's ends go onto the strokes
 /// they end near ("Enden verbinden"), straight lines onto horizontal/vertical ("Waagrecht und senkrecht einrasten").
 /// Both on by default.

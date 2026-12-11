@@ -46,6 +46,18 @@ namespace xournal::tests
         }
     }
 
+    TEST(InkWidth, AGentleSettingKeepsAverageWritingAndNarrowsTheSwing)
+    {
+        EXPECT_DOUBLE_EQ(0.5, InkWidth::Sensitive(0.5, 0.4)); // average writing: the nominal width
+        EXPECT_DOUBLE_EQ(0.7, InkWidth::Sensitive(1.0, 0.4)); // the hardest press: much less than full pressure
+        EXPECT_DOUBLE_EQ(0.3, InkWidth::Sensitive(0.0, 0.4));
+        EXPECT_DOUBLE_EQ(0.9, InkWidth::Sensitive(0.9, 1.0)); // "Stark": the curve as before
+        // a spike when the Pencil lands moves the width only part of the way
+        double p = InkWidth::Smoothed(0.5, 1.0);
+        EXPECT_GT(p, 0.5);
+        EXPECT_LT(p, 0.7);
+    }
+
     TEST(InkWidth, AStrokeWithoutPressureIsAsWideAsAverageWriting)
     {
         // TestFlight feedback: straightened lines and shapes were 1.75 times as wide as the handwriting beside them.

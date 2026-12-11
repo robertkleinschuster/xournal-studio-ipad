@@ -28,6 +28,9 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic) xournal::InkLook look;
 /// The pencil: tilt widens the segments (set before -begin:).
 @property (nonatomic) BOOL pencil;
+/// How much of the Pencil's pressure reaches the width (XSToolSettings pressureSensitivity; 0: none - one even width).
+/// Set before -begin:.
+@property (nonatomic) double pressureSensitivity;
 /// Where a sample really goes (this view's points): the ruler's edge (set before -begin:; nil: where the Pencil is).
 @property (nonatomic, copy, nullable) CGPoint (^constrain)(CGPoint point);
 /// A straightened line's ends as they snap (page units; core StrokeSnap): called with the line's start and the Pencil's

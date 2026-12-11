@@ -8,7 +8,7 @@ and zoom - or write, see [Input](#input-pencil-fingers-palm-rejection). When the
 
 | Tool | What it does | Options (tap again) | Written as |
 |---|---|---|---|
-| Stift | ink with pressure (Pencil 1st gen) or constant width (USB-C) | "Halten macht Linien, Pfeile und Formen", "Formen erkennen" | `<stroke tool="pen">`, per-segment widths with pressure |
+| Stift | ink with pressure (Pencil 1st gen) or constant width (USB-C) | "Halten macht Linien, Pfeile und Formen", "Druck", "Formen erkennen" | `<stroke tool="pen">`, per-segment widths with pressure |
 | Bleistift | graphite colors; tilted, it shades wider (see below) | "Halten macht Linien, Pfeile und Formen" | `<stroke tool="pen">`, per-segment widths carrying pressure and tilt |
 | Textmarker | one width, translucent | "Halten macht Linien, Pfeile und Formen" | `<stroke tool="highlighter">` with alpha 0x7f |
 | Radierer | exact: cuts strokes at its circle; or whole strokes | "Genau (an der Kontur)" / "Ganze Striche" | pieces of the stroke (see below) |
@@ -20,6 +20,13 @@ and zoom - or write, see [Input](#input-pencil-fingers-palm-rejection). When the
 `f / (f + 1)` (`InkWidth::PressureOfForce`, tested): average writing is half pressure, the pen's nominal size, as with
 Windows ink - harder writing gets wider and saturates softly (4.17 -> 0.81), light writing thinner but never vanishing.
 Until 2026-12-10 it was force / maximum force: average writing was a quarter pressure, strokes a third of their width.
+
+**Druck** (Stift and Bleistift options; TestFlight feedback 2026-12-11 "Stift Druck Sensitivität ist zu stark … Knubbel
+am Anfang und Ende"): **Leicht** (the default) lets 40 % of the pressure's deviation from average writing reach the
+width (`InkWidth::Sensitive`, tested) - average writing keeps the nominal width, the hardest press gets 0.7 instead of
+1; **Stark** is the full curve as before; **Aus (wie Kugelschreiber)** writes one even width (`EvenWidth`). Each
+sample's pressure also moves only 30 % of the way to the Pencil's (`InkWidth::Smoothed`), so a force spike when the
+Pencil lands, presses to stop or lifts no longer leaves a blob or a notch.
 
 Everything is undoable (one step per stroke, eraser drag, move, paste, text) and autosaved; the keyboard's
 Cmd+Z / Shift+Cmd+Z, Cmd+C / X / V and Delete work too. Undo steps name their page by its stable identity (as the page

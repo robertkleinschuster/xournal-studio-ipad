@@ -57,6 +57,16 @@ namespace xournal
         /// being cut at a maximum. Linear force / maximum made average writing a quarter pressure: strokes a third of
         /// their width, light ones vanishing.
         constexpr double PressureOfForce(double force) { return force <= 0 ? 0 : force / (force + 1); }
+
+        /// The pen's "Druck" setting (TestFlight feedback 2026-12-11: "Stift Druck Sensitivität ist zu stark …
+        /// inkonsistente Strichstärken und Knubbel am Anfang und Ende"): how much of the pressure's deviation from
+        /// average writing reaches the width - 1 the full curve ("Stark"), 0.4 a gentle one ("Leicht"); average
+        /// writing stays the nominal width either way. "Aus" writes without pressure (EvenWidth: a ballpoint).
+        constexpr double Sensitive(double pressure, double sensitivity) { return 0.5 + (pressure - 0.5) * sensitivity; }
+        /// Successive samples' pressure is smoothed (each moves this share of the way to the Pencil's): a force spike
+        /// when the Pencil lands, presses to stop or lifts no longer makes a blob or a notch.
+        constexpr double PressureSmoothing = 0.3;
+        constexpr double Smoothed(double previous, double pressure) { return previous + (pressure - previous) * PressureSmoothing; }
     }
 
     /// A page's strokes in the ink layer while the page has a view (implemented by the app over InkPages).

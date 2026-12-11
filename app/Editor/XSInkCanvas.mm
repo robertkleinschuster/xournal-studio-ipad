@@ -45,8 +45,10 @@ namespace {
     CGPoint p = [t preciseLocationInView:self];
     if (_constrain) p = _constrain(p);
     float pressure = _pressure ? _lastPressure : 0.5f;
-    if (!_look.highlighter && t.type == UITouchTypePencil && t.maximumPossibleForce > 0 && t.force > 0) { // a highlighter has one width, as Xournal++'s
-        pressure = (float)InkWidth::PressureOfForce(t.force);
+    // a highlighter has one width, as Xournal++'s; "Druck: Aus" too (a ballpoint)
+    if (!_look.highlighter && _pressureSensitivity > 0 && t.type == UITouchTypePencil && t.maximumPossibleForce > 0 && t.force > 0) {
+        double sensed = InkWidth::Sensitive(InkWidth::PressureOfForce(t.force), _pressureSensitivity);
+        pressure = (float)(_pressure ? InkWidth::Smoothed(_lastPressure, sensed) : sensed);   // no blob from a spike
         if (!_pressure) {   // the samples before the first with force get its pressure: no thick or thin start
             for (auto &s : _samples) s.pressure = pressure;
         }

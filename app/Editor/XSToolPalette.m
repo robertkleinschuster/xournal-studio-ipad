@@ -353,6 +353,14 @@ static NSString *const kSizeNames[] = {@"Fein", @"Mittel", @"Dick"};
             [items addObject:[self option:@"Enden verbinden" symbol:@"link" on:s.snapEnds handler:^{ s.snapEnds = !s.snapEnds; }]];
             [items addObject:[self option:@"Waagrecht und senkrecht einrasten" symbol:@"arrow.up.and.down.and.arrow.left.and.right"
                                        on:s.snapAxes handler:^{ s.snapAxes = !s.snapAxes; }]];
+            if (tool != XSToolHighlighter) {   // TestFlight feedback 2026-12-11: the pressure too strong
+                NSArray *names = @[@"Aus (wie Kugelschreiber)", @"Leicht", @"Stark"];
+                NSMutableArray *levels = [NSMutableArray new];
+                for (NSInteger k = XSPressureOff; k <= XSPressureStrong; k++) {
+                    [levels addObject:[self option:names[(NSUInteger)k] symbol:nil on:s.pressure == k handler:^{ s.pressure = (XSPressure)k; }]];
+                }
+                [items addObject:[UIMenu menuWithTitle:@"Druck" image:[UIImage systemImageNamed:@"hand.point.up"] identifier:nil options:0 children:levels]];
+            }
             if (tool == XSToolPen) {   // Xournal++'s shape recognizer, a pen option there too
                 [items addObject:[self option:@"Formen erkennen" symbol:@"square.on.circle" on:s.recognizeShapes handler:^{
                     s.recognizeShapes = !s.recognizeShapes;
