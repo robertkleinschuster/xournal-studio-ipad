@@ -36,8 +36,22 @@ writes.
 A finger held on a word of the PDF (0.45 s) selects it; moving the finger without lifting extends the selection in
 reading order (PDFKit's `selectionFromPoint:toPoint:`); while selecting, the page does not scroll. Lifted: the edit
 menu with **Kopieren** (plain text to the clipboard) and **Ganze Seite** (the page's whole text). A tap anywhere ends
-the selection. The selection is one page, read-only, and never part of the note. As on Windows, only where no finger
-writes.
+the selection without drawing, erasing or placing text. The selection is one page, read-only, and never part of the
+note. Long press works in every tool, including Auswählen, with finger drawing both on and off, and in the compact
+viewer and light editor. An unfinished finger action is abandoned when the hold recognizes (erased strokes restored,
+no undo step); the selected tool and finger drawing preference stay unchanged. A hold away from PDF text keeps the
+tool's normal behavior. While the Pencil writes, holds are ignored for palm rejection; putting the Pencil down ends
+the finger's selection gesture and clears its selection before writing.
+
+Regression checks on the iPad (also in compact width):
+
+- In each tool (Stift, Bleistift, Textmarker, Radierer, Auswählen in both modes, Formen, Text, Laserpointer), hold a
+  PDF word for 0.45 s, drag over several lines, lift and copy. Repeat with finger drawing on and off. The tool stays
+  selected; no dot, shape, text box, erased ink or undo step remains from the hold.
+- With text selected, tap elsewhere: selection disappears without a tool action. Write with the Pencil: selection
+  clears and the Pencil writes immediately. Put a finger down while the Pencil is writing: no PDF selection starts.
+- Drag promptly to draw/select or scroll as before; pinch to zoom, then hold a word again. Hold blank paper or a
+  scanned PDF without a text layer: no text selection. Check copy and Ganze Seite on a rotated, zoomed PDF page.
 
 ## Scanned PDFs in the search
 

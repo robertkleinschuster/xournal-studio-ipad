@@ -1,7 +1,7 @@
 // The editor and the note's background PDF (docs/pdf.md): the outline ("Inhaltsverzeichnis" in the bar), links (a
 // finger tap: a page of the PDF is scrolled to, a web address opens in the app's browser sheet) and its text (a finger
-// held on a word selects it, moving extends the selection; "Kopieren", "Ganze Seite"). Only fingers that do not write:
-// the Pencil always writes.
+// held on a word selects it in every tool, moving extends the selection; "Kopieren", "Ganze Seite").
+// The Pencil always writes.
 #import "XSEditorViewController+Private.h"
 
 #import "XSDocument.h"
@@ -108,7 +108,9 @@
 #pragma mark - Text
 
 - (BOOL)pdfHoldShouldBeginAt:(CGPoint)contentPoint {
-    if ([self fingerWrites]) return NO;
+    // A resting hand while the Pencil writes must never start a selection. A writing finger, however,
+    // can turn into a text selection: the recognizer cancels that tool's unfinished action.
+    if (_writingTouch && _writingTouch.type == UITouchTypePencil) return NO;
     XSPageView *view;
     NSInteger pdfPage;
     CGPoint p;
@@ -143,6 +145,7 @@
     switch (g.state) {
         case UIGestureRecognizerStateBegan: {
             if (![self pdfPageAt:at view:&view pdfPage:&pdfPage point:&p]) return;
+            [self abandonWriting:nil];
             [_pdfMenu dismissMenu];
             _scroll.panGestureRecognizer.enabled = NO;   // the finger now selects; it scrolls again when lifted
             _pdfAnchor = p;

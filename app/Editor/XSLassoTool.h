@@ -14,6 +14,8 @@ extern NSString *const XSClipPasteboardType;
 
 @interface XSLassoTool : NSObject <XSEditorTool>
 @property (nonatomic, readonly) BOOL hasSelection;
+/// Selection hit test before the ordinary page hit test: handles can extend beyond the page.
+- (nullable XSPageView *)selectionPageAtOverlayPoint:(CGPoint)point;
 - (void)perform:(XSSelectionCommand)command;
 /// The selection's strokes in this color (one undo step); nothing without a selection.
 - (void)recolor:(UIColor *)color;

@@ -44,6 +44,27 @@ namespace xournal::tests
         EXPECT_NEAR(4.0 / 108, tiny.m11, 1e-12);
     }
 
+    TEST(ToolGeometry, PageWidePictureShrinksFromEveryCornerAtAnyZoom)
+    {
+        for (double unitsPerPoint : { 0.25, 1.0, 2.5 })
+        {
+            SelectionFrame frame{ { 0, 30, 600, 350 }, 6 * unitsPerPoint, 14 * unitsPerPoint };
+            for (Handle h : { Handle::TopLeft, Handle::TopRight, Handle::BottomRight, Handle::BottomLeft })
+            {
+                Rect r = frame.HandleRect(h), f = frame.Frame();
+                Point from{ r.x + r.width / 2, r.y + r.height / 2 };
+                EXPECT_TRUE(from.x < 0 || from.x > 600); // outside the page, as in the feedback
+                EXPECT_EQ(h, frame.At(from));
+                Point anchor{ from.x < 0 ? f.Right() : f.x, from.y < 30 ? f.Bottom() : f.y };
+                Point to{ (from.x + anchor.x) / 2, (from.y + anchor.y) / 2 };
+                Matrix m = frame.Drag(frame.At(from), from, to);
+                EXPECT_DOUBLE_EQ(0.5, m.m11);
+                EXPECT_DOUBLE_EQ(0.5, m.m22);
+                EXPECT_EQ(anchor, m.Apply(anchor));
+            }
+        }
+    }
+
     TEST(ToolGeometry, ShapesAreXournalStrokes)
     {
         EXPECT_EQ((std::vector<Point>{ { 0, 0 }, { 10, 5 } }), ShapeOutline(ShapeKind::Line, { 0, 0 }, { 10, 5 }, 1));

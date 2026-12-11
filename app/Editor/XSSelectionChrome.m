@@ -114,10 +114,11 @@
     _bar.frame = CGRectMake(x, y, size.width, size.height);
 }
 
-// Only the bar takes touches.
+// Keep the bar interactive; route the frame even where no page lies below it.
 - (UIView *)hitTest:(CGPoint)point withEvent:(UIEvent *)event {
     UIView *hit = [super hitTest:point withEvent:event];
-    return hit == self ? nil : hit;
+    if (hit != self) return hit;
+    return self.touchTarget ? self.touchTarget(point) : nil;
 }
 
 @end

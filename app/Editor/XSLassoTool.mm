@@ -76,6 +76,13 @@ using xournal::Matrix;
     return {_bounds, XSSelectionChrome.margin * k, XSSelectionChrome.handleSize * k};
 }
 
+// The selection's page takes precedence even when its frame overlaps a gap or another page.
+- (XSPageView *)selectionPageAtOverlayPoint:(CGPoint)point {
+    if (!self.hasSelection || [self index] == NSNotFound) return nil;
+    CGPoint p = [_host.overlayView convertPoint:point toView:_page];
+    return [self frame].At({p.x / _page.unit, p.y / _page.unit}) != xournal::Handle::None ? _page : nil;
+}
+
 #pragma mark - Pencil
 
 - (void)pencilBegan:(UITouch *)touch event:(UIEvent *)event onPage:(XSPageView *)page {
@@ -276,6 +283,13 @@ using xournal::Matrix;
         _chrome = [[XSSelectionChrome alloc] initWithFrame:host.overlayView.bounds];
         _chrome.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
         __weak XSLassoTool *weakSelf = self;
+        _chrome.touchTarget = ^UIView *(CGPoint point) {
+            XSLassoTool *s = weakSelf;
+            if (!s) return nil;
+            // Chrome and the overlay have the same bounds; convert explicitly to keep the hit test in one place.
+            CGPoint overlayPoint = [s->_chrome convertPoint:point toView:s->_host.overlayView];
+            return [s selectionPageAtOverlayPoint:overlayPoint].superview;
+        };
         _chrome.command = ^(XSSelectionCommand c) { [weakSelf perform:c]; };
         _chrome.colors = [host.settings colorsFor:XSToolPen];
         _chrome.colorNames = [host.settings colorNamesFor:XSToolPen];

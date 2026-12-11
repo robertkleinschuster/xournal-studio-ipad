@@ -69,6 +69,10 @@
 - (void)touchBegan:(UITouch *)touch event:(UIEvent *)event {
     BOOL isPencil = touch.type == UITouchTypePencil;
     if (isPencil) {
+        // The Pencil takes over from a held finger; end its gesture before holding scrolling for writing.
+        _pdfHold.enabled = NO;
+        _pdfHold.enabled = YES;
+        [self clearPdfSelection];
         if (!XSInputPolicy.shared.pencilSeen) {   // the first Pencil on this device: fingers scroll from now on (automatic)
             [XSInputPolicy.shared notePencil];
             [self applyInputPolicy];
@@ -76,6 +80,7 @@
         }
         if (_writingTouch.type == UITouchTypeDirect) [self abandonWriting:event];   // the finger was the palm
     } else {
+        if ([self hasPdfSelection]) return;   // a finger tap dismisses text selection without writing
         if (touch.type != UITouchTypeDirect || ![self fingerWrites]) return;
         if ([self fingersDownIn:event] > 1) {   // two fingers: scrolling, zooming or a tap - not writing
             if (_writingTouch.type == UITouchTypeDirect) [self abandonWriting:event];
@@ -84,7 +89,9 @@
     }
     if (_writingTouch) return;
     id<XSEditorTool> tool = self.tool;
-    XSPageView *page = [self pageAtContentPoint:[touch locationInView:_content]];
+    // A selection's frame can extend into the margin (a page-wide picture's corners, for example).
+    XSPageView *page = [[self lasso] selectionPageAtOverlayPoint:[touch locationInView:_overlay]];
+    if (!page) page = [self pageAtContentPoint:[touch locationInView:_content]];
     if (!tool || !page) return;
     _writingTouch = touch;
     [_hover hide];
@@ -143,6 +150,7 @@
         return self.tool.activePage < 0;   // the measurements: not while a stroke is being written
     }
     if (g == _pdfHold) return [self pdfHoldShouldBeginAt:[g locationInView:_content]];   // PDF text (+Pdf)
+    if ([self hasPdfSelection]) return YES;
     // single finger taps: the text tool, a PDF link, dropping the PDF text selection - when fingers write, the
     // finger's own touch writes (and places the text)
     if ([self fingerWrites]) return NO;

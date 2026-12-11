@@ -48,6 +48,11 @@ finger the pencil draws its plain width. A reopened pencil stroke is a pen strok
 
 ## Input: Pencil, fingers, palm rejection
 
+A long finger press on a PDF word selects text in every tool, independently of **Mit dem Finger zeichnen**;
+dragging extends it and lifting offers **Kopieren** / **Ganze Seite**. The unfinished finger action is taken back,
+the tool stays selected. A tap dismisses the selection without writing. See [PDF text selection](pdf.md#selecting-and-copying-text)
+for the gesture and device regression checks.
+
 `XSInputPolicy` decides by rules, never from a touch's size:
 
 - **"Mit dem Finger zeichnen"** (the palette's hand button, regular width): the user's choice, remembered. Until it is
@@ -98,13 +103,18 @@ into its corners; "Ganze Striche" with it removes the strokes the square touches
 
 With **Auswählen** (lasso or rectangle), one finger selects, moves and scales even when **Mit dem Finger zeichnen**
 is off; two fingers scroll and zoom. A finger starting on a picture grabs and moves it in the same drag; a tap
-leaves it selected. Existing selections keep their corner handles for scaling. Pencil selection works as before.
+leaves it selected. Existing selections keep their corner handles for scaling. The handles also work outside the white page
+(for example with a page-wide picture): drag a corner inward to shrink proportionally. Pencil selection works as before.
 Switching back to a drawing tool restores the finger drawing preference. A second finger or a Pencil arriving
 cancels the finger's uncommitted move; a completed move is one undo step.
 
 Device regression checks (TestFlight 2026-12-11, "Bild kann nicht verschoben werden"):
 - After writing with the Pencil, leave finger drawing off, choose Auswählen and drag an inserted picture with one finger.
 - Tap a picture, move it again, resize by a corner, undo/redo and reopen the saved note.
+- With a page-wide picture, drag each corner inward from outside the white page, with finger and Pencil, at page
+  width and zoomed out. Check proportional shrink, undo/redo, save/reopen, and a corner overlapping a page gap or
+  neighbouring page. Touches away from the selection still reach their ordinary page. These UIKit routing checks
+  require a device; core tests cover the geometry and saved picture edits.
 - During a finger drag add a second finger to zoom: the preview resets without moving the picture or adding undo.
 - Switch between Auswählen and Stift: one finger selects with the former and scrolls with the latter; check both selection modes.
 

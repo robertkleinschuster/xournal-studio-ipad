@@ -110,6 +110,8 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)touchBegan:(UITouch *)touch event:(UIEvent *)event;
 - (void)touchMoved:(UITouch *)touch event:(UIEvent *)event;
 - (void)touchEnded:(UITouch *)touch event:(UIEvent *)event cancelled:(BOOL)cancelled;
+/// Takes back an unfinished tool action when a finger becomes a gesture.
+- (void)abandonWriting:(nullable UIEvent *)event;
 /// Forgets the touch in progress (the tool was finished under it).
 - (void)resetPencil;
 /// Fingers scroll or write after the rule changed (XSInputPolicy, the mode).
@@ -140,7 +142,7 @@ NS_ASSUME_NONNULL_BEGIN
 /// The PDF link under a point of the content (nil: none) and following it.
 - (nullable XSPdfLink *)pdfLinkAt:(CGPoint)contentPoint;
 - (void)followPdfLink:(XSPdfLink *)link;
-/// Whether a finger held here starts selecting PDF text (a word is under it, fingers do not write).
+/// Whether a finger held here starts selecting PDF text (a word is under it, no Pencil is writing).
 - (BOOL)pdfHoldShouldBeginAt:(CGPoint)contentPoint;
 - (BOOL)hasPdfSelection;
 - (void)clearPdfSelection;

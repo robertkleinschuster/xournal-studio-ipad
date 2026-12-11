@@ -149,6 +149,18 @@ drag and drop, Cmd-V) and Vision's quality on real handwriting on the iPad; OCR 
 
 ## Queue: feedback (TestFlight and the portal; acted on by the dev-portal's feedback agent - its docs/feedback-agent.md - in order, crashes first)
 
+- 2026-12-11 17:47 UTC, iPad (iPad15,7, iPadOS 27.2.1): "Markieren mit Finger durch langes drücken egal in welchem Modus man sich befindet".
+  The screenshot shows a lecture PDF with the pen active. **Done:** long finger press selects PDF text in every tool,
+  including Auswählen and finger drawing; unfinished finger edits are taken back. A tap dismisses the selection
+  without editing; the Pencil clears it and writes immediately, with palm rejection retained. Tool and finger
+  preferences stay unchanged; device regression checks documented ([pdf.md](pdf.md#selecting-and-copying-text)).
+
+- 2026-12-11 15:01 UTC, iPad (iPad15,7, iPadOS 27.2.1): "Bild kann nicht kleiner gemacht werden".
+  The screenshot shows a page-wide picture with corner handles outside the page. **Done:** selection frame touches
+  reach the editor even outside the page, and the selection's page wins the hit test before ordinary pages.
+  All four corners shrink proportionally with finger or Pencil; core regression tests cover corners at different
+  zooms, picture shrink/save/reopen and undo/redo; device checks documented ([editor.md](editor.md#lasso-selection)).
+
 - 2026-12-11 14:59 UTC, iPad (iPad15,7, iPadOS 27.2.1): "Bild kann nicht verschoben werden. Am besten wär mit dem Finger verschiebbar".
   The screenshot shows Auswählen active. **Done:** finger selection works independently of finger drawing;
   a picture can be grabbed and moved directly, the selection's corners resize it. Two fingers scroll/zoom and cancel

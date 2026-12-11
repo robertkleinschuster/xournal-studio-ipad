@@ -191,6 +191,32 @@ namespace xournal::tests
         ExpectSame(moved, e.Snapshot());
     }
 
+    TEST(PageEditor, ShrinkPageWidePictureAndUndoRedo)
+    {
+        Editing e(R"(<page width="200" height="200"><background type="solid" color="#ffffffff" style="plain"/>
+<layer><image left="0" top="30" right="200" bottom="150">AAAA</image></layer></page>)");
+        auto editor = e.Editor();
+        auto original = e.Snapshot();
+        auto image = editor.SelectAt({ 100, 100 }, 6, Measure);
+        ASSERT_EQ(1u, image.items.size());
+        auto before = editor.Capture(image);
+        SelectionFrame frame{ editor.BoundsOf(image, Measure), 6, 14 };
+        Point from{ 206, 156 };
+        ASSERT_EQ(Handle::BottomRight, frame.At(from));
+        editor.Transform(image, frame.Drag(frame.At(from), from, { 100, 90 }));
+        EXPECT_EQ((Rect{ -3, 27, 100, 60 }), XoppImage::GetBounds(*image.items[0]));
+        EXPECT_EQ(L"AAAA", image.items[0]->Value());
+        auto shrunk = e.Snapshot();
+        auto redo = editor.Restore(before);
+        ExpectSame(original, e.Snapshot());
+        editor.Restore(redo);
+        ExpectSame(shrunk, e.Snapshot());
+        // The serialized picture keeps its new dimensions when reopened.
+        auto bytes = io::SerializeXml(*shrunk);
+        Editing reopened(std::string_view(reinterpret_cast<char const*>(bytes.data()), bytes.size()));
+        ExpectSame(shrunk, reopened.Snapshot());
+    }
+
     TEST(PageEditor, DeleteAndUndoPutEverythingBackInPlace)
     {
         Editing e;

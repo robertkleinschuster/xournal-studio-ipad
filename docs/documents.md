@@ -81,7 +81,7 @@ it is exported.
   to it.
 
 Pictures can be moved directly with one finger while **Auswählen** is active, even with finger drawing off;
-two fingers scroll and zoom. Tap a picture to show its selection frame and resize with its corners
+two fingers scroll and zoom. Tap a picture to show its selection frame and resize with its corners, including corners outside the white page
 ([editor.md](editor.md#lasso-selection)).
 
 ## In the open note ("In Notiz suchen", `app/Search/XSNoteSearch`)
