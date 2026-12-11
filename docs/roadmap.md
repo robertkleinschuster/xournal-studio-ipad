@@ -149,6 +149,12 @@ drag and drop, Cmd-V) and Vision's quality on real handwriting on the iPad; OCR 
 
 ## Queue: feedback (TestFlight and the portal; acted on by the dev-portal's feedback agent - its docs/feedback-agent.md - in order, crashes first)
 
+- 2026-12-11 10:02 UTC, iPad (iPad15,7, iPadOS 27.2.1, build 50): "Beim Seite löschen abgestürzt".
+  The crash log shows a C++ exception during a synchronous scroll callback from the relayout's zoom reset:
+  the old page frames/views still referred to the document before deletion. **Done:** invalidate frames on page
+  changes, remove old views before resetting zoom, and expose the new frames only after relayout is complete;
+  deletion/undo/redo snapshot tests and device regression checks added ([documents.md](documents.md)).
+
 - 2026-12-10, iPad (iPadOS 27.2.1): "Gezeichnete Linien automatisch verbinden und Snapping auf horizontal/vertikal,
   alles ein- und ausschaltbar" - the screenshot: axes drawn with the straightened line, the corner and the arrow heads
   not quite meeting. Wanted: a stroke's ends snap to nearby stroke ends (and lines to their corner), straight lines snap

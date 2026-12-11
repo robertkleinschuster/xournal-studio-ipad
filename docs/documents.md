@@ -21,12 +21,21 @@ other apps, never required. All of it runs on the device.
   order is written from the order at save time (only the first PDF page names the file, a picture "clone" names an
   earlier page), so a reordered note is written as upstream writes one. In the app each page has a slot (ink layer,
   render list, identity, revision); undo steps name pages by identity, so stroke undo survives page moves.
+  The editor invalidates its frames as soon as the page order changes, removes old page views before resetting zoom,
+  and publishes the new frames only after the content size and zoom are restored. UIKit's synchronous scroll
+  callbacks therefore cannot render a deleted page through an old index during relayout.
 - **Thumbnails** (`XSPageThumbnails`): rendered only for cells in sight, one at a time at utility priority with the
   editor's renderer, in a cache with a hard budget of 16 MB of pixels (`core/base/LruCache`, tested), keyed by page
   identity + revision; a request whose cell left the screen is dropped; a page being written on is re-rendered once
   the writing pauses (1 s), not per stroke; memory warnings empty the cache.
 - **Full screen:** hides the navigation bar, the status bar, the home indicator and the page label; the palette
   stays (it is for writing). A "Vollbild beenden" button stays in the top corner.
+
+Page-deletion regression checks: core tests cover deleting the first, middle and final page and restoring their
+contents exactly through undo/redo. On an iPad, repeat these with the navigator open at page width, zoomed in and
+zoomed out (several pages visible), including deleting page 2 of a two-page note. Check "Widerrufen", undo/redo,
+inserting and dragging pages, then rotating or resizing the window: the page shown, its highlight and thumbnails
+must agree, with the zoom preserved. These UIKit callback checks require a device; the Mac core tests do not run UIKit.
 
 ## Export (`app/Export`)
 

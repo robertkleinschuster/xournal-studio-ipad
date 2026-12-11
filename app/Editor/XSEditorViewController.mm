@@ -375,6 +375,12 @@ static NSHashTable<XSEditorViewController *> *OpenEditors(void) {
 
 // Pages fit the width (the widest page; a margin for the palette in regular width), stacked with gaps.
 - (void)layoutPages:(CGFloat)width {
+    [self finishTool];   // tools hold page views
+    // Zoom and content-size setters call the scroll delegate synchronously. Until the new layout is complete,
+    // no callback may use the old frames or views: a deleted page's index may no longer exist in the document.
+    _frames = nil;
+    for (XSPageView *v in _pageViews.allValues) [v removeFromSuperview];
+    [_pageViews removeAllObjects];
     CGFloat maxWidth = 1;
     for (NSInteger i = 0; i < _document.pageCount; i++) maxWidth = MAX(maxWidth, [_document sizeOfPage:i].width);
     CGFloat side = [self regular] ? 82 : 8;   // room for the palette at the side (never changes with editing: no jumps)
@@ -389,14 +395,11 @@ static NSHashTable<XSEditorViewController *> *OpenEditors(void) {
         [frames addObject:[NSValue valueWithCGRect:f]];
         y += f.size.height + kGap;
     }
-    _frames = frames;
-    [self finishTool];   // tools hold page views
-    for (XSPageView *v in _pageViews.allValues) [v removeFromSuperview];
-    [_pageViews removeAllObjects];
     _content.frame = CGRectMake(0, 0, width, y + 40);
     _scroll.contentSize = _content.frame.size;
     _scroll.zoomScale = zoom;
     [self centerContent];
+    _frames = frames;
     [self updateVisiblePages];
 }
 
@@ -492,6 +495,7 @@ static NSHashTable<XSEditorViewController *> *OpenEditors(void) {
 
 // Pages were inserted, removed or moved (navigator, undo): laid out again, the page concerned in sight.
 - (void)pagesChanged:(NSNotification *)n {
+    _frames = nil;   // the document's order already changed; callbacks must wait for relayout
     [self finishTool];
     if (_pdfLoaded && !_pdfSelection) {   // pages of another PDF may have been appended to the background PDF (+Pdf)
         _pdfLoaded = NO;

@@ -88,6 +88,28 @@ namespace xournal::tests
         EXPECT_EQ(1u, doc->Pages().size());
     }
 
+    TEST(PageEdits, DeletingFirstMiddleOrFinalPageCanBeUndoneAndRedoneLosslessly)
+    {
+        for (int index = 0; index < 3; ++index)
+        {
+            SCOPED_TRACE(index);
+            auto doc = Load(Mixed);
+            auto original = TakeSnapshot(*doc, "/tmp/n.xopp");
+            auto pages = doc->Pages();
+            auto removed = PageEdits::Remove(*doc, index);
+            ASSERT_EQ(2u, doc->Pages().size());
+            EXPECT_EQ(pages[index], removed);
+            for (size_t i = 0; i < doc->Pages().size(); ++i)
+                EXPECT_EQ(pages[i < (size_t)index ? i : i + 1], doc->Pages()[i]);
+            auto deleted = TakeSnapshot(*doc, "/tmp/n.xopp");
+
+            PageEdits::Insert(*doc, index, removed); // undo
+            EXPECT_TRUE(original->DeepEquals(*TakeSnapshot(*doc, "/tmp/n.xopp")));
+            PageEdits::Remove(*doc, index); // redo
+            EXPECT_TRUE(deleted->DeepEquals(*TakeSnapshot(*doc, "/tmp/n.xopp")));
+        }
+    }
+
     TEST(PageEdits, AfterAMoveTheFirstPdfPageInTheNewOrderNamesTheFile)
     {
         TempFolder temp;
