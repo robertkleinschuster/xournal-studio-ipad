@@ -62,6 +62,7 @@ static CGContextRef TileContext(CGFloat pixelsPerUnit, CGPoint origin) {
         _pageID = [document idOfPage:page];
         _unit = unit;
         _tiles = [NSMutableDictionary new];
+        self.multipleTouchEnabled = YES;   // forward a second finger to the editor's cancellation rule
         self.backgroundColor = UIColor.whiteColor;
         self.layer.shadowColor = UIColor.blackColor.CGColor;
         self.layer.shadowOpacity = 0.12;

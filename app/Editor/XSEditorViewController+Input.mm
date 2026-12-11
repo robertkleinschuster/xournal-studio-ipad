@@ -1,7 +1,7 @@
 // The editor's input:
 //
 //  - Writing: the Apple Pencil always writes with the current tool (one touch at a time); a finger writes when
-//    fingers write (XSInputPolicy; always while editing in compact width) - then two fingers scroll and zoom.
+//    fingers write (XSInputPolicy; always with the lasso or while editing in compact width) - then two fingers scroll and zoom.
 //  - Palm rejection, by rules: while the Pencil writes the scroll view's gestures are off (a resting palm neither
 //    scrolls nor zooms); when the Pencil touches while a finger writes, that finger was the palm - its stroke is taken
 //    back (XSEditorTool -abandon); a second finger takes a writing finger's stroke back (it is a scroll, zoom or tap);

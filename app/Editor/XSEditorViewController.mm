@@ -104,6 +104,7 @@ static NSHashTable<XSEditorViewController *> *OpenEditors(void) {
     _scroll.pinchGestureRecognizer.allowedTouchTypes = @[@(UITouchTypeDirect)];
     [self.view addSubview:_scroll];
     _content = [XSDocumentView new];
+    _content.multipleTouchEnabled = YES;   // deliver the second finger so an unfinished selection drag is cancelled
     _content.editor = self;
     [_scroll addSubview:_content];
     _overlay = [[XSOverlayView alloc] initWithFrame:self.view.bounds];
@@ -248,6 +249,7 @@ static NSHashTable<XSEditorViewController *> *OpenEditors(void) {
 - (void)selectTool:(XSTool)tool {
     if (tool != _settings.tool) [self finishTool];
     _settings.tool = tool;
+    [self applyInputPolicy];
     [_palette refresh];
     [_compactPalette refresh];
 }

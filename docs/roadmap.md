@@ -149,6 +149,12 @@ drag and drop, Cmd-V) and Vision's quality on real handwriting on the iPad; OCR 
 
 ## Queue: feedback (TestFlight and the portal; acted on by the dev-portal's feedback agent - its docs/feedback-agent.md - in order, crashes first)
 
+- 2026-12-11 14:59 UTC, iPad (iPad15,7, iPadOS 27.2.1): "Bild kann nicht verschoben werden. Am besten wär mit dem Finger verschiebbar".
+  The screenshot shows Auswählen active. **Done:** finger selection works independently of finger drawing;
+  a picture can be grabbed and moved directly, the selection's corners resize it. Two fingers scroll/zoom and cancel
+  an unfinished finger move. Drawing tools retain the user's finger preference; picture move/undo/redo regression
+  test and device checks added ([editor.md](editor.md#lasso-selection)).
+
 - 2026-12-11 10:02 UTC, iPad (iPad15,7, iPadOS 27.2.1, build 50): "Beim Seite löschen abgestürzt".
   The crash log shows a C++ exception during a synchronous scroll callback from the relayout's zoom reset:
   the old page frames/views still referred to the document before deletion. **Done:** invalidate frames on page

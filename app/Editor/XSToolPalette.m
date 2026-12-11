@@ -9,7 +9,7 @@ static NSArray<NSString *> *ToolInfo(XSTool tool) {
         case XSToolPencil: return @[@"pencil", @"Bleistift", @"Schräg gehalten schattiert er breiter; nochmal tippen: Optionen"];
         case XSToolHighlighter: return @[@"highlighter", @"Textmarker", @"Nochmal tippen: Optionen"];
         case XSToolEraser: return @[@"eraser", @"Radierer", @"Nochmal tippen: genau oder ganze Striche"];
-        case XSToolLasso: return @[@"lasso", @"Lasso", @"Umkreisen wählt aus; ziehen verschiebt, die Ecken skalieren"];
+        case XSToolLasso: return @[@"lasso", @"Lasso", @"Mit Finger oder Pencil auswählen und verschieben; Bilder direkt ziehen, Ecken skalieren; zwei Finger scrollen"];
         case XSToolShape: return @[@"line.diagonal", @"Formen", @"Nochmal tippen: Linie, Pfeil, Rechteck, Ellipse"];
         case XSToolText: return @[@"textformat", @"Text", @"Auf die Seite tippen und schreiben; nochmal tippen: Schrift"];
         case XSToolLaser: return @[@"cursorarrow.rays", @"Laserpointer", @"Zeigt, ohne zu schreiben; nochmal tippen: wie lange die Spur bleibt"];

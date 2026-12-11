@@ -96,6 +96,19 @@ into its corners; "Ganze Striche" with it removes the strokes the square touches
 
 ## Lasso selection
 
+With **Auswählen** (lasso or rectangle), one finger selects, moves and scales even when **Mit dem Finger zeichnen**
+is off; two fingers scroll and zoom. A finger starting on a picture grabs and moves it in the same drag; a tap
+leaves it selected. Existing selections keep their corner handles for scaling. Pencil selection works as before.
+Switching back to a drawing tool restores the finger drawing preference. A second finger or a Pencil arriving
+cancels the finger's uncommitted move; a completed move is one undo step.
+
+Device regression checks (TestFlight 2026-12-11, "Bild kann nicht verschoben werden"):
+- After writing with the Pencil, leave finger drawing off, choose Auswählen and drag an inserted picture with one finger.
+- Tap a picture, move it again, resize by a corner, undo/redo and reopen the saved note.
+- During a finger drag add a second finger to zoom: the preview resets without moving the picture or adding undo.
+- Switch between Auswählen and Stift: one finger selects with the former and scrolls with the latter; check both selection modes.
+
+
 Xournal++'s rule: a stroke is selected when all its points are inside the lasso, a text or picture when its whole area
 is. A tap selects the topmost thing under the Pencil (texts over strokes over pictures); a tap on an empty place offers
 "Einfügen" when the clipboard holds a copy. Pasting is also the bar's **+ › Kopiertes einfügen** (in the middle of

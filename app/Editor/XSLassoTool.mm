@@ -90,6 +90,22 @@ using xournal::Matrix;
             return;
         }
     }
+    // A finger can grab a picture directly, even when finger drawing is off. Respect the ordinary hit test:
+    // writing and text above a picture still win. An existing selection keeps its frame/handle behaviour.
+    if (touch.type == UITouchTypeDirect) {
+        auto p = [self unitsOf:touch inPage:page];
+        auto hit = [_host.document selectAt:p radius:6 * [self unitsPerScreenPoint:page] onPage:page.currentIndex];
+        if (hit.strokes.empty() && hit.items.size() == 1 && hit.items[0]->Name() == L"image") {
+            [self dropSelection];
+            _page = page;
+            [self lift:hit];
+            _handle = xournal::Handle::Move;
+            _from = p;
+            _preview = {};
+            [self showChromeWithBar:NO];
+            return;
+        }
+    }
     _deselecting = self.hasSelection;
     [self dropSelection];
     _handle = xournal::Handle::None;

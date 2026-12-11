@@ -7,6 +7,7 @@
 #include "xournal/io/XmlText.h"
 #include "xournal/model/PageEditor.h"
 #include "xournal/model/Snapshot.h"
+#include "xournal/model/ToolGeometry.h"
 #include "xournal/model/XoppClip.h"
 #include "xournal/model/XoppImage.h"
 #include "xournal/model/XoppPage.h"
@@ -166,6 +167,28 @@ namespace xournal::tests
         ASSERT_EQ(1u, image.items.size());
         EXPECT_EQ(L"image", image.items[0]->Name());
         EXPECT_TRUE(editor.SelectAt({ 180, 20 }, 2, Measure).Empty());
+    }
+
+    TEST(PageEditor, DragPictureFromHitPointAndUndo)
+    {
+        Editing e;
+        auto original = e.Snapshot();
+        auto editor = e.Editor();
+        auto image = editor.SelectAt({ 110, 105 }, 6, Measure);
+        ASSERT_TRUE(image.strokes.empty());
+        ASSERT_EQ(1u, image.items.size());
+        ASSERT_EQ(L"image", image.items[0]->Name());
+        auto before = editor.Capture(image);
+        SelectionFrame frame{ editor.BoundsOf(image, Measure), 6, 14 };
+        // A newly grabbed picture moves even near a corner; later its frame's corners scale it.
+        editor.Transform(image, frame.Drag(Handle::Move, { 110, 105 }, { 80, 145 }));
+        EXPECT_EQ((Rect{ 70, 140, 20, 10 }), XoppImage::GetBounds(*image.items[0]));
+        EXPECT_EQ(L"AAAA", image.items[0]->Value());
+        auto moved = e.Snapshot();
+        auto redo = editor.Restore(before);
+        ExpectSame(original, e.Snapshot());
+        editor.Restore(redo);
+        ExpectSame(moved, e.Snapshot());
     }
 
     TEST(PageEditor, DeleteAndUndoPutEverythingBackInPlace)
