@@ -149,6 +149,12 @@ drag and drop, Cmd-V) and Vision's quality on real handwriting on the iPad; OCR 
 
 ## Queue: feedback (TestFlight and the portal; acted on by the dev-portal's feedback agent - its docs/feedback-agent.md - in order, crashes first)
 
+- 2026-12-11 17:50 UTC, iPad (iPad15,7, iPadOS 27.2.1): "Bilder auf Rand snapping".
+  The screenshot shows a selected picture near the page's left edge. **Done:** pictures snap their actual edges to
+  the four page edges during move and proportional resize, with an 8-screen-point distance independent of zoom.
+  Finger and Pencil use the same preview and saved transform; dragging farther releases the snap. Core geometry,
+  undo/redo and save/reopen tests and device checks added ([editor.md](editor.md#lasso-selection)).
+
 - 2026-12-11 17:47 UTC, iPad (iPad15,7, iPadOS 27.2.1): "Markieren mit Finger durch langes drücken egal in welchem Modus man sich befindet".
   The screenshot shows a lecture PDF with the pen active. **Done:** long finger press selects PDF text in every tool,
   including Auswählen and finger drawing; unfinished finger edits are taken back. A tap dismisses the selection

@@ -119,6 +119,46 @@ namespace xournal
         return Matrix::Scale(s, anchor);
     }
 
+    Matrix SelectionFrame::DragOnPage(Handle grabbed, Point from, Point to, Size page, double distance) const
+    {
+        Matrix m = Drag(grabbed, from, to);
+        if (from == to || grabbed == Handle::None || distance <= 0 || bounds.width <= 0 || bounds.height <= 0)
+        {
+            return m;
+        }
+        if (grabbed == Handle::Move)
+        {
+            auto correction = [distance](double first, double last, double edge)
+            {
+                double d = std::abs(first) <= std::abs(edge - last) ? -first : edge - last;
+                return std::abs(d) <= distance ? d : 0;
+            };
+            Point top = m.Apply({ bounds.x, bounds.y }), bottom = m.Apply({ bounds.Right(), bounds.Bottom() });
+            return m * Matrix::Translation(correction(top.x, bottom.x, page.width), correction(top.y, bottom.y, page.height));
+        }
+        bool left = grabbed == Handle::TopLeft || grabbed == Handle::BottomLeft;
+        bool top = grabbed == Handle::TopLeft || grabbed == Handle::TopRight;
+        Rect f = Frame();
+        Point anchor{ left ? f.Right() : f.x, top ? f.Bottom() : f.y };
+        Point corner{ left ? bounds.x : bounds.Right(), top ? bounds.y : bounds.Bottom() };
+        Point moved = m.Apply(corner);
+        double best = distance, scale = m.m11;
+        double minimum = 4 / std::max(f.width, f.height); // the same minimum as a free drag
+        auto tryEdge = [&](double value, double original, double fixed, double target)
+        {
+            double delta = std::abs(target - value);
+            double candidate = (target - fixed) / (original - fixed);
+            if (delta <= best && candidate >= minimum)
+            {
+                best = delta;
+                scale = candidate;
+            }
+        };
+        tryEdge(moved.x, corner.x, anchor.x, left ? 0 : page.width);
+        tryEdge(moved.y, corner.y, anchor.y, top ? 0 : page.height);
+        return Matrix::Scale(scale, anchor);
+    }
+
     std::vector<Point> EllipseOutline(Point c, double rx, double ry, double angle)
     {
         constexpr int Steps = 72;

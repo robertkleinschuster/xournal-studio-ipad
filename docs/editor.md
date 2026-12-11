@@ -108,6 +108,13 @@ leaves it selected. Existing selections keep their corner handles for scaling. T
 Switching back to a drawing tool restores the finger drawing preference. A second finger or a Pencil arriving
 cancels the finger's uncommitted move; a completed move is one undo step.
 
+Pictures snap to the four page edges when moved or proportionally resized with finger or Pencil (TestFlight
+2026-12-11, "Bilder auf Rand snapping"). The actual picture edge, rather than the selection frame's margin, aligns
+within 8 screen points at any zoom. Moves snap each axis independently; a corner resize snaps the nearer dragged
+edge while keeping proportions and the opposite frame corner fixed. Dragging farther away releases the snap;
+pictures may still extend beyond the page. A tap does not move a picture. Text, ink and mixed selections retain free dragging.
+The preview and saved transform agree; each completed drag remains one undo step.
+
 Device regression checks (TestFlight 2026-12-11, "Bild kann nicht verschoben werden"):
 - After writing with the Pencil, leave finger drawing off, choose Auswählen and drag an inserted picture with one finger.
 - Tap a picture, move it again, resize by a corner, undo/redo and reopen the saved note.
@@ -115,6 +122,10 @@ Device regression checks (TestFlight 2026-12-11, "Bild kann nicht verschoben wer
   width and zoomed out. Check proportional shrink, undo/redo, save/reopen, and a corner overlapping a page gap or
   neighbouring page. Touches away from the selection still reach their ordinary page. These UIKit routing checks
   require a device; core tests cover the geometry and saved picture edits.
+- Move a picture near each page edge and a page corner at page width and different zooms, from inside and outside;
+  check that its content aligns exactly, a farther drag releases it, and a tap leaves it in place. Resize from each
+  corner toward horizontal and vertical page edges: proportions stay fixed. Check undo/redo and save/reopen, both
+  finger and Pencil, and that text/ink selections still move freely.
 - During a finger drag add a second finger to zoom: the preview resets without moving the picture or adding undo.
 - Switch between Auswählen and Stift: one finger selects with the former and scrolls with the latter; check both selection modes.
 

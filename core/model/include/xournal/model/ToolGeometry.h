@@ -39,6 +39,10 @@ namespace xournal
         /// The transform of dragging `grabbed` from `from` to `to`: a move, or a proportional scale around the opposite
         /// corner (the corner follows the pointer's larger relative change; never smaller than a few units, never mirrored).
         Matrix Drag(Handle grabbed, Point from, Point to) const;
+        /// Drag a picture with its actual edges snapping to the page within `distance` (page units).
+        /// Moving snaps each axis independently; scaling snaps the dragged corner's nearest edge, keeping proportions
+        /// and the opposite frame corner fixed. Beyond the distance it is a free drag, not a page clamp.
+        Matrix DragOnPage(Handle grabbed, Point from, Point to, Size page, double distance) const;
     };
 
     enum class ShapeKind { Line, Arrow, Rectangle, Ellipse };

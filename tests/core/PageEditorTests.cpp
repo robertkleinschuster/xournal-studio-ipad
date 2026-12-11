@@ -191,6 +191,27 @@ namespace xournal::tests
         ExpectSame(moved, e.Snapshot());
     }
 
+    TEST(PageEditor, SnappedPictureMoveSavesAndUndoesExactly)
+    {
+        Editing e;
+        auto editor = e.Editor();
+        auto original = e.Snapshot();
+        auto image = editor.SelectAt({ 110, 105 }, 6, Measure);
+        auto before = editor.Capture(image);
+        SelectionFrame frame{ editor.BoundsOf(image, Measure), 6, 14 };
+        editor.Transform(image, frame.DragOnPage(Handle::Move, { 110, 105 }, { 13, 194 }, { 200, 200 }, 8));
+        EXPECT_EQ((Rect{ 0, 190, 20, 10 }), XoppImage::GetBounds(*image.items[0]));
+        EXPECT_EQ(L"AAAA", image.items[0]->Value());
+        auto moved = e.Snapshot();
+        auto redo = editor.Restore(before);
+        ExpectSame(original, e.Snapshot());
+        editor.Restore(redo);
+        ExpectSame(moved, e.Snapshot());
+        auto bytes = io::SerializeXml(*moved);
+        Editing reopened(std::string_view(reinterpret_cast<char const*>(bytes.data()), bytes.size()));
+        ExpectSame(moved, reopened.Snapshot());
+    }
+
     TEST(PageEditor, ShrinkPageWidePictureAndUndoRedo)
     {
         Editing e(R"(<page width="200" height="200"><background type="solid" color="#ffffffff" style="plain"/>

@@ -132,7 +132,15 @@ using xournal::Matrix;
 - (void)pencilMoved:(UITouch *)touch event:(UIEvent *)event {
     if (touch != _touch) return;
     if (_handle != xournal::Handle::None) {
-        _preview = [self frame].Drag(_handle, _from, [self unitsOf:touch inPage:_page]);
+        auto frame = [self frame];
+        auto to = [self unitsOf:touch inPage:_page];
+        BOOL picture = _selection.strokes.empty() && _selection.items.size() == 1 && _selection.items[0]->Name() == L"image";
+        if (picture) {
+            CGSize size = [_host.document sizeOfPage:[self index]];
+            _preview = frame.DragOnPage(_handle, _from, to, {size.width, size.height}, 8 * [self unitsPerScreenPoint:_page]);
+        } else {
+            _preview = frame.Drag(_handle, _from, to);
+        }
         [self showPreview];
         return;
     }

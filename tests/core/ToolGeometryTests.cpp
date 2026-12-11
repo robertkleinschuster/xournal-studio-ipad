@@ -65,6 +65,66 @@ namespace xournal::tests
         }
     }
 
+    TEST(ToolGeometry, PictureMovesSnapActualEdgesAtEveryZoom)
+    {
+        for (double k : { 0.25, 1.0, 2.5 })
+        {
+            SelectionFrame frame{ { 30, 40, 100, 50 }, 6 * k, 14 * k };
+            Point from{ 80, 65 };
+            for (Point target : { Point{ 0, 0 }, Point{ 500, 750 }, Point{ 0, 750 }, Point{ 500, 0 } })
+            {
+                Point to{ from.x + target.x - 30 + 7 * k, from.y + target.y - 40 - 7 * k };
+                Matrix m = frame.DragOnPage(Handle::Move, from, to, { 600, 800 }, 8 * k);
+                EXPECT_NEAR(target.x, m.Apply({ 30, 40 }).x, 1e-10);
+                EXPECT_NEAR(target.y, m.Apply({ 30, 40 }).y, 1e-10);
+                EXPECT_DOUBLE_EQ(1, m.m11);
+            }
+            Point outside{ from.x - 30 - 9 * k, from.y };
+            EXPECT_EQ(frame.Drag(Handle::Move, from, outside), frame.DragOnPage(Handle::Move, from, outside, { 600, 800 }, 8 * k));
+            EXPECT_EQ(Matrix{}, frame.DragOnPage(Handle::Move, from, from, { 600, 800 }, 8 * k));
+            // A page-wide picture chooses the nearer of its two edges, without changing its size.
+            SelectionFrame wide{ { -3 * k, 100, 600, 200 }, 6 * k, 14 * k };
+            EXPECT_NEAR(0, wide.DragOnPage(Handle::Move, from, { from.x + k, from.y }, { 600, 800 }, 8 * k).Apply({ -3 * k, 100 }).x, 1e-10);
+        }
+    }
+
+    TEST(ToolGeometry, PictureResizeSnapsContentInsteadOfFrameAndKeepsAnchor)
+    {
+        for (double k : { 0.25, 1.0, 2.5 })
+        {
+            SelectionFrame frame{ { 100, 100, 400, 600 }, 6 * k, 14 * k };
+            for (Handle h : { Handle::TopLeft, Handle::TopRight, Handle::BottomRight, Handle::BottomLeft })
+            {
+                bool left = h == Handle::TopLeft || h == Handle::BottomLeft;
+                bool top = h == Handle::TopLeft || h == Handle::TopRight;
+                Rect f = frame.Frame(), r = frame.HandleRect(h);
+                Point from{ r.x + r.width / 2, r.y + r.height / 2 };
+                Point anchor{ left ? f.Right() : f.x, top ? f.Bottom() : f.y };
+                Point corner{ left ? 100.0 : 500.0, top ? 100.0 : 700.0 };
+                double edge = left ? 0 : 600;
+                double scale = (edge + 3 * k - anchor.x) / (corner.x - anchor.x);
+                Point to{ from.x + (from.x - anchor.x) * (scale - 1), from.y };
+                Matrix m = frame.DragOnPage(h, from, to, { 600, 800 }, 8 * k);
+                EXPECT_NEAR(edge, m.Apply(corner).x, 1e-10);
+                EXPECT_NEAR(anchor.x, m.Apply(anchor).x, 1e-10);
+                EXPECT_NEAR(anchor.y, m.Apply(anchor).y, 1e-10);
+                EXPECT_DOUBLE_EQ(m.m11, m.m22);
+                EXPECT_GT(m.m11, 0);
+                Point inward{ (from.x + anchor.x) / 2, (from.y + anchor.y) / 2 };
+                EXPECT_EQ(frame.Drag(h, from, inward), frame.DragOnPage(h, from, inward, { 600, 800 }, 8 * k));
+                // The horizontal page edges snap too, with y deciding the proportional scale.
+                double yEdge = top ? 0 : 800;
+                double yScale = (yEdge + 3 * k - anchor.y) / (corner.y - anchor.y);
+                Point toY{ from.x, from.y + (from.y - anchor.y) * (yScale - 1) };
+                Matrix vertical = frame.DragOnPage(h, from, toY, { 600, 800 }, 8 * k);
+                EXPECT_NEAR(yEdge, vertical.Apply(corner).y, 1e-10);
+                EXPECT_NEAR(anchor.x, vertical.Apply(anchor).x, 1e-10);
+                EXPECT_NEAR(anchor.y, vertical.Apply(anchor).y, 1e-10);
+                EXPECT_DOUBLE_EQ(vertical.m11, vertical.m22);
+            }
+        }
+    }
+
     TEST(ToolGeometry, ShapesAreXournalStrokes)
     {
         EXPECT_EQ((std::vector<Point>{ { 0, 0 }, { 10, 5 } }), ShapeOutline(ShapeKind::Line, { 0, 0 }, { 10, 5 }, 1));
