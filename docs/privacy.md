@@ -20,4 +20,4 @@ Xournal Studio sammelt keine Daten. Es gibt kein Benutzerkonto, keine Werbung, k
 das du in TestFlight abschickst, an den Entwickler; welche Daten Apple dabei verarbeitet, regelt Apples
 [TestFlight-Datenschutzerklärung](https://testflight.apple.com/privacy).
 
-Fragen: testflight@robk.cc
+Fragen und Rückmeldungen: über TestFlight („Beta-Feedback senden“).

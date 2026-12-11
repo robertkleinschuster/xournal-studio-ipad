@@ -3,6 +3,6 @@
   "description": "Xournal Studio ist eine Notiz-App für den Apple Pencil, die Xournal++-Dateien (.xopp) liest und schreibt – das Gegenstück zu Xournal Studio für Windows. Mitschriften, PDFs annotieren, Aufgaben (todo.txt) und auf Wunsch Git-Synchronisierung mit einem eigenen Repository. Auf dem iPad zum Schreiben, auf dem iPhone zum Ansehen und für schnelle Notizen. Alles bleibt auf dem Gerät; Daten werden nicht gesammelt.",
   "feedbackEmail": "testflight@robk.cc",
   "privacyPolicyUrl": "https://github.com/robertkleinschuster/xournal-studio-ipad/blob/main/docs/privacy.md",
-  "whatToTest": "Schreiben mit dem Apple Pencil, Notizen und Ordner in der Mediathek, PDFs importieren und annotieren, die Aufgabenliste (Taste „Aufgaben“ in der Mediathek). Feedback gern direkt aus TestFlight (Bildschirmfoto) oder per Mail.",
+  "whatToTest": "Schreiben mit dem Apple Pencil, Notizen und Ordner in der Mediathek, PDFs importieren und annotieren, die Aufgabenliste (Taste „Aufgaben“ in der Mediathek). Feedback bitte direkt aus TestFlight (Bildschirmfoto mit Kommentar).",
   "reviewNotes": "Kein Konto und keine Anmeldung nötig. Neue Notiz: in der Mediathek „+“ → „Neue Notiz“. Die Git-Synchronisierung ist optional und braucht ein eigenes Git-Repository; ohne sie funktioniert die App vollständig."
 }
