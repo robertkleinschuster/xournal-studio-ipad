@@ -1,4 +1,5 @@
 #import "XSUpdateCheck.h"
+#import "XSPortalFeedback.h"
 
 #import <UIKit/UIKit.h>
 
@@ -70,7 +71,10 @@ static NSDate *gLast;
     config.waitsForConnectivity = NO;
     config.requestCachePolicy = NSURLRequestReloadIgnoringLocalCacheData;
     NSURLSession *session = [NSURLSession sessionWithConfiguration:config];
-    [[session dataTaskWithURL:url completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
+    NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:url];
+    NSString *token = XSPortalToken();
+    if (token) [request setValue:[@"Bearer " stringByAppendingString:token] forHTTPHeaderField:@"Authorization"];
+    [[session dataTaskWithRequest:request completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
         [session finishTasksAndInvalidate];
         // anything but 200 with the contract's fields: no update (not_ready, not_allowed, not_published, offline)
         if (error || ((NSHTTPURLResponse *)response).statusCode != 200 || !data) return;

@@ -5,6 +5,7 @@
      key is left out when there is none). -->
 <plist version="1.0">
 <dict>
+	<key>AppIdentifierPrefix</key><string>__TEAM__.</string>
 	<key>CFBundleDevelopmentRegion</key><string>de</string>
 	<key>CFBundleDisplayName</key><string>Xournal Studio</string>
 	<key>CFBundleExecutable</key><string>XournalStudio</string>

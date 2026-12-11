@@ -132,7 +132,7 @@ build() {
   [ "$mode" = dev ] && [ -f "$PORTAL_JSON" ] && portal=$(python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1])).get("url",""))' "$PORTAL_JSON")
   [ -n "$portal" ] && entry="<key>DevPortalURL<\/key><string>$(printf '%s' "$portal" | sed 's/[&/\]/\\&/g')<\/string>"
   sed -e "s/__BUNDLE_ID__/$bundle/" -e "s/__VERSION__/$version/" -e "s/__BUILD__/$build/" -e "s/__MIN_IOS__/$MIN_IOS/" \
-      -e "s/__PORTAL_ENTRY__/$entry/" app/Info.plist > "$OUT/Info.plist"
+      -e "s/__TEAM__/$team/" -e "s/__PORTAL_ENTRY__/$entry/" app/Info.plist > "$OUT/Info.plist"
   plutil -lint "$OUT/Info.plist" >/dev/null || die "Info.plist"
   if [ "$mode" = store ]; then
     store_info "$OUT/Info.plist"
@@ -146,6 +146,8 @@ build() {
   mkdir -p "$app/Settings.bundle"
   plutil -convert binary1 -o "$app/Settings.bundle/Root.plist" res/Settings.bundle/Root.plist
   cp "$profile" "$app/embedded.mobileprovision"
+  local shared=""
+  [ "$mode" = dev ] && shared="<string>$team.tools.robs.devportal</string>"
   local debug="<key>get-task-allow</key><true/>"
   [ "$mode" = store ] && debug="<key>get-task-allow</key><false/><key>beta-reports-active</key><true/>"
   cat > "$OUT/entitlements.plist" <<EOF
@@ -155,7 +157,7 @@ build() {
   <key>application-identifier</key><string>$appid</string>
   <key>com.apple.developer.team-identifier</key><string>$team</string>
   $debug
-  <key>keychain-access-groups</key><array><string>$appid</string></array>
+  <key>keychain-access-groups</key><array><string>$appid</string>$shared</array>
 </dict></plist>
 EOF
   rcodesign sign --pem-file "$pem" -e "$OUT/entitlements.plist" "$app" >"$OUT/sign.log" 2>&1 || { cat "$OUT/sign.log"; die "signing failed"; }

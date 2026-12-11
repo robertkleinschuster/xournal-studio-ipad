@@ -147,7 +147,7 @@ drag and drop, Cmd-V) and Vision's quality on real handwriting on the iPad; OCR 
   Windows app's library and version, `tools/qpdf`), the same round trip ([ipad-markup.md](ipad-markup.md)).
 - To check on the iPad: export "Für iPad", write on it with Markierungen in Files, import it again.
 
-## Queue: TestFlight feedback (checked hourly: `devportal testflight feedback tools.robs.xournalstudio`; implemented in order, crashes first)
+## Queue: feedback (TestFlight and the portal; acted on by the dev-portal's feedback agent - its docs/feedback-agent.md - in order, crashes first)
 
 - 2026-12-10, iPad (iPadOS 27.2.1): "Gezeichnete Linien automatisch verbinden und Snapping auf horizontal/vertikal,
   alles ein- und ausschaltbar" - the screenshot: axes drawn with the straightened line, the corner and the arrow heads

@@ -7,7 +7,10 @@ its own C++ core (`core/`, which started as Xournal Studio for Windows' core: [c
 
 **Everything runs on the device.** Rendering, storage, search, export, sync: nothing depends on the Mac or the
 tailnet. The development portal is only how the app is installed and updated; its update check is optional and
-silent ([build.md](build.md)).
+silent ([build.md](build.md)). Portal builds also take feedback: after a screenshot the app asks "Feedback senden?"
+and sends a comment and, if wanted, the picture to the portal (`app/Update/XSPortalFeedback.h`), which acts on it like
+TestFlight feedback. A tester's sign-in comes from the Portal app's shared Keychain group; the TestFlight build has
+neither (TestFlight has its own screenshot feedback).
 
 ## Layers
 
