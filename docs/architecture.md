@@ -18,7 +18,7 @@ neither (TestFlight has its own screenshot feedback).
 app/App        main, app and scene delegate: the window, files handed to the app
 app/Library    the file management (XSLibrary), its grid and actions, thumbnails, folder picker, folder watcher
 app/Editor     the editor: scroll view of pages, tiled page views, the tools (ink, eraser, lasso, shapes, text: one class
-               each behind XSEditorTool), the live ink canvas, the selection's chrome, the tool palette (docs/editor.md);
+               each behind XSEditorTool), the live ink canvas, the selection's chrome, the tool palette and installation-wide color palette library (docs/editor.md);
                its categories: input (+Input), page navigator + full screen (+Pages), pictures (+Pictures), bars +
                export (+Commands)
 app/Metrics    the editor measuring itself: signposts, counters, the debug overlay

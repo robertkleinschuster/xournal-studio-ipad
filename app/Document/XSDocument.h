@@ -27,6 +27,8 @@ typedef NS_ENUM(NSInteger, XSNewPage) {
     XSNewPageSameRuling,   // the model page's background exactly (also a PDF page or a picture)
 };
 
+@class XSColorPalette;
+
 @interface XSDocument : NSObject <NSFilePresenter>
 
 /// Opens a .xopp (gzip or plain XML). Fails with the core's message.
@@ -46,6 +48,8 @@ typedef NS_ENUM(NSInteger, XSNewPage) {
 /// The name Xournal++ gives a new note now ("2026-12-05-Notiz-19-30").
 + (NSString *)defaultName;
 
+/// Optional active palette snapshot, autosaved independently of drawing undo.
+@property (nonatomic, strong, nullable) XSColorPalette *colorPalette;
 @property (nonatomic, readonly) NSURL *url;
 @property (nonatomic, readonly) NSInteger pageCount;
 @property (nonatomic, readonly) NSUndoManager *undoManager;

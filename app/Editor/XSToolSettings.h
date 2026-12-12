@@ -19,7 +19,11 @@ typedef NS_ENUM(NSInteger, XSTextFont) { XSTextFontSans, XSTextFontSerif, XSText
 
 extern const NSInteger XSToolSizeSteps;   // sizes offered per tool (fine, medium, thick)
 
+@class XSColorPalette;
+
 @interface XSToolSettings : NSObject
+/// Nil preserves the original tool-specific palettes; otherwise all color tools use this snapshot.
+@property (nonatomic, strong, nullable) XSColorPalette *colorPalette;
 
 /// The settings as last saved (defaults: pen, black, medium).
 + (instancetype)load;
@@ -51,7 +55,7 @@ extern const NSInteger XSToolSizeSteps;   // sizes offered per tool (fine, mediu
 @property (nonatomic) BOOL rectangleSelection;
 
 /// The palette's colors for a tool (Xournal++'s pen colors; its usual highlighter colors; graphite greys and three
-/// colored leads for the pencil), none for eraser and lasso.
+/// colored leads for the pencil), or a chosen custom palette; none for eraser and laser. The lasso uses pen colors to recolor.
 - (NSArray<UIColor *> *)colorsFor:(XSTool)tool;
 /// The colors' names (VoiceOver, menus), in the same order.
 - (NSArray<NSString *> *)colorNamesFor:(XSTool)tool;

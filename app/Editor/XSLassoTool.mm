@@ -342,6 +342,12 @@ using xournal::Matrix;
     [_chrome showAround:[_page convertRect:inPage toView:_chrome] barVisible:bar];
 }
 
+// A palette can change while the selection stays lifted.
+- (void)settingsChanged {
+    _chrome.colors = [_host.settings colorsFor:XSToolPen];
+    _chrome.colorNames = [_host.settings colorNamesFor:XSToolPen];
+}
+
 // The selection goes back into the page; its layer stays until the tiles show it (no flicker).
 - (void)dropSelection {
     if (!self.hasSelection) return;

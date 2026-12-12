@@ -117,6 +117,10 @@
     if ([current respondsToSelector:@selector(settingsChanged)]) [current settingsChanged];
 }
 
+- (void)paletteChangedColorPalette:(XSToolPalette *)palette {
+    self.document.colorPalette = _settings.colorPalette;
+}
+
 - (void)paletteChangedFingerDrawing:(XSToolPalette *)palette {
     [self applyInputPolicy];
     NSString *text = _settings.tool == XSToolLasso ? @"Auswählen mit einem Finger – zwei Finger scrollen" : XSInputPolicy.shared.fingerWrites ? @"Finger zeichnen – zwei Finger scrollen"

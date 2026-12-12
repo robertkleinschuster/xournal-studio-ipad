@@ -83,6 +83,7 @@ static NSHashTable<XSEditorViewController *> *OpenEditors(void) {
         _pageViews = [NSMutableDictionary new];
         _tools = [NSMutableDictionary new];
         _settings = [XSToolSettings load];
+        _settings.colorPalette = document.colorPalette;
         document.undoManager.groupsByEvent = NO;   // every change is one step, grouped where it is registered
         self.title = document.url.URLByDeletingPathExtension.lastPathComponent;
     }

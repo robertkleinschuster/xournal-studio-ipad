@@ -1,4 +1,5 @@
 #import "XSToolSettings.h"
+#import "XSColorPalettes.h"
 
 const NSInteger XSToolSizeSteps = 3;
 static NSString *const kDefaultsKey = @"XSToolSettings";
@@ -32,7 +33,7 @@ static UIColor *RGB(int v) {
     if (!d) return s;
     NSArray *colors = d[@"colors"], *sizes = d[@"sizes"];
     for (NSInteger t = 0; t < kTools; t++) {
-        if ((NSInteger)colors.count > t) s->_colors[t] = MAX(0, MIN(5, [colors[(NSUInteger)t] integerValue]));
+        if ((NSInteger)colors.count > t) s->_colors[t] = MAX(0, [colors[(NSUInteger)t] integerValue]);
         if ((NSInteger)sizes.count > t) s->_sizes[t] = MAX(0, MIN(XSToolSizeSteps - 1, [sizes[(NSUInteger)t] integerValue]));
     }
     s->_tool = (XSTool)MAX(0, MIN(kTools - 1, [d[@"tool"] integerValue]));
@@ -65,6 +66,7 @@ static UIColor *RGB(int v) {
         _snapEnds = YES;
         _snapAxes = YES;
         _laserSeconds = 2;
+        _colorPalette = [XSColorPalettes.shared paletteWithID:XSColorPalettes.shared.defaultID];
     }
     return self;
 }
@@ -103,7 +105,13 @@ static UIColor *RGB(int v) {
 - (void)setRectangleSelection:(BOOL)v { _rectangleSelection = v; [self save]; }
 - (void)setLaserSeconds:(NSInteger)v { _laserSeconds = v; [self save]; }
 
+- (void)setColorPalette:(XSColorPalette *)palette {
+    _colorPalette = palette;
+    for (NSInteger t = 0; t < kTools; t++) _colors[t] = [self colorIndexFor:(XSTool)t];
+}
+
 - (NSArray<UIColor *> *)colorsFor:(XSTool)tool {
+    if (_colorPalette && tool != XSToolEraser && tool != XSToolLaser) return _colorPalette.colors;
     switch (tool) {
         case XSToolHighlighter: return _highlighterColors;
         case XSToolPen: case XSToolShape: case XSToolText: case XSToolLasso: return _penColors;   // the lasso: recolors
@@ -113,6 +121,7 @@ static UIColor *RGB(int v) {
 }
 
 - (NSArray<NSString *> *)colorNamesFor:(XSTool)tool {
+    if (_colorPalette && tool != XSToolEraser && tool != XSToolLaser) return _colorPalette.colorNames;
     switch (tool) {
         case XSToolHighlighter: return @[@"Gelb", @"Grün", @"Hellblau", @"Pink", @"Orange", @"Rot"];
         case XSToolPen: case XSToolShape: case XSToolText: case XSToolLasso: return @[@"Schwarz", @"Blau", @"Rot", @"Grün", @"Orange", @"Grau"];
@@ -121,15 +130,15 @@ static UIColor *RGB(int v) {
     }
 }
 
-- (NSInteger)colorIndexFor:(XSTool)tool { return _colors[tool]; }
-- (void)setColorIndex:(NSInteger)index for:(XSTool)tool { _colors[tool] = MAX(0, MIN(5, index)); [self save]; }
+- (NSInteger)colorIndexFor:(XSTool)tool { return MAX(0, MIN(_colors[tool], (NSInteger)[self colorsFor:tool].count - 1)); }
+- (void)setColorIndex:(NSInteger)index for:(XSTool)tool { _colors[tool] = MAX(0, MIN((NSInteger)[self colorsFor:tool].count - 1, index)); [self save]; }
 - (NSInteger)sizeIndexFor:(XSTool)tool { return _sizes[tool]; }
 - (void)setSizeIndex:(NSInteger)index for:(XSTool)tool { _sizes[tool] = MAX(0, MIN(XSToolSizeSteps - 1, index)); [self save]; }
 - (double)sizeOf:(XSTool)tool step:(NSInteger)step { return kSizes[tool][MAX(0, MIN(XSToolSizeSteps - 1, step))]; }
 
 - (UIColor *)colorFor:(XSTool)tool {
     NSArray *colors = [self colorsFor:tool];
-    return colors.count ? colors[(NSUInteger)_colors[tool]] : UIColor.labelColor;
+    return colors.count ? colors[(NSUInteger)[self colorIndexFor:tool]] : UIColor.labelColor;
 }
 
 - (double)sizeFor:(XSTool)tool { return kSizes[tool][_sizes[tool]]; }

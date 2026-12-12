@@ -149,6 +149,15 @@ drag and drop, Cmd-V) and Vision's quality on real handwriting on the iPad; OCR 
 
 ## Queue: feedback (TestFlight and the portal; acted on by the dev-portal's feedback agent - its docs/feedback-agent.md - in order, crashes first)
 
+- 2026-12-12 16:21 UTC, iPad (iPad12,1, iPadOS 27.0.1), portal AP_V_JbG6nvm12dPlACSaqQ:
+  "Mehrere anpassbare Farbpaletten, installationsweit, auswählbar und mit Standardpalette für neue Dokumente".
+  No screenshots attached. **Done:** palette selector in both editing layouts and a management sheet for creating,
+  copying, renaming and deleting palettes, picking, editing, reordering and removing colors, and adding standard
+  colors. Installation-wide library and new-note default; original tool colors remain available. The active palette
+  travels as three optional .xopp root attributes, never overwriting the receiving installation's library; document
+  palettes can be copied into it. Core regressions cover metadata validation and file round trips; editor docs include
+  persistence, multi-window and device checks ([editor.md](editor.md#custom-color-palettes)).
+
 - 2026-12-12 16:01 UTC, iPad (iPad15,7, iPadOS 27.2.1): "Bei Hintergrundsänderung abgestürzt".
   Build 56's crash log shows NSUndoManager rejecting an undo registration from a menu action; changing the paper
   registered outside a group while the editor disables event grouping. **Done:** paper changes use the editing tools'

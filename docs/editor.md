@@ -1,6 +1,6 @@
 # The editor's tools
 
-The palette at the left edge (regular width) holds the tools; below them the current tool's six colors and three
+The palette at the left edge (regular width) holds the tools; below them the current tool's colors and three
 sizes, and "Mit dem Finger zeichnen". **Tapping the current tool again opens its options.** Every tool keeps its own
 last color and size across launches (`XSToolSettings`, NSUserDefaults). The Apple Pencil uses the tools; fingers scroll
 and zoom - or write, see [Input](#input-pencil-fingers-palm-rejection). When the window is shorter than the palette
@@ -31,6 +31,54 @@ Pencil lands, presses to stop or lifts no longer leaves a blob or a notch.
 Everything is undoable (one step per stroke, eraser drag, move, paste, text) and autosaved; the keyboard's
 Cmd+Z / Shift+Cmd+Z, Cmd+C / X / V and Delete work too. Undo steps name their page by its stable identity (as the page
 edits do), so they stay right after pages were inserted, moved or deleted in the navigator.
+
+## Custom color palettes
+
+**Farbpalette** (the paint-palette button in both the full and compact editing bars) selects the displayed palette.
+**Werkzeugfarben** retains the original six colors per tool. Other palettes apply to Stift, Bleistift, Textmarker,
+Formen, Text and selection recoloring alike; the highlighter retains its normal transparency. Standardfarben,
+Leuchtfarben and Graphit are supplied initially. Palettes can have any number of colors; the full bar scrolls and
+compact editing offers all colors in its menu.
+
+**Paletten bearbeiten …** opens a sheet. Tap a palette to activate it, or its info button to edit it. Create a palette,
+copy the active one or duplicate an existing one, rename it, add or edit colors with the system color picker, drag to
+reorder, and delete colors (at least one remains). **Standardfarben ergänzen** adds missing standard colors without
+replacing existing ones. A palette can be deleted after confirmation. **Standard für neue Dokumente** chooses the
+initial palette of new notes, including PDF and picture notes; **Werkzeugfarben als Standard für neue Dokumente**
+restores the original behavior. Changing the default does not change existing notes.
+
+The palette library and default live in NSUserDefaults (`XSColorPalettes`, `XSDefaultColorPalette`) for the whole
+installation, independently of documents. An editor holds a snapshot: editing the active library palette updates
+that editor, while other open or previously saved notes keep their snapshots until a palette is selected there.
+Deleting a library palette likewise keeps snapshots already in documents. A document palette which differs from the
+local library appears under **Im Dokument**; **Aktive Palette kopieren …** imports it with a new identity, leaving local
+palettes untouched.
+
+The active palette is autosaved with the note as three optional attributes on `<xournal>`:
+`studio-palette-id`, `studio-palette-name`, `studio-palette-colors` (space-separated `#rrggbb` values in display order).
+This stores only the active snapshot, without changing any page, stroke or text encoding. All drawn colors remain
+ordinary Xournal++ colors even in readers that ignore or drop the palette attributes. Choosing Werkzeugfarben removes
+only these attributes. Existing files without palette metadata keep their original tool palettes and are not changed
+by opening them or changing tools. Invalid palette metadata is ignored without altering it. Palette selection is a
+preference, separate from drawing undo. Core tests cover metadata validation, arbitrary palette sizes, Unicode names,
+exact color order, gzip save/reopen, unchanged page content and preservation of unrelated XML.
+
+Device regression checks:
+
+- Create two palettes, add a system-picked color, edit it, supplement standard colors, reorder and delete colors;
+  verify the last color cannot be removed. Close the picker both with its close button and by swiping it down;
+  the chosen color must be saved once in either case. Rename, duplicate and delete a palette; cancel deletion once.
+- Select a palette with more than six colors; check every color in the scrolling full bar and compact menu,
+  including white in light and dark mode, VoiceOver labels, pen, pencil, highlighter, shapes, text and both selection
+  recoloring menus. Change the palette while a selection is lifted; the selection menu must update immediately.
+- Set a custom default, create ordinary, PDF and picture notes, then reopen the app. Existing notes retain their
+  palettes. Restore Werkzeugfarben as the default. Open an older note: its six tool colors remain available.
+- Open two different notes in separate windows. Edit or delete a library palette in one; the other retains its
+  snapshot, while its palette selector sees the updated library. Reopen both notes after autosave.
+- Share a .xopp to a second installation with a conflicting palette identity/name: its document colors appear without
+  overwriting the receiving library. Copy the document palette into that library. Verify drawing and undo/redo,
+  save/reopen, compact editing and a short Split View window. UIKit sheets and NSUserDefaults persistence need device
+  checks; they cannot run in the Mac core-test harness.
 
 ## Bleistift: tilt baked into widths
 
@@ -261,7 +309,7 @@ are released).
 
 ## Recoloring a selection
 
-The palette shows the pen's six colors with the lasso too (none marked: they are actions); a tap recolors the
+The palette shows the pen's colors with the lasso too (none marked: they are actions); a tap recolors the
 selection, without one a toast says to select first (TestFlight feedback "Farbänderung funktioniert nicht": the
 palette had no colors with the lasso). The selection's bar has **Farbe** (the palette symbol) with the same colors.
 The selected strokes take the color

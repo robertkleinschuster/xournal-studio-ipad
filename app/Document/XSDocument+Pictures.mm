@@ -1,3 +1,4 @@
+#import "XSColorPalette+Core.h"
 // XSDocument's pictures: a picture put on a page (import, paste, drag and drop) and a new note made of a picture.
 // Pictures are written as upstream writes them: <image> with left/top/right/bottom and the encoded data (base64).
 #import "XSDocument+Internal.h"
@@ -41,6 +42,7 @@ static std::span<std::uint8_t const> Bytes(NSData *data) {
     xopp->AddToTopLayer({XoppImage::Create({0, 0, w, h}, Bytes(data), (int)pixels.width, (int)pixels.height)});
     doc->Pages() = {xopp};
     try {
+        XSSetDefaultPalette(doc->Root());
         io::DocumentFile::Save(*doc, std::filesystem::path(url.fileSystemRepresentation));
         return YES;
     } catch (std::exception const &e) {

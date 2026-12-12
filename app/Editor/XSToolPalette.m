@@ -1,6 +1,8 @@
 #import "XSToolPalette.h"
 
 #import "XSInputPolicy.h"
+#import "XSColorPalettes.h"
+#import "XSColorPaletteSheet.h"
 
 // symbol, name, hint (VoiceOver) of a tool
 static NSArray<NSString *> *ToolInfo(XSTool tool) {
@@ -25,7 +27,7 @@ static NSString *const kSizeNames[] = {@"Fein", @"Mittel", @"Dick"};
 
 @implementation XSToolPalette {
     UIScrollView *_scroll;
-    UIStackView *_stack;
+    UIStackView *_stack, *_swatches;
     NSDictionary<NSNumber *, UIButton *> *_toolButtons;   // by XSTool
     NSArray<UIButton *> *_colorButtons, *_sizeButtons;
     NSArray<UIView *> *_separators;
@@ -42,6 +44,7 @@ static NSString *const kSizeNames[] = {@"Fein", @"Mittel", @"Dick"};
                              @(XSToolShape), @(XSToolText), @(XSToolLaser)];
         [self buildFrame];
         [self buildTools];
+        [self buildPalettePicker];
         if (compact) [self buildCompactControls];
         else [self buildRegularControls];
         [self addInteraction:[UILargeContentViewerInteraction new]];   // big symbols for long presses at large text sizes
@@ -119,23 +122,52 @@ static NSString *const kSizeNames[] = {@"Fein", @"Mittel", @"Dick"};
     _toolButtons = buttons;
 }
 
+// Deferred so edits in another window are visible the next time the menu opens.
+- (void)buildPalettePicker {
+    UIButton *b = [self symbolButton:@"paintpalette" label:@"Farbpalette auswählen und bearbeiten" action:@selector(paletteButtonTapped)];
+    b.showsMenuAsPrimaryAction = YES;
+    __weak XSToolPalette *weakSelf = self;
+    b.menu = [UIMenu menuWithTitle:@"Farbpaletten" children:@[[UIDeferredMenuElement elementWithUncachedProvider:
+        ^(void (^completion)(NSArray<UIMenuElement *> *)) { completion([weakSelf paletteMenuItems]); }]]];
+    [_stack addArrangedSubview:b];
+}
+- (void)paletteButtonTapped {} // menu is the primary action
+
+- (NSArray<UIMenuElement *> *)paletteMenuItems {
+    XSToolSettings *s = _settings;
+    __weak XSToolPalette *weakSelf = self;
+    NSMutableArray *items = [NSMutableArray new];
+    [items addObject:[self option:@"Werkzeugfarben" symbol:nil on:!s.colorPalette handler:^{ s.colorPalette = nil; [weakSelf.delegate paletteChangedColorPalette:weakSelf]; }]];
+    for (XSColorPalette *p in XSColorPalettes.shared.palettes) {
+        [items addObject:[self option:p.name symbol:nil on:[s.colorPalette.identifier isEqualToString:p.identifier] &&
+            [s.colorPalette.rgb isEqualToArray:p.rgb] && [s.colorPalette.name isEqualToString:p.name] handler:^{ s.colorPalette = p; [weakSelf.delegate paletteChangedColorPalette:weakSelf]; }]];
+    }
+    [items addObject:[UIAction actionWithTitle:@"Paletten bearbeiten …" image:[UIImage systemImageNamed:@"slider.horizontal.3"] identifier:nil
+        handler:^(UIAction *a) { [weakSelf managePalettes]; }]];
+    return items;
+}
+- (void)managePalettes {
+    UIResponder *responder = self;
+    while (responder && ![responder isKindOfClass:UIViewController.class]) responder = responder.nextResponder;
+    if (!responder) return;
+    __weak XSToolPalette *weakSelf = self;
+    XSColorPaletteSheet *sheet = [[XSColorPaletteSheet alloc] initWithSettings:_settings changed:^{ [weakSelf changed]; [weakSelf.delegate paletteChangedColorPalette:weakSelf]; }];
+    UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:sheet];
+    nav.modalPresentationStyle = UIModalPresentationFormSheet;
+    nav.preferredContentSize = CGSizeMake(480, 640);
+    [(UIViewController *)responder presentViewController:nav animated:YES completion:nil];
+}
+
 - (void)buildRegularControls {
     UIView *first = [self separator], *second = [self separator], *third = [self separator];
     _separators = @[first, second];
     [_stack addArrangedSubview:first];
-    NSMutableArray *buttons = [NSMutableArray new];
-    for (NSUInteger i = 0; i < 6; i++) {
-        UIButton *b = [UIButton buttonWithType:UIButtonTypeCustom];
-        b.tag = (NSInteger)i;
-        b.layer.cornerRadius = 13;
-        b.showsLargeContentViewer = YES;
-        [b.widthAnchor constraintEqualToConstant:26].active = YES;
-        [b.heightAnchor constraintEqualToConstant:26].active = YES;
-        [b addTarget:self action:@selector(colorTapped:) forControlEvents:UIControlEventTouchUpInside];
-        [_stack addArrangedSubview:b];
-        [buttons addObject:b];
-    }
-    _colorButtons = buttons;
+    _swatches = [UIStackView new];
+    _swatches.axis = UILayoutConstraintAxisVertical;
+    _swatches.alignment = UIStackViewAlignmentCenter;
+    _swatches.spacing = 6;
+    [_stack addArrangedSubview:_swatches];
+    NSMutableArray *buttons;
     [_stack addArrangedSubview:second];
     buttons = [NSMutableArray new];
     for (NSUInteger i = 0; i < (NSUInteger)XSToolSizeSteps; i++) {
@@ -246,13 +278,31 @@ static NSString *const kSizeNames[] = {@"Fein", @"Mittel", @"Dick"};
     XSTool tool = s.tool;
     NSArray<UIColor *> *colors = [s colorsFor:tool];
     NSArray<NSString *> *names = [s colorNamesFor:tool];
+    if (_colorButtons.count != colors.count) {
+        for (UIView *b in _colorButtons) [b removeFromSuperview];
+        NSMutableArray *buttons = [NSMutableArray new];
+        for (NSUInteger i = 0; i < colors.count; i++) {
+            UIButton *b = [UIButton buttonWithType:UIButtonTypeCustom];
+            b.tag = (NSInteger)i;
+            b.layer.cornerRadius = 13;
+            b.layer.borderWidth = 1;
+            b.showsLargeContentViewer = YES;
+            [b.widthAnchor constraintEqualToConstant:30].active = YES;
+            [b.heightAnchor constraintEqualToConstant:30].active = YES;
+            [b addTarget:self action:@selector(colorTapped:) forControlEvents:UIControlEventTouchUpInside];
+            [_swatches addArrangedSubview:b];
+            [buttons addObject:b];
+        }
+        _colorButtons = buttons;
+    }
+    _swatches.hidden = colors.count == 0;
     NSInteger color = tool == XSToolLasso ? -1 : [s colorIndexFor:tool];   // the lasso's colors are actions, none chosen
     for (UIButton *b in _colorButtons) {
         b.hidden = colors.count == 0;
         if (b.hidden) continue;
         b.backgroundColor = colors[(NSUInteger)b.tag];
         b.layer.borderColor = [UIColor.labelColor resolvedColorWithTraitCollection:self.traitCollection].CGColor;
-        b.layer.borderWidth = b.tag == color ? 3 : 0;
+        b.layer.borderWidth = b.tag == color ? 3 : 0.5;
         b.accessibilityLabel = names[(NSUInteger)b.tag];
         b.largeContentTitle = names[(NSUInteger)b.tag];
         b.accessibilityTraits = b.tag == color ? UIAccessibilityTraitSelected | UIAccessibilityTraitButton : UIAccessibilityTraitButton;

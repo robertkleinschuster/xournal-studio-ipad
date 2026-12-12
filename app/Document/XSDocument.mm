@@ -1,4 +1,5 @@
 #import "XSDocument+Internal.h"
+#import "XSColorPalette+Core.h"
 #include "XSPageRenderer.h"
 #import "XSDiagnostics.h"
 
@@ -85,6 +86,7 @@ static std::shared_ptr<xs::Picture> Decode(XmlElement const &e) { return xs::Dec
 
 + (BOOL)write:(XoppDocument &)doc to:(NSURL *)url error:(NSError **)error {
     try {
+        XSSetDefaultPalette(doc.Root());
         io::DocumentFile::Save(doc, PathOf(url));
         return YES;
     } catch (std::exception const &e) {
@@ -367,6 +369,14 @@ static bool Holds(Selection const *s, XmlElementPtr const &e) {
 }
 
 #pragma mark - Saving
+
+- (XSColorPalette *)colorPalette { return XSAppPalette(ReadColorPalette(_doc->Root())); }
+
+- (void)setColorPalette:(XSColorPalette *)palette {
+    if (!WriteColorPalette(_doc->Root(), XSCorePalette(palette))) return;
+    _changes++;
+    [self scheduleAutosave];
+}
 
 - (void)setURL:(NSURL *)url { _url = url; }
 
