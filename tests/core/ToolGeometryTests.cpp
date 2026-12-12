@@ -8,6 +8,42 @@
 
 namespace xournal::tests
 {
+    TEST(ToolGeometry, LineEndpointsRotateResizeAndKeepOppositeEndFixed)
+    {
+        for (auto ends : {std::vector<Point>{{10, 20}, {110, 20}},
+                          std::vector<Point>{{30, 120}, {30, 20}},
+                          std::vector<Point>{{100, 150}, {20, 40}}})
+        {
+            auto line = LineFrameOf(ends);
+            ASSERT_TRUE(line);
+            EXPECT_EQ(Handle::TopLeft, line->At(ends[0]));
+            EXPECT_EQ(Handle::BottomRight, line->At(ends[1]));
+            EXPECT_EQ(Handle::Move, line->At({(ends[0].x + ends[1].x) / 2, (ends[0].y + ends[1].y) / 2}));
+            EXPECT_EQ(Handle::None, line->At({500, 500}));
+            for (Handle h : {Handle::TopLeft, Handle::BottomRight})
+            {
+                Point tip = h == Handle::TopLeft ? ends[0] : ends[1];
+                Point fixed = h == Handle::TopLeft ? ends[1] : ends[0];
+                Point from{tip.x + 2, tip.y - 3}, to{from.x + 45, from.y - 65};
+                auto m = line->Drag(h, from, to);
+                EXPECT_NEAR(fixed.x, m.Apply(fixed).x, 1e-10);
+                EXPECT_NEAR(fixed.y, m.Apply(fixed).y, 1e-10);
+                EXPECT_NEAR(tip.x + 45, m.Apply(tip).x, 1e-10);
+                EXPECT_NEAR(tip.y - 65, m.Apply(tip).y, 1e-10);
+            }
+            EXPECT_EQ(Matrix{}, line->Drag(Handle::BottomRight, ends[1], ends[0]));
+        }
+        EXPECT_FALSE(LineFrameOf({{1, 1}, {1, 1}}));
+        EXPECT_FALSE(LineFrameOf({{0, 0}, {20, 1}, {40, 0}}));
+        EXPECT_FALSE(LineFrameOf(ShapeOutline(ShapeKind::Rectangle, {0, 0}, {100, 100}, 2)));
+        auto arrow = ShapeOutline(ShapeKind::Arrow, {10, 20}, {110, 20}, 2);
+        auto line = LineFrameOf(arrow);
+        ASSERT_TRUE(line);
+        auto m = line->Drag(Handle::BottomRight, {110, 20}, {10, 220});
+        for (auto& p : arrow) p = m.Apply(p);
+        EXPECT_TRUE(LineFrameOf(arrow));
+    }
+
     TEST(ToolGeometry, LassoSelectsWhatIsWhollyInside)
     {
         std::vector<Point> lasso{ { 0, 0 }, { 100, 0 }, { 100, 100 }, { 0, 100 } };

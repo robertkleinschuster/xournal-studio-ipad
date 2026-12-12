@@ -6,6 +6,57 @@
 
 namespace xournal
 {
+    std::optional<LineFrame> LineFrameOf(std::vector<Point> const& p)
+    {
+        if (p.size() != 2 && p.size() != 5) return std::nullopt;
+        Point a = p[0], b = p[1];
+        double dx = b.x - a.x, dy = b.y - a.y, length = std::hypot(dx, dy);
+        if (length < 1e-6) return std::nullopt;
+        if (p.size() == 5)
+        {
+            if (std::hypot(p[3].x - b.x, p[3].y - b.y) > 1e-6) return std::nullopt;
+            double cross[2], along[2];
+            for (int i = 0; i < 2; ++i)
+            {
+                Point h = p[i == 0 ? 2 : 4];
+                double x = h.x - b.x, y = h.y - b.y;
+                cross[i] = (dx * y - dy * x) / length;
+                along[i] = (dx * x + dy * y) / length;
+                if (along[i] >= 0 || along[i] < -length * 0.8) return std::nullopt;
+            }
+            if (cross[0] * cross[1] >= 0 ||
+                std::abs(cross[0] + cross[1]) > 1e-4 * length ||
+                std::abs(along[0] - along[1]) > 1e-4 * length) return std::nullopt;
+        }
+        return LineFrame{a, b};
+    }
+
+    Handle LineFrame::At(Point p) const
+    {
+        double a = std::hypot(p.x - start.x, p.y - start.y);
+        double b = std::hypot(p.x - end.x, p.y - end.y);
+        if (std::min(a, b) <= radius) return a <= b ? Handle::TopLeft : Handle::BottomRight;
+        double dx = end.x - start.x, dy = end.y - start.y;
+        double length2 = dx * dx + dy * dy;
+        double t = length2 > 0 ? std::clamp(((p.x - start.x) * dx + (p.y - start.y) * dy) / length2, 0.0, 1.0) : 0;
+        return std::hypot(p.x - start.x - t * dx, p.y - start.y - t * dy) <= radius ? Handle::Move : Handle::None;
+    }
+
+    Matrix LineFrame::Drag(Handle grabbed, Point from, Point to) const
+    {
+        if (grabbed == Handle::Move) return Matrix::Translation(to.x - from.x, to.y - from.y);
+        if (grabbed != Handle::TopLeft && grabbed != Handle::BottomRight) return {};
+        Point anchor = grabbed == Handle::TopLeft ? end : start;
+        Point tip = grabbed == Handle::TopLeft ? start : end;
+        double x = tip.x - anchor.x, y = tip.y - anchor.y, length2 = x * x + y * y;
+        double u = x + to.x - from.x, v = y + to.y - from.y;
+        // Keep a nonzero shaft so it can always be selected and edited again.
+        if (length2 < 1e-12 || std::hypot(u, v) < 1) return {};
+        double c = (x * u + y * v) / length2, s = (x * v - y * u) / length2;
+        return Matrix::Translation(-anchor.x, -anchor.y) * Matrix{c, s, -s, c, 0, 0} *
+            Matrix::Translation(anchor.x, anchor.y);
+    }
+
     bool InPolygon(std::vector<Point> const& polygon, Point p)
     {
         if (polygon.size() < 3)

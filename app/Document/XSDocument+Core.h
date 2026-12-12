@@ -47,6 +47,7 @@
 /// The topmost stroke, text or picture under a point (a tap with the lasso).
 - (xournal::Selection)selectAt:(xournal::Point)point radius:(double)radius onPage:(NSInteger)index;
 - (xournal::Rect)boundsOfSelection:(xournal::Selection const &)selection onPage:(NSInteger)index;
+- (std::optional<xournal::LineFrame>)lineOfSelection:(xournal::Selection const &)selection onPage:(NSInteger)index;
 /// Moves/scales the selection (undoable).
 - (void)transformSelection:(xournal::Selection const &)selection by:(xournal::Matrix const &)m onPage:(NSInteger)index;
 /// Moves the selection between pages, in source-to-target page coordinates, as one undo step.

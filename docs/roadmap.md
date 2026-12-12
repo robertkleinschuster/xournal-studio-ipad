@@ -149,6 +149,13 @@ drag and drop, Cmd-V) and Vision's quality on real handwriting on the iPad; OCR 
 
 ## Queue: feedback (TestFlight and the portal; acted on by the dev-portal's feedback agent - its docs/feedback-agent.md - in order, crashes first)
 
+- 2026-12-12 16:36 UTC, iPad (iPad15,7, iPadOS 27.2.1), TestFlight AHAcOwJHENdvoiVEBSRUGQs:
+  "Linien als Linien bearbeitbar und nicht als Rechteck". Screenshot: a horizontal arrow selected with four rectangle
+  corners. **Done:** individual straight lines and arrows show two endpoint handles; dragging an end changes length
+  and direction around the fixed opposite end, dragging the shaft moves it. Existing undo, copy, recolor and .xopp
+  persistence retain the stroke's identity and width; groups and other objects retain rectangular selection.
+  Core geometry and page-edit regressions plus device checks ([editor.md](editor.md#editing-line-endpoints)).
+
 - 2026-12-12 16:21 UTC, iPad (iPad12,1, iPadOS 27.0.1), portal AP_V_JbG6nvm12dPlACSaqQ:
   "Mehrere anpassbare Farbpaletten, installationsweit, auswählbar und mit Standardpalette für neue Dokumente".
   No screenshots attached. **Done:** palette selector in both editing layouts and a management sheet for creating,

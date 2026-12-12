@@ -209,6 +209,23 @@ and paste into any page of any note, centered where tapped (or in the middle of 
 page; Cmd+V without such a copy pastes the clipboard's pictures (docs/documents.md). When the selection is dropped,
 its layer stays until the tiles show it again (no flicker).
 
+### Editing line endpoints
+
+A single selected straight line or arrow has two handles at its actual start and tip, with a dashed shaft instead
+of a rectangle (TestFlight 2026-12-12, "Linien als Linien bearbeitbar und nicht als Rechteck"). Drag either endpoint
+to change length and direction while the other stays fixed; drag the shaft to move the whole stroke, including
+across pages. Finger and Pencil work alike, and the handle hit radius stays 14 screen points at every zoom.
+The endpoint follows the drag without jumping to the initial touch. Collapsing the shaft below one page point
+resets the preview. The arrow head turns and scales with the shaft; stroke widths and colors stay unchanged.
+Each drag is one undo step. Copy, recolor, save and reopen keep the line editable. Two-point straight strokes and
+five-point symmetric arrow outlines qualify, including held/recognized lines and arrows; handwriting, other shapes
+and selections of several objects keep their rectangular frame. No private shape metadata is needed in .xopp.
+
+Device checks: select horizontal, vertical and diagonal lines and arrows, move each endpoint past the opposite end,
+move the shaft across pages, cancel a drag by adding a second finger, undo/redo, copy/paste, recolor and save/reopen.
+Repeat with Pencil and finger, zoomed in/out, and with an endpoint at a page edge or gap. Check groups, handwriting,
+rectangles and pictures still use their usual selection frame and resizing.
+
 ## Shapes and straightening
 
 Shapes are previewed while dragging and written as one ordinary stroke without pressure, as wide as average

@@ -203,6 +203,12 @@ namespace xournal
         return r;
     }
 
+    std::optional<LineFrame> PageEditor::LineOf(Selection const& selection) const
+    {
+        if (!selection.items.empty() || selection.strokes.size() != 1 || !ink.Contains(selection.strokes[0])) return std::nullopt;
+        return LineFrameOf(ink.Get(selection.strokes[0]).shape.points);
+    }
+
     void PageEditor::Transform(Selection const& selection, Matrix const& m)
     {
         for (StrokeId id : selection.strokes)

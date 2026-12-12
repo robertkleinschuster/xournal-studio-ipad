@@ -32,6 +32,7 @@ using xournal::Matrix;
     CAShapeLayer *_lassoLayer;
     // the selection
     xournal::Selection _selection;
+    std::optional<xournal::LineFrame> _line;
     xournal::Rect _bounds;                // page units
     CALayer *_lifted;
     CGFloat _liftedZoom;
@@ -76,11 +77,20 @@ using xournal::Matrix;
     return {_bounds, XSSelectionChrome.margin * k, XSSelectionChrome.handleSize * k};
 }
 
+- (xournal::Handle)handleAt:(xournal::Point)p {
+    if (_line) {
+        auto line = *_line;
+        line.radius = XSSelectionChrome.handleSize * [self unitsPerScreenPoint:_page];
+        return line.At(p);
+    }
+    return [self frame].At(p);
+}
+
 // The selection's page takes precedence even when its frame overlaps a gap or another page.
 - (XSPageView *)selectionPageAtOverlayPoint:(CGPoint)point {
     if (!self.hasSelection || [self index] == NSNotFound) return nil;
     CGPoint p = [_host.overlayView convertPoint:point toView:_page];
-    return [self frame].At({p.x / _page.unit, p.y / _page.unit}) != xournal::Handle::None ? _page : nil;
+    return [self handleAt:{p.x / _page.unit, p.y / _page.unit}] != xournal::Handle::None ? _page : nil;
 }
 
 #pragma mark - Pencil
@@ -89,7 +99,7 @@ using xournal::Matrix;
     _touch = touch;
     if (self.hasSelection && page == _page) {
         xournal::Point p = [self unitsOf:touch inPage:page];
-        _handle = [self frame].At(p);
+        _handle = [self handleAt:p];
         if (_handle != xournal::Handle::None) {   // a drag of the selection
             _from = p;
             _preview = {};
@@ -135,7 +145,9 @@ using xournal::Matrix;
         auto frame = [self frame];
         auto to = [self unitsOf:touch inPage:_page];
         BOOL picture = _selection.strokes.empty() && _selection.items.size() == 1 && _selection.items[0]->Name() == L"image";
-        if (picture) {
+        if (_line) {
+            _preview = _line->Drag(_handle, _from, to);
+        } else if (picture) {
             CGSize size = [_host.document sizeOfPage:[self index]];
             _preview = frame.DragOnPage(_handle, _from, to, {size.width, size.height}, 8 * [self unitsPerScreenPoint:_page]);
         } else {
@@ -206,6 +218,7 @@ using xournal::Matrix;
     _selection = selection;
     // The preview may cross onto either neighbour, regardless of page-view insertion order.
     _page.layer.zPosition = XSToolLayerZ;
+    _line = [host.document lineOfSelection:_selection onPage:[self index]];
     _bounds = [host.document boundsOfSelection:selection onPage:[self index]];
     [self renderLifted];
     // The tiles render without it; until they show that, they still show it - the layer waits (translucent ink would
@@ -304,6 +317,7 @@ using xournal::Matrix;
     }
     [host.document transformSelection:_selection by:m onPage:[self index]];
     [host toolChangedDocument];
+    _line = [host.document lineOfSelection:_selection onPage:[self index]];
     _bounds = [host.document boundsOfSelection:_selection onPage:[self index]];
     _preview = {};
     [self renderLifted];
@@ -339,6 +353,12 @@ using xournal::Matrix;
     xournal::Rect r = xournal::Rect::FromCorners(a, b);
     CGFloat unit = _page.unit;
     CGRect inPage = CGRectMake(r.x * unit, r.y * unit, r.width * unit, r.height * unit);
+    if (_line) {
+        auto start = _preview.Apply(_line->start), end = _preview.Apply(_line->end);
+        [_chrome showLineFrom:[_page convertPoint:CGPointMake(start.x * unit, start.y * unit) toView:_chrome]
+                          to:[_page convertPoint:CGPointMake(end.x * unit, end.y * unit) toView:_chrome] barVisible:bar];
+        return;
+    }
     [_chrome showAround:[_page convertRect:inPage toView:_chrome] barVisible:bar];
 }
 

@@ -70,6 +70,34 @@ namespace xournal::tests
         }
     }
 
+    TEST(PageEditor, EndpointEditsKeepLineIdentityAndRoundTripWithExactUndo)
+    {
+        Editing e;
+        auto editor = e.Editor();
+        Selection selection{{e.fileStrokes[1]}, {}};
+        auto line = editor.LineOf(selection);
+        ASSERT_TRUE(line);
+        EXPECT_FALSE(editor.LineOf(Selection{e.fileStrokes, {}}));
+        EXPECT_FALSE(editor.LineOf(Selection{{e.fileStrokes[0]}, {}}));
+        auto before = e.Snapshot();
+        auto undo = editor.Capture(selection);
+        double width = e.ink.Get(selection.strokes[0]).shape.width;
+        editor.Transform(selection, line->Drag(Handle::BottomRight, line->end, {80, 80}));
+        auto after = e.Snapshot();
+        auto edited = editor.LineOf(selection);
+        ASSERT_TRUE(edited);
+        EXPECT_NEAR(80, edited->end.x, 1e-10);
+        EXPECT_NEAR(80, edited->end.y, 1e-10);
+        EXPECT_DOUBLE_EQ(width, e.ink.Get(selection.strokes[0]).shape.width);
+        auto bytes = io::SerializeXml(*after);
+        Editing reopened(std::string_view(reinterpret_cast<char const*>(bytes.data()), bytes.size()));
+        EXPECT_TRUE(reopened.Editor().LineOf(Selection{{reopened.fileStrokes[1]}, {}}));
+        auto redo = editor.Restore(undo);
+        ExpectSame(before, e.Snapshot());
+        editor.Restore(redo);
+        ExpectSame(after, e.Snapshot());
+    }
+
     TEST(PageEditor, TransferAcrossPagesRemainsSelectableAndUndoRestoresBothPages)
     {
         // Both directions, at equal and unequal page scales (zoom cancels in the view conversion).

@@ -99,6 +99,7 @@
     CGPoint corners[4] = {{CGRectGetMinX(f), CGRectGetMinY(f)}, {CGRectGetMaxX(f), CGRectGetMinY(f)},
                           {CGRectGetMaxX(f), CGRectGetMaxY(f)}, {CGRectGetMinX(f), CGRectGetMaxY(f)}};
     for (int i = 0; i < 4; i++) {
+        _handles[(NSUInteger)i].hidden = NO;
         _handles[(NSUInteger)i].bounds = CGRectMake(0, 0, s, s);
         _handles[(NSUInteger)i].position = corners[i];
     }
@@ -112,6 +113,20 @@
     x = MAX(8, MIN(x, self.bounds.size.width - size.width - 8));
     y = MAX(self.safeAreaInsets.top + 4, MIN(y, self.bounds.size.height - size.height - 8));
     _bar.frame = CGRectMake(x, y, size.width, size.height);
+}
+
+// Reuse the command bar placement, with just two handles at the actual endpoints.
+- (void)showLineFrom:(CGPoint)start to:(CGPoint)end barVisible:(BOOL)bar {
+    CGRect rect = CGRectStandardize(CGRectMake(start.x, start.y, end.x - start.x, end.y - start.y));
+    [self showAround:rect barVisible:bar];
+    UIBezierPath *path = [UIBezierPath bezierPath];
+    [path moveToPoint:start];
+    [path addLineToPoint:end];
+    _frame.path = path.CGPath;
+    _handles[0].position = start;
+    _handles[1].position = end;
+    _handles[2].hidden = YES;
+    _handles[3].hidden = YES;
 }
 
 // Keep the bar interactive; route the frame even where no page lies below it.

@@ -7,6 +7,7 @@
 #include "xournal/model/Geometry.h"
 
 #include <vector>
+#include <optional>
 
 namespace xournal
 {
@@ -44,6 +45,18 @@ namespace xournal
         /// and the opposite frame corner fixed. Beyond the distance it is a free drag, not a page clamp.
         Matrix DragOnPage(Handle grabbed, Point from, Point to, Size page, double distance) const;
     };
+
+    /// A single line or arrow: endpoint handles and a narrow hit area along its shaft.
+    /// TopLeft/BottomRight name the start/end; sizes are page units at the current zoom.
+    struct LineFrame
+    {
+        Point start, end;
+        double radius = 10;
+        Handle At(Point p) const;
+        Matrix Drag(Handle grabbed, Point from, Point to) const;
+    };
+    /// Exact straight strokes and the five-point arrow outline; never approximate handwriting.
+    std::optional<LineFrame> LineFrameOf(std::vector<Point> const& points);
 
     enum class ShapeKind { Line, Arrow, Rectangle, Ellipse };
 

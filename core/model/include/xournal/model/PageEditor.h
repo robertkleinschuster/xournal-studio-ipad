@@ -10,6 +10,7 @@
 // as their elements at the end of the top layer, in drawing order - where they are drawn on screen too.
 
 #include "xournal/model/InkStore.h"
+#include "xournal/model/ToolGeometry.h"
 #include "xournal/model/StrokeCut.h"
 #include "xournal/model/XoppPage.h"
 
@@ -108,6 +109,7 @@ namespace xournal
         Selection SelectAt(Point p, double radius, TextMeasure const& measure) const;
         /// The area of the selection (strokes with their widths).
         Rect BoundsOf(Selection const& selection, TextMeasure const& measure) const;
+        std::optional<LineFrame> LineOf(Selection const& selection) const;
         /// Moves/scales the selection by `m` (strokes keep their widths; texts scale their size).
         void Transform(Selection const& selection, Matrix const& m);
         /// "Farbe der ausgewählten Striche" (as the Windows app): the selection's strokes get `color` in place - same

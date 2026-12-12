@@ -126,6 +126,10 @@ static Selection SelectionOf(PagePlacement const &p) {
     return [self editorOfPage:index].BoundsOf(selection, kMeasure);
 }
 
+- (std::optional<xournal::LineFrame>)lineOfSelection:(Selection const &)selection onPage:(NSInteger)index {
+    return [self editorOfPage:index].LineOf(selection);
+}
+
 - (void)transformSelection:(Selection const &)selection by:(Matrix const &)m onPage:(NSInteger)index {
     PageEditor editor = [self editorOfPage:index];
     xournal::Rect before = editor.BoundsOf(selection, kMeasure);
