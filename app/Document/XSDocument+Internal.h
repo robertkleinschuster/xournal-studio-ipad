@@ -59,6 +59,8 @@ namespace xs
 @end
 
 @interface XSDocument (Editing)
+/// One named undo step, explicitly grouped outside undo/redo (the editor does not group by event).
+- (void)registerStep:(void (^)(XSDocument *target))handler name:(NSString *)name;
 /// Undo: applying `swap` (the core's PageEditor) undoes the last change of the page; its inverse becomes the redo, and
 /// so on. The step names the page by its identity (pages may move in between).
 - (void)registerSwap:(xournal::PageSwap)swap page:(NSInteger)index name:(NSString *)name;

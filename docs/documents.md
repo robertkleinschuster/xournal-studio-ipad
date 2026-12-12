@@ -37,6 +37,20 @@ zoomed out (several pages visible), including deleting page 2 of a two-page note
 inserting and dragging pages, then rotating or resizing the window: the page shown, its highlight and thumbnails
 must agree, with the zoom preserved. These UIKit callback checks require a device; the Mac core tests do not run UIKit.
 
+Background-change regression checks (TestFlight 2026-12-12, "Bei Hintergrundsänderung abgestürzt"):
+the editor turns event grouping off, so changing the paper uses the same explicitly grouped undo registration as
+the editing tools. Undo/redo uses the manager's existing group; each change remains one step named "Hintergrund".
+On an iPad:
+
+- Open a note with handwriting, show the navigator and change its paper through Leer, Kariert, Liniert and Gepunktet,
+  including the first edit after opening and after undoing all edits. The page and thumbnail must update without a crash.
+- Undo each change separately, then redo each one; handwriting, paper color and ruling parameters must stay intact.
+  Choosing the current paper again must not add an undo step. Save and reopen to check the final paper.
+- Change the paper, move its page in the navigator, then undo/redo both edits: the background must follow that page.
+  PDF and picture backgrounds must still have no paper menu.
+
+These menu and NSUndoManager checks require iOS; `tools/core-test` on OS X 10.9 does not run the app layer.
+
 ## Export (`app/Export`)
 
 "Teilen und exportieren" (the editor's share button; a note's context menu in the library):

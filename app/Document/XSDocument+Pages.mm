@@ -73,12 +73,11 @@ using namespace xournal;
     page.Background().SetAttribute(L"style", FromUtf8(style.UTF8String));
     __weak XSDocument *weakSelf = self;
     uint64_t pageID = _slots[(size_t)index]->id;
-    [self.undoManager registerUndoWithTarget:self handler:^(XSDocument *target) {
+    [self registerStep:^(XSDocument *target) {
         XSDocument *s = weakSelf;
         NSInteger now = [s indexOfPageID:pageID];
         if (now != NSNotFound) [s setPaper:old ofPage:now];
-    }];
-    [self.undoManager setActionName:@"Hintergrund"];
+    } name:@"Hintergrund"];
     [self pageChanged:index rect:CGRectMake(0, 0, page.Width(), page.Height()) added:NO];
     return YES;
 }

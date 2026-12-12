@@ -149,6 +149,13 @@ drag and drop, Cmd-V) and Vision's quality on real handwriting on the iPad; OCR 
 
 ## Queue: feedback (TestFlight and the portal; acted on by the dev-portal's feedback agent - its docs/feedback-agent.md - in order, crashes first)
 
+- 2026-12-12 16:01 UTC, iPad (iPad15,7, iPadOS 27.2.1): "Bei Hintergrundsänderung abgestürzt".
+  Build 56's crash log shows NSUndoManager rejecting an undo registration from a menu action; changing the paper
+  registered outside a group while the editor disables event grouping. **Done:** paper changes use the editing tools'
+  explicit undo-step registration, including the inverse during undo/redo. Each change stays one "Hintergrund" step,
+  following its page identity. Device regression checks cover all paper choices, undo/redo, page moves and reopening
+  ([documents.md](documents.md#page-navigator-and-full-screen)).
+
 - 2026-12-12 10:35 UTC, iPad (iPad15,7, iPadOS 27.2.1): "Verschieben von Schrift über Seiten funktioniert nicht. Schrift wird zwar angezeigt aber kann nicht mehr verschoben werden".
   The screenshot shows handwriting moved onto the following page with Auswählen active. **Done:** dragging an existing
   selection across pages transfers its elements into the destination page's coordinates and keeps it selected there;
