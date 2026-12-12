@@ -37,7 +37,8 @@ A finger held on a word of the PDF (0.45 s) selects it; moving the finger withou
 reading order (PDFKit's `selectionFromPoint:toPoint:`); while selecting, the page does not scroll. Lifted: the edit
 menu with **Kopieren** (plain text to the clipboard) and **Ganze Seite** (the page's whole text). A tap anywhere ends
 the selection without drawing, erasing or placing text. The selection is one page, read-only, and never part of the
-note. Long press works in every tool, including Auswählen, with finger drawing both on and off, and in the compact
+note. Long press works in every tool, including Auswählen (unless its **Auswählen mit** option is **Nur Stift**),
+with finger drawing both on and off, and in the compact
 viewer and light editor. An unfinished finger action is abandoned when the hold recognizes (erased strokes restored,
 no undo step); the selected tool and finger drawing preference stay unchanged. A hold away from PDF text keeps the
 tool's normal behavior. While the Pencil writes, holds are ignored for palm rejection; putting the Pencil down ends

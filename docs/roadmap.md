@@ -149,6 +149,15 @@ drag and drop, Cmd-V) and Vision's quality on real handwriting on the iPad; OCR 
 
 ## Queue: feedback (TestFlight and the portal; acted on by the dev-portal's feedback agent - its docs/feedback-agent.md - in order, crashes first)
 
+- 2026-12-12 16:42 UTC, iPad (iPad15,7, iPadOS 27.2.1), TestFlight AC9ZvytsFBKnfiNLIT3p12w:
+  "Markieren nur mit Stift, nur mit Finger oder beides; neben der Seite immer scrollen, auf der Seite scrollen,
+  wenn Finger nicht markieren dürfen". Screenshot: rectangle selection with an active selection on page 6.
+  **Done:** Auswählen's menu offers remembered Nur Stift / Nur Finger / Stift und Finger (default), independent of
+  finger drawing, for selection and transforms alike. One finger always scrolls when starting outside paper;
+  on paper it scrolls when finger editing is off, including over selections/pictures. Pencil-only selection also
+  suppresses finger PDF text holds. Palm rejection and two-finger scrolling/zoom remain. Shared input-rule regressions
+  and device checks documented ([editor.md](editor.md#lasso-selection)).
+
 - 2026-12-12 16:40 UTC, iPad (iPad12,1, iPadOS 27.0.1), TestFlight AFjBb6lLMBBj_8ZhBjEC_-U:
   "Tippen am oberen Bildschirmrand / Navigationsleiste scrollt unabsichtlich zum Dokumentanfang".
   Screenshot: page 3 of 3, with an arrow pointing at the upper bar. **Done:** disabled UIKit's status-bar

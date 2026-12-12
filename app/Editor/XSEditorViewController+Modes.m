@@ -1,7 +1,7 @@
 // The editor's modes, driven by the size class (never by the device):
 //
 //  - Regular width (iPad, wide Split View): the full editor - the vertical palette with every tool, page editing,
-//    pictures, paste. The Pencil writes; fingers select with the lasso, else write by XSInputPolicy's rule.
+//    pictures, paste. The Pencil writes; fingers select by the selection preference, else write by XSInputPolicy's rule.
 //  - Compact width (iPhone, narrow Split View, Slide Over): the viewer by default. "Bearbeiten" switches to light
 //    editing - the horizontal palette (Stift, Textmarker, Radierer, color and size, undo, redo) where one finger writes
 //    and two fingers scroll and zoom; "Fertig" goes back to viewing. A quick note opens editing at once.
@@ -28,7 +28,7 @@
 
 - (BOOL)fingerWrites {
     if (![self editable]) return NO;
-    if (_settings.tool == XSToolLasso) return YES;   // selecting and moving is independent of finger drawing
+    if (_settings.tool == XSToolLasso) return XSSelectionAllowsFinger(_settings.selectionInput);   // independent of finger drawing
     return [self regular] ? XSInputPolicy.shared.fingerWrites : YES;   // light editing on a compact width is for fingers
 }
 
@@ -123,7 +123,7 @@
 
 - (void)paletteChangedFingerDrawing:(XSToolPalette *)palette {
     [self applyInputPolicy];
-    NSString *text = _settings.tool == XSToolLasso ? @"Auswählen mit einem Finger – zwei Finger scrollen" : XSInputPolicy.shared.fingerWrites ? @"Finger zeichnen – zwei Finger scrollen"
+    NSString *text = XSInputPolicy.shared.fingerWrites ? @"Finger zeichnen – zwei Finger scrollen"
                                                        : @"Nur der Apple Pencil zeichnet – Finger scrollen";
     [self showHUD:text];
 }

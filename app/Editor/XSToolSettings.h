@@ -3,6 +3,7 @@
 // shape, the text font, whether holding the Pencil still straightens a stroke and whether the pen recognizes shapes.
 // Values are Xournal++'s.
 #import <UIKit/UIKit.h>
+#import "XSSelectionInput.h"
 
 NS_ASSUME_NONNULL_BEGIN
 
@@ -53,6 +54,8 @@ extern const NSInteger XSToolSizeSteps;   // sizes offered per tool (fine, mediu
 @property (nonatomic) NSInteger laserSeconds;
 /// Auswählen: a rectangle dragged from corner to corner instead of a lasso drawn around (as the Windows app offers).
 @property (nonatomic) BOOL rectangleSelection;
+/// Auswählen: independently of finger drawing; applies to selecting, moving and resizing.
+@property (nonatomic) XSSelectionInput selectionInput;
 
 /// The palette's colors for a tool (Xournal++'s pen colors; its usual highlighter colors; graphite greys and three
 /// colored leads for the pencil), or a chosen custom palette; none for eraser and laser. The lasso uses pen colors to recolor.

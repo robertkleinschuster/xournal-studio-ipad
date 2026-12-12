@@ -93,7 +93,7 @@ NS_ASSUME_NONNULL_BEGIN
 - (BOOL)fullEditor;
 /// Writing is possible: regular width, or compact width while editing.
 - (BOOL)editable;
-/// One finger writes now (XSInputPolicy in regular width; always while editing in compact width).
+/// One finger edits now (selection preference for Auswählen, otherwise XSInputPolicy or compact editing).
 - (BOOL)fingerWrites;
 - (void)installPalettes;
 - (void)applySizeClass;
@@ -106,7 +106,7 @@ NS_ASSUME_NONNULL_BEGIN
 
 @interface XSEditorViewController (Input) <UIPencilInteractionDelegate, UIGestureRecognizerDelegate>
 - (void)installInput;
-/// A touch on the pages (from XSDocumentView): the Pencil always writes, a finger when it writes (fingerWrites).
+/// A touch on the pages (from XSDocumentView): selection input preference applies to Pencil and finger; otherwise fingerWrites.
 - (void)touchBegan:(UITouch *)touch event:(UIEvent *)event;
 - (void)touchMoved:(UITouch *)touch event:(UIEvent *)event;
 - (void)touchEnded:(UITouch *)touch event:(UIEvent *)event cancelled:(BOOL)cancelled;
@@ -116,6 +116,8 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)resetPencil;
 /// Fingers scroll or write after the rule changed (XSInputPolicy, the mode).
 - (void)applyInputPolicy;
+/// Set the pan threshold before a new touch is delivered, using its initial location.
+- (void)preparePanAtOverlayPoint:(CGPoint)point event:(nullable UIEvent *)event;
 /// A short confirmation in the middle of the screen (also announced to VoiceOver).
 - (void)showHUD:(NSString *)text;
 @end

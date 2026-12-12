@@ -1,7 +1,7 @@
 // The editor's input:
 //
-//  - Writing: the Apple Pencil always writes with the current tool (one touch at a time); a finger writes when
-//    fingers write (XSInputPolicy; always with the lasso or while editing in compact width) - then two fingers scroll and zoom.
+//  - Writing: the Apple Pencil writes with the current tool (unless selection is finger-only) (one touch at a time); a finger writes when
+//    fingers write (XSInputPolicy; selection preference for the lasso; always while editing in compact width) - then two fingers scroll and zoom.
 //  - Palm rejection, by rules: while the Pencil writes the scroll view's gestures are off (a resting palm neither
 //    scrolls nor zooms); when the Pencil touches while a finger writes, that finger was the palm - its stroke is taken
 //    back (XSEditorTool -abandon); a second finger takes a writing finger's stroke back (it is a scroll, zoom or tap);
@@ -51,9 +51,26 @@
 
 - (void)applyInputPolicy {
     BOOL finger = [self fingerWrites];
-    // a writing finger leaves scrolling to two fingers; the pinch needs two anyway
-    _scroll.panGestureRecognizer.minimumNumberOfTouches = finger ? 2 : 1;
-    if (!finger && _writingTouch.type == UITouchTypeDirect) [self abandonWriting:nil];
+    // The first touch's hit test sets two fingers only for editing on a page; margins always take one.
+    _scroll.panGestureRecognizer.minimumNumberOfTouches = 1;
+    if ((!finger && _writingTouch.type == UITouchTypeDirect) ||
+        (_settings.tool == XSToolLasso && !XSSelectionAllowsPencil(_settings.selectionInput) &&
+         _writingTouch.type == UITouchTypePencil)) [self abandonWriting:nil];
+}
+
+- (void)preparePanAtOverlayPoint:(CGPoint)point event:(UIEvent *)event {
+    if (!event || event.type != UIEventTypeTouches || _writingTouch ||
+        _scroll.panGestureRecognizer.state != UIGestureRecognizerStatePossible) return;
+    for (UITouch *touch in event.allTouches) {
+        // Keep the initial threshold until every finger lifts, even after crossing a page edge.
+        if (touch.phase == UITouchPhaseMoved || touch.phase == UITouchPhaseStationary) return;
+        if (touch.type == UITouchTypeIndirectPointer) {
+            _scroll.panGestureRecognizer.minimumNumberOfTouches = 1;
+            return;
+        }
+    }
+    BOOL onPage = [self pageAtContentPoint:[_overlay convertPoint:point toView:_content]] != nil;
+    _scroll.panGestureRecognizer.minimumNumberOfTouches = XSScrollTouches([self fingerWrites], onPage);
 }
 
 #pragma mark - Writing touches
@@ -69,6 +86,7 @@
 - (void)touchBegan:(UITouch *)touch event:(UIEvent *)event {
     BOOL isPencil = touch.type == UITouchTypePencil;
     if (isPencil) {
+        if (_settings.tool == XSToolLasso && !XSSelectionAllowsPencil(_settings.selectionInput)) return;
         // The Pencil takes over from a held finger; end its gesture before holding scrolling for writing.
         _pdfHold.enabled = NO;
         _pdfHold.enabled = YES;
@@ -90,8 +108,12 @@
     if (_writingTouch) return;
     id<XSEditorTool> tool = self.tool;
     // A selection's frame can extend into the margin (a page-wide picture's corners, for example).
-    XSPageView *page = [[self lasso] selectionPageAtOverlayPoint:[touch locationInView:_overlay]];
-    if (!page) page = [self pageAtContentPoint:[touch locationInView:_content]];
+    XSPageView *page = [self pageAtContentPoint:[touch locationInView:_content]];
+    // Fingers starting outside paper always scroll, including over a selection frame in the margin.
+    if (isPencil) {
+        XSPageView *selectionPage = [[self lasso] selectionPageAtOverlayPoint:[touch locationInView:_overlay]];
+        if (selectionPage) page = selectionPage;
+    }
     if (!tool || !page) return;
     _writingTouch = touch;
     [_hover hide];

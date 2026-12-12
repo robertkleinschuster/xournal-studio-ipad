@@ -23,10 +23,14 @@ static const CGFloat kGap = 18;          // between pages, points at zoom 1
 
 // Above the pages, not zoomed: tool chrome; touches pass through it except where its subviews take them.
 @interface XSOverlayView : UIView
+@property (nonatomic, weak) XSEditorViewController *editor;
 @end
 @implementation XSOverlayView
 - (UIView *)hitTest:(CGPoint)point withEvent:(UIEvent *)event {
     UIView *hit = [super hitTest:point withEvent:event];
+    // Also covers selection chrome that routes directly to the document view, bypassing the scroll view's hit test.
+    XSEditorViewController *editor = self.editor;
+    if (editor && (hit == self || hit == editor->_content)) [editor preparePanAtOverlayPoint:point event:event];
     return hit == self ? nil : hit;
 }
 @end
@@ -110,6 +114,7 @@ static NSHashTable<XSEditorViewController *> *OpenEditors(void) {
     _content.editor = self;
     [_scroll addSubview:_content];
     _overlay = [[XSOverlayView alloc] initWithFrame:self.view.bounds];
+    ((XSOverlayView *)_overlay).editor = self;
     _overlay.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     [self.view addSubview:_overlay];
 

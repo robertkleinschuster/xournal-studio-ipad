@@ -11,7 +11,7 @@ static NSArray<NSString *> *ToolInfo(XSTool tool) {
         case XSToolPencil: return @[@"pencil", @"Bleistift", @"Schräg gehalten schattiert er breiter; nochmal tippen: Optionen"];
         case XSToolHighlighter: return @[@"highlighter", @"Textmarker", @"Nochmal tippen: Optionen"];
         case XSToolEraser: return @[@"eraser", @"Radierer", @"Nochmal tippen: genau oder ganze Striche"];
-        case XSToolLasso: return @[@"lasso", @"Lasso", @"Mit Finger oder Pencil auswählen und verschieben; Bilder direkt ziehen, Ecken skalieren; zwei Finger scrollen"];
+        case XSToolLasso: return @[@"lasso", @"Lasso", @"Auswählen und verschieben; erneut tippen für Lasso, Rechteck und Eingabe mit Stift oder Finger"];
         case XSToolShape: return @[@"line.diagonal", @"Formen", @"Nochmal tippen: Linie, Pfeil, Rechteck, Ellipse"];
         case XSToolText: return @[@"textformat", @"Text", @"Auf die Seite tippen und schreiben; nochmal tippen: Schrift"];
         case XSToolLaser: return @[@"cursorarrow.rays", @"Laserpointer", @"Zeigt, ohne zu schreiben; nochmal tippen: wie lange die Spur bleibt"];
@@ -269,6 +269,8 @@ static NSString *const kSizeNames[] = {@"Fein", @"Mittel", @"Dick"};
                                    forState:UIControlStateNormal];
     [_toolButtons[@(XSToolLasso)] setImage:[self symbol:s.rectangleSelection ? @"rectangle.dashed" : @"lasso"]
                                   forState:UIControlStateNormal];
+    NSArray *selectionInputs = @[@"Stift und Finger", @"Nur Stift", @"Nur Finger"];
+    _toolButtons[@(XSToolLasso)].accessibilityValue = selectionInputs[(NSUInteger)s.selectionInput];
     if (_compact) [self refreshCompact];
     else [self refreshRegular];
 }
@@ -430,6 +432,11 @@ static NSString *const kSizeNames[] = {@"Fein", @"Mittel", @"Dick"};
             return [UIMenu menuWithTitle:@"Auswählen" children:@[
                 [self option:@"Lasso" symbol:@"lasso" on:!s.rectangleSelection handler:^{ s.rectangleSelection = NO; }],
                 [self option:@"Rechteck" symbol:@"rectangle.dashed" on:s.rectangleSelection handler:^{ s.rectangleSelection = YES; }],
+                [UIMenu menuWithTitle:@"Auswählen mit" children:@[
+                    [self option:@"Nur Stift" symbol:@"applepencil" on:s.selectionInput == XSSelectionInputPencilOnly handler:^{ s.selectionInput = XSSelectionInputPencilOnly; }],
+                    [self option:@"Nur Finger" symbol:@"hand.point.up" on:s.selectionInput == XSSelectionInputFingerOnly handler:^{ s.selectionInput = XSSelectionInputFingerOnly; }],
+                    [self option:@"Stift und Finger" symbol:nil on:s.selectionInput == XSSelectionInputBoth handler:^{ s.selectionInput = XSSelectionInputBoth; }],
+                ]],
             ]];
         case XSToolLaser: {
             NSMutableArray *items = [NSMutableArray new];

@@ -12,7 +12,7 @@ and zoom - or write, see [Input](#input-pencil-fingers-palm-rejection). When the
 | Bleistift | graphite colors; tilted, it shades wider (see below) | "Halten macht Linien, Pfeile und Formen" | `<stroke tool="pen">`, per-segment widths carrying pressure and tilt |
 | Textmarker | one width, translucent | "Halten macht Linien, Pfeile und Formen" | `<stroke tool="highlighter">` with alpha 0x7f |
 | Radierer | exact: cuts strokes at its circle; or whole strokes | "Genau (an der Kontur)" / "Ganze Striche" | pieces of the stroke (see below) |
-| Lasso | draw around things to select them, or tap one | - | moved/scaled elements in place |
+| Lasso | draw around things to select them, or tap one | Lasso / Rechteck, Auswählen mit | moved/scaled elements in place |
 | Formen | line, arrow, rectangle, ellipse dragged out | the shape | one pen stroke of even width, as Xournal++'s shape tools |
 | Text | tap to write, tap a text to edit it | the font (Sans, Serif, Monospace) | `<text font size x y color>`, as upstream writes it |
 
@@ -96,7 +96,8 @@ finger the pencil draws its plain width. A reopened pencil stroke is a pen strok
 
 ## Input: Pencil, fingers, palm rejection
 
-A long finger press on a PDF word selects text in every tool, independently of **Mit dem Finger zeichnen**;
+A long finger press on a PDF word selects text in every tool, independently of **Mit dem Finger zeichnen**
+(except Auswählen with **Nur Stift**);
 dragging extends it and lifting offers **Kopieren** / **Ganze Seite**. The unfinished finger action is taken back,
 the tool stays selected. A tap dismisses the selection without writing. See [PDF text selection](pdf.md#selecting-and-copying-text)
 for the gesture and device regression checks.
@@ -149,12 +150,42 @@ into its corners; "Ganze Striche" with it removes the strokes the square touches
 
 ## Lasso selection
 
-With **Auswählen** (lasso or rectangle), one finger selects, moves and scales even when **Mit dem Finger zeichnen**
-is off; two fingers scroll and zoom. A finger starting on a picture grabs and moves it in the same drag; a tap
-leaves it selected. Existing selections keep their corner handles for scaling. The handles also work outside the white page
-(for example with a page-wide picture): drag a corner inward to shrink proportionally. Pencil selection works as before.
-Switching back to a drawing tool restores the finger drawing preference. A second finger or a Pencil arriving
-cancels the finger's uncommitted move; a completed move is one undo step.
+With **Auswählen** (lasso or rectangle), tap the active tool again and choose **Auswählen mit**:
+**Nur Stift**, **Nur Finger**, or **Stift und Finger** (default, preserving existing behavior).
+The preference is remembered across launches in `XSToolSettings`, independently of **Mit dem Finger zeichnen**.
+It applies to selecting, moving, resizing and tapping to paste; a disabled device cannot start a tool action.
+With Nur Stift, a finger scrolls on paper, including over selected objects and pictures; a finger hold does not
+select PDF text with this tool either. With Nur Finger, Pencil touches leave selections and scrolling alone.
+
+A finger starting beside paper or in a page gap always scrolls with one finger, for every tool and finger drawing
+setting. On paper, two fingers scroll and zoom when a finger can edit; otherwise one finger scrolls. The overlay's
+initial hit test sets the pan threshold before UIKit delivers the touch, and keeps it for that gesture so crossing
+a page edge does not turn a scroll into an edit or vice versa. A new finger action must start on paper, even if a
+selection frame extends into the margin. The Pencil can still grab handles outside paper when enabled.
+While the Pencil writes, palm rejection continues to hold pan and pinch.
+
+When finger selection is enabled, starting on a picture grabs and moves it in the same drag; a tap leaves it
+selected. Existing selections keep their handles for scaling. Switching back to a drawing tool restores the finger
+drawing preference. A second finger or an enabled Pencil arriving cancels the finger's uncommitted move; a completed
+move is one undo step.
+
+Device regression checks for selection input (TestFlight 2026-12-12):
+
+- For Lasso and Rechteck, try all three input choices with finger drawing both on and off. Select, move, resize,
+  directly drag a picture, tap to paste, undo/redo and reopen the app. Only the chosen devices may edit; the choice
+  survives reopening. Check the menu checkmark and VoiceOver value.
+- In Nur Stift, scroll with one finger on empty paper, selected ink, a picture and PDF text; holding a PDF word must
+  not select it. In the other modes, edit with one finger on paper and scroll/zoom with two; add a second finger
+  during a move and verify cancellation without an undo entry.
+- In every mode start a one-finger scroll beside paper and in a page gap, also over handles extending into the margin.
+  Cross onto paper without editing. Start an edit on paper and cross into the margin without starting a scroll.
+  Repeat zoomed out/in, with the navigator open, after rotation and in Split View. Check drawing tools with finger
+  drawing on/off, compact editing and the viewer, plus trackpad scrolling. Controls and ruler gestures stay usable.
+- In Nur Finger, touch with Pencil during a finger selection: the Pencil must not cancel it. In the other modes,
+  Pencil takeover cancels unfinished finger editing and a resting palm cannot scroll while the Pencil edits.
+
+The Mac regression tests cover device permissions and pan thresholds; UIKit touch dispatch and persistence need
+these device checks.
 
 Pictures snap to the four page edges when moved or proportionally resized with finger or Pencil (TestFlight
 2026-12-11, "Bilder auf Rand snapping"). The actual picture edge, rather than the selection frame's margin, aligns
@@ -184,16 +215,16 @@ Device regression checks for moving across pages:
 Device regression checks (TestFlight 2026-12-11, "Bild kann nicht verschoben werden"):
 - After writing with the Pencil, leave finger drawing off, choose Auswählen and drag an inserted picture with one finger.
 - Tap a picture, move it again, resize by a corner, undo/redo and reopen the saved note.
-- With a page-wide picture, drag each corner inward from outside the white page, with finger and Pencil, at page
-  width and zoomed out. Check proportional shrink, undo/redo, save/reopen, and a corner overlapping a page gap or
-  neighbouring page. Touches away from the selection still reach their ordinary page. These UIKit routing checks
+- With a page-wide picture, drag each corner inward with an enabled Pencil from outside the white page, and with an
+  enabled finger starting on paper, at page width and zoomed out. Check proportional shrink, undo/redo, save/reopen,
+  and a corner overlapping a page gap or neighbouring page. Fingers starting in the margin scroll. These UIKit routing checks
   require a device; core tests cover the geometry and saved picture edits.
 - Move a picture near each page edge and a page corner at page width and different zooms, from inside and outside;
   check that its content aligns exactly, a farther drag releases it, and a tap leaves it in place. Resize from each
   corner toward horizontal and vertical page edges: proportions stay fixed. Check undo/redo and save/reopen, both
   finger and Pencil, and that text/ink selections still move freely.
 - During a finger drag add a second finger to zoom: the preview resets without moving the picture or adding undo.
-- Switch between Auswählen and Stift: one finger selects with the former and scrolls with the latter; check both selection modes.
+- Switch between Auswählen and Stift: check the selection input choice and finger drawing preference independently, in both selection modes.
 
 
 Xournal++'s rule: a stroke is selected when all its points are inside the lasso, a text or picture when its whole area
@@ -223,7 +254,7 @@ and selections of several objects keep their rectangular frame. No private shape
 
 Device checks: select horizontal, vertical and diagonal lines and arrows, move each endpoint past the opposite end,
 move the shaft across pages, cancel a drag by adding a second finger, undo/redo, copy/paste, recolor and save/reopen.
-Repeat with Pencil and finger, zoomed in/out, and with an endpoint at a page edge or gap. Check groups, handwriting,
+Repeat with each enabled input, zoomed in/out; at a page edge or gap, only Pencil may start outside paper. Check groups, handwriting,
 rectangles and pictures still use their usual selection frame and resizing.
 
 ## Shapes and straightening

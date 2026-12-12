@@ -102,7 +102,7 @@ rotation or a Split View resize lays the pages out once, keeping the page in sig
 
 ## Input
 
-The Apple Pencil always writes; fingers write by `XSInputPolicy`'s rules (the user's switch, else automatic: not once a
+The selection tool has its own remembered Pencil/finger/both input choice. Other tools accept the Apple Pencil; fingers write by `XSInputPolicy`'s rules (the user's switch, else automatic: not once a
 Pencil has written on the device). Palm rejection is by rules too: scrolling is off while the Pencil writes, a writing
-finger's stroke is taken back when the Pencil or a second finger comes. Two- and three-finger taps undo and redo; Pencil
+finger's stroke is taken back when the Pencil or a second finger comes. Margins always scroll with one finger; paper requires two when fingers edit. Pencil
 hover shows where the Pencil would write on iPads that report hover ([editor.md](editor.md#input-pencil-fingers-palm-rejection)).

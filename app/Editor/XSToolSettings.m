@@ -47,6 +47,7 @@ static UIColor *RGB(int v) {
     s->_recognizeShapes = [d[@"recognizeShapes"] boolValue];
     s->_snapEnds = d[@"snapEnds"] ? [d[@"snapEnds"] boolValue] : YES;
     s->_snapAxes = d[@"snapAxes"] ? [d[@"snapAxes"] boolValue] : YES;
+    s->_selectionInput = (XSSelectionInput)MAX(XSSelectionInputBoth, MIN(XSSelectionInputFingerOnly, [d[@"selectionInput"] integerValue]));
     s->_rectangleSelection = [d[@"rectangleSelection"] boolValue];
     NSInteger laser = [d[@"laserSeconds"] integerValue];
     s->_laserSeconds = laser == 1 || laser == 2 || laser == 4 ? laser : 2;
@@ -80,7 +81,7 @@ static UIColor *RGB(int v) {
     [NSUserDefaults.standardUserDefaults setObject:@{
         @"colors": colors, @"sizes": sizes, @"tool": @(_tool), @"previous": @(_previousTool),
         @"wholeStrokes": @(_wholeStrokeEraser), @"squareEraser": @(_squareEraser), @"shape": @(_shape), @"font": @(_textFont), @"straighten": @(_holdToStraighten),
-        @"recognizeShapes": @(_recognizeShapes), @"rectangleSelection": @(_rectangleSelection), @"laserSeconds": @(_laserSeconds),
+        @"recognizeShapes": @(_recognizeShapes), @"rectangleSelection": @(_rectangleSelection), @"selectionInput": @(_selectionInput), @"laserSeconds": @(_laserSeconds),
         @"snapEnds": @(_snapEnds), @"snapAxes": @(_snapAxes), @"pressure": @(_pressure),
     } forKey:kDefaultsKey];
 }
@@ -102,6 +103,7 @@ static UIColor *RGB(int v) {
 - (void)setRecognizeShapes:(BOOL)v { _recognizeShapes = v; [self save]; }
 - (void)setSnapEnds:(BOOL)v { _snapEnds = v; [self save]; }
 - (void)setSnapAxes:(BOOL)v { _snapAxes = v; [self save]; }
+- (void)setSelectionInput:(XSSelectionInput)v { _selectionInput = v; [self save]; }
 - (void)setRectangleSelection:(BOOL)v { _rectangleSelection = v; [self save]; }
 - (void)setLaserSeconds:(NSInteger)v { _laserSeconds = v; [self save]; }
 

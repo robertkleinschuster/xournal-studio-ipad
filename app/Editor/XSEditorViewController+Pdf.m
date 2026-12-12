@@ -110,6 +110,7 @@
 - (BOOL)pdfHoldShouldBeginAt:(CGPoint)contentPoint {
     // A resting hand while the Pencil writes must never start a selection. A writing finger, however,
     // can turn into a text selection: the recognizer cancels that tool's unfinished action.
+    if (_settings.tool == XSToolLasso && !XSSelectionAllowsFinger(_settings.selectionInput)) return NO;
     if (_writingTouch && _writingTouch.type == UITouchTypePencil) return NO;
     XSPageView *view;
     NSInteger pdfPage;
