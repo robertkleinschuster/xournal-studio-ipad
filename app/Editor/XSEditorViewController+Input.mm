@@ -17,6 +17,7 @@
 #import "XSDebugOverlay.h"
 #import "XSDocument.h"
 #import "XSHoverIndicator.h"
+#import "XSEraserGeometry.h"
 #import "XSInputPolicy.h"
 #import "XSLassoTool.h"
 #import "XSPageView.h"
@@ -248,7 +249,8 @@
     }
     CGFloat points = page.unit * _scroll.zoomScale;   // screen points per page unit
     double size = [self.settings sizeFor:kind];
-    CGFloat diameter = kind == XSToolEraser ? 2 * size * points : size * points;
+    CGFloat diameter = kind == XSToolEraser
+        ? 2 * XSEraserRadius(size, self.settings.preciseEraser, points) * points : size * points;
     UIColor *color = kind == XSToolEraser ? UIColor.systemGrayColor : [self.settings colorFor:kind];
     [_hover showAt:[g locationInView:_overlay] diameter:diameter color:color];
 }

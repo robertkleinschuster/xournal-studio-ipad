@@ -10,7 +10,7 @@ static NSArray<NSString *> *ToolInfo(XSTool tool) {
         case XSToolPen: return @[@"pencil.tip", @"Stift", @"Nochmal tippen: Optionen (Halten begradigt, Enden verbinden, Einrasten, Formen erkennen)"];
         case XSToolPencil: return @[@"pencil", @"Bleistift", @"Schräg gehalten schattiert er breiter; nochmal tippen: Optionen"];
         case XSToolHighlighter: return @[@"highlighter", @"Textmarker", @"Nochmal tippen: Optionen"];
-        case XSToolEraser: return @[@"eraser", @"Radierer", @"Nochmal tippen: genau oder ganze Striche"];
+        case XSToolEraser: return @[@"eraser", @"Radierer", @"Nochmal tippen: genau, ganze Striche oder Präzisionsgröße"];
         case XSToolLasso: return @[@"lasso", @"Lasso", @"Auswählen und verschieben; erneut tippen für Lasso, Rechteck und Eingabe mit Stift oder Finger"];
         case XSToolShape: return @[@"line.diagonal", @"Formen", @"Nochmal tippen: Linie, Pfeil, Rechteck, Ellipse"];
         case XSToolText: return @[@"textformat", @"Text", @"Auf die Seite tippen und schreiben; nochmal tippen: Schrift"];
@@ -287,6 +287,7 @@ static NSString *const kSizeNames[] = {@"Fein", @"Mittel", @"Dick"};
                                    forState:UIControlStateNormal];
     [_toolButtons[@(XSToolLasso)] setImage:[self symbol:s.rectangleSelection ? @"rectangle.dashed" : @"lasso"]
                                   forState:UIControlStateNormal];
+    _toolButtons[@(XSToolEraser)].accessibilityValue = s.preciseEraser ? @"Präzise (bildschirmfest)" : nil;
     NSArray *selectionInputs = @[@"Stift und Finger", @"Nur Stift", @"Nur Finger"];
     _toolButtons[@(XSToolLasso)].accessibilityValue = selectionInputs[(NSUInteger)s.selectionInput];
     if (_compact) [self refreshCompact];
@@ -333,7 +334,7 @@ static NSString *const kSizeNames[] = {@"Fein", @"Mittel", @"Dick"};
     _separators[0].alpha = colors.count ? 1 : 0;
     BOOL sizes = tool != XSToolLasso && tool != XSToolLaser;
     _separators[1].alpha = sizes ? 1 : 0;
-    NSInteger size = [s sizeIndexFor:tool];
+    NSInteger size = tool == XSToolEraser && s.preciseEraser ? -1 : [s sizeIndexFor:tool];
     for (UIButton *b in _sizeButtons) {
         b.hidden = !sizes;
         if (!sizes) continue;
@@ -357,7 +358,7 @@ static NSString *const kSizeNames[] = {@"Fein", @"Mittel", @"Dick"};
     _colorWell.layer.borderColor = [(colors.count ? UIColor.systemBackgroundColor : UIColor.labelColor)
                                     resolvedColorWithTraitCollection:self.traitCollection].CGColor;
     NSString *color = colors.count ? [s colorNamesFor:tool][(NSUInteger)[s colorIndexFor:tool]] : nil;
-    NSString *size = kSizeNames[[s sizeIndexFor:tool]];
+    NSString *size = tool == XSToolEraser && s.preciseEraser ? @"Präzise (bildschirmfest)" : kSizeNames[[s sizeIndexFor:tool]];
     _colorWell.accessibilityValue = color ? [NSString stringWithFormat:@"%@, %@", color, size] : size;
     _colorWell.menu = [self colorAndSizeMenu];
 }
@@ -446,6 +447,7 @@ static NSString *const kSizeNames[] = {@"Fein", @"Mittel", @"Dick"};
                 [self option:@"Genau (an der Kontur)" symbol:@"eraser" on:!s.wholeStrokeEraser handler:^{ s.wholeStrokeEraser = NO; }],
                 [self option:@"Ganze Striche" symbol:@"eraser.line.dashed" on:s.wholeStrokeEraser handler:^{ s.wholeStrokeEraser = YES; }],
                 [UIMenu menuWithTitle:@"" image:nil identifier:nil options:UIMenuOptionsDisplayInline children:@[
+                    [self preciseEraserOption],
                     [self option:@"Quadratischer Radierer" symbol:@"square" on:s.squareEraser handler:^{ s.squareEraser = !s.squareEraser; }],
                 ]],
             ]];
@@ -504,6 +506,14 @@ static NSString *const kSizeNames[] = {@"Fein", @"Mittel", @"Dick"};
     return [image imageWithRenderingMode:UIImageRenderingModeAlwaysOriginal];
 }
 
+- (UIAction *)preciseEraserOption {
+    XSToolSettings *s = _settings;
+    UIAction *a = [self option:@"Präzise (bildschirmfest)" symbol:@"scope" on:s.preciseEraser
+                      handler:^{ s.preciseEraser = !s.preciseEraser; }];
+    a.subtitle = @"Sehr klein; beim Hineinzoomen auf der Seite immer feiner";
+    return a;
+}
+
 // The compact bar's color and size: two inline sections.
 - (UIMenu *)colorAndSizeMenu {
     XSToolSettings *s = _settings;
@@ -517,9 +527,10 @@ static NSString *const kSizeNames[] = {@"Fein", @"Mittel", @"Dick"};
                                    handler:^{ [s setColorIndex:(NSInteger)i for:tool]; [weakSelf.delegate palette:weakSelf choseColor:colors[i]]; }]];
     }
     for (NSInteger k = 0; k < XSToolSizeSteps; k++) {
-        [sizeItems addObject:[self option:kSizeNames[k] symbol:nil on:k == [s sizeIndexFor:tool]
+        [sizeItems addObject:[self option:kSizeNames[k] symbol:nil on:k == [s sizeIndexFor:tool] && !(tool == XSToolEraser && s.preciseEraser)
                                   handler:^{ [s setSizeIndex:k for:tool]; }]];
     }
+    if (tool == XSToolEraser) [sizeItems addObject:[self preciseEraserOption]];
     NSMutableArray *sections = [NSMutableArray new];
     if (colorItems.count) {
         [sections addObject:[UIMenu menuWithTitle:@"Farbe" image:nil identifier:nil options:UIMenuOptionsDisplayInline children:colorItems]];

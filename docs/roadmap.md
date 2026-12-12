@@ -150,6 +150,13 @@ drag and drop, Cmd-V) and Vision's quality on real handwriting on the iPad; OCR 
 ## Queue: feedback (TestFlight and the portal; acted on by the dev-portal's feedback agent - its docs/feedback-agent.md - in order, crashes first)
 
 
+- 2026-12-12 18:30 UTC, iPad (iPad12,1, iPadOS 27.0.1), TestFlight AHXWTi-mo2XLkXuYDxZelE4:
+  "Zusätzliche Radierergröße, quasi null Durchmesser, auf dem Bildschirm gleich groß; beim Hineinzoomen präzise löschen".
+  Screenshot: eraser active on a zoomed graph, page 3 of 4. **Done:** remembered Präzise (bildschirmfest) size in
+  the eraser options and compact size menu; one-screen-point radius converted with layout scale and zoom for
+  erasing, outline and hover. Normal sizes clear precision; toolbar positions stay fixed. Core geometry/cut
+  regressions and device checks documented ([editor.md](editor.md#exact-eraser)).
+
 - 2026-12-12 18:21 UTC, iPad (iPad15,7, iPadOS 27.2.1), TestFlight AGre0cwTr2E6-fUXxGmIxMs:
   "Flächenfülltool … fehlt". **Done:** Formen → Fläche füllen draws closed freehand filled contours
   and fills existing single closed strokes by tapping inside. Uses ordinary Xournal++ fill-only strokes,

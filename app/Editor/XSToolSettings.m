@@ -40,6 +40,7 @@ static UIColor *RGB(int v) {
     s->_previousTool = (XSTool)MAX(0, MIN(kTools - 1, [d[@"previous"] integerValue]));
     s->_wholeStrokeEraser = [d[@"wholeStrokes"] boolValue];
     s->_squareEraser = [d[@"squareEraser"] boolValue];
+    s->_preciseEraser = [d[@"preciseEraser"] boolValue];
     s->_shape = (XSShape)MAX(0, MIN(XSShapeFill, [d[@"shape"] integerValue]));
     s->_textFont = (XSTextFont)MAX(0, MIN(XSTextFontMono, [d[@"font"] integerValue]));
     s->_holdToStraighten = d[@"straighten"] ? [d[@"straighten"] boolValue] : YES;
@@ -80,7 +81,7 @@ static UIColor *RGB(int v) {
     }
     [NSUserDefaults.standardUserDefaults setObject:@{
         @"colors": colors, @"sizes": sizes, @"tool": @(_tool), @"previous": @(_previousTool),
-        @"wholeStrokes": @(_wholeStrokeEraser), @"squareEraser": @(_squareEraser), @"shape": @(_shape), @"font": @(_textFont), @"straighten": @(_holdToStraighten),
+        @"preciseEraser": @(_preciseEraser), @"wholeStrokes": @(_wholeStrokeEraser), @"squareEraser": @(_squareEraser), @"shape": @(_shape), @"font": @(_textFont), @"straighten": @(_holdToStraighten),
         @"recognizeShapes": @(_recognizeShapes), @"rectangleSelection": @(_rectangleSelection), @"selectionInput": @(_selectionInput), @"laserSeconds": @(_laserSeconds),
         @"snapEnds": @(_snapEnds), @"snapAxes": @(_snapAxes), @"pressure": @(_pressure),
     } forKey:kDefaultsKey];
@@ -94,6 +95,7 @@ static UIColor *RGB(int v) {
 }
 
 - (void)setWholeStrokeEraser:(BOOL)v { _wholeStrokeEraser = v; [self save]; }
+- (void)setPreciseEraser:(BOOL)v { _preciseEraser = v; [self save]; }
 - (void)setSquareEraser:(BOOL)v { _squareEraser = v; [self save]; }
 - (void)setShape:(XSShape)v { _shape = v; [self save]; }
 - (void)setTextFont:(XSTextFont)v { _textFont = v; [self save]; }
@@ -135,7 +137,7 @@ static UIColor *RGB(int v) {
 - (NSInteger)colorIndexFor:(XSTool)tool { return MAX(0, MIN(_colors[tool], (NSInteger)[self colorsFor:tool].count - 1)); }
 - (void)setColorIndex:(NSInteger)index for:(XSTool)tool { _colors[tool] = MAX(0, MIN((NSInteger)[self colorsFor:tool].count - 1, index)); [self save]; }
 - (NSInteger)sizeIndexFor:(XSTool)tool { return _sizes[tool]; }
-- (void)setSizeIndex:(NSInteger)index for:(XSTool)tool { _sizes[tool] = MAX(0, MIN(XSToolSizeSteps - 1, index)); [self save]; }
+- (void)setSizeIndex:(NSInteger)index for:(XSTool)tool { if (tool == XSToolEraser) _preciseEraser = NO; _sizes[tool] = MAX(0, MIN(XSToolSizeSteps - 1, index)); [self save]; }
 - (double)sizeOf:(XSTool)tool step:(NSInteger)step { return kSizes[tool][MAX(0, MIN(XSToolSizeSteps - 1, step))]; }
 
 - (UIColor *)colorFor:(XSTool)tool {

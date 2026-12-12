@@ -1,4 +1,5 @@
 #import "XSEraserTool.h"
+#import "XSEraserGeometry.h"
 
 #import "XSDocument+Core.h"
 #import "XSMetrics.h"
@@ -25,7 +26,10 @@
 
 - (NSInteger)activePage { return _page ? _page.page : -1; }
 
-- (double)radius { return [_host.settings sizeFor:XSToolEraser]; }
+- (double)radius {
+    return XSEraserRadius([_host.settings sizeFor:XSToolEraser], _host.settings.preciseEraser,
+                          _page.unit * _host.zoomScale);
+}
 
 - (xournal::Point)unitsOf:(UITouch *)t {
     CGPoint p = [t preciseLocationInView:_page];

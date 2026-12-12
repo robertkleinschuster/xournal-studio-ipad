@@ -26,7 +26,7 @@ device and cannot run in the Mac core-test harness.
 | Stift | ink with pressure (Pencil 1st gen) or constant width (USB-C) | "Halten macht Linien, Pfeile und Formen", "Druck", "Formen erkennen" | `<stroke tool="pen">`, per-segment widths with pressure |
 | Bleistift | graphite colors; tilted, it shades wider (see below) | "Halten macht Linien, Pfeile und Formen" | `<stroke tool="pen">`, per-segment widths carrying pressure and tilt |
 | Textmarker | one width, translucent | "Halten macht Linien, Pfeile und Formen" | `<stroke tool="highlighter">` with alpha 0x7f |
-| Radierer | exact: cuts strokes at its circle; or whole strokes | "Genau (an der Kontur)" / "Ganze Striche" | pieces of the stroke (see below) |
+| Radierer | exact: cuts strokes at its circle; or whole strokes | "Genau (an der Kontur)" / "Ganze Striche", "Präzise (bildschirmfest)" | pieces of the stroke (see below) |
 | Lasso | draw around things to select them, or tap one | Lasso / Rechteck, Auswählen mit | moved/scaled elements in place |
 | Formen | line, arrow, rectangle, ellipse dragged out | the shape | one pen stroke of even width, as Xournal++'s shape tools |
 | Text | tap to write, tap a text to edit it | the font (Sans, Serif, Monospace) | `<text font size x y color>`, as upstream writes it |
@@ -162,6 +162,23 @@ never erased. "Ganze Striche" removes every ink stroke the circle touches.
 same size, aligned with the page, drawn as a square outline. It cuts exactly at the square's sides, grown by half the
 segment's width (core `StrokeCut::InsideSquare`, Liang-Barsky clipping; `EraserShape::Square`, tested), and reaches
 into its corners; "Ganze Striche" with it removes the strokes the square touches.
+
+**Präzise (bildschirmfest)** adds a very small screen-fixed size (TestFlight 2026-12-12). Tap the
+active Radierer again to select it; compact editing also offers it in the size menu. Its radius is one screen
+point, divided by both the page's layout scale and pinch zoom for erasing in page units. Zooming in thus makes
+the cut finer on the page while the outline keeps its two-point diameter on screen. Pencil hover also stays screen-fixed
+(with the hover indicator’s existing four-point visibility minimum).
+The choice persists across launches and tool switches; tapping any normal size returns to page-relative sizing
+and clears precision. With precision active none of the three normal size buttons is selected, and VoiceOver
+names the precision size on the eraser button. Exact/whole-stroke and circle/square choices still apply.
+A positive radius keeps drag interpolation well-defined; core regressions cover screen size at different layout
+scales/zooms, cuts in thin ink and nearby parallel ink left untouched when zoomed in.
+
+Device checks: choose Präzise, tap and drag across small details at page width and increasing zoom; verify the
+small outline stays constant and the cut becomes finer, with no gaps during fast drags. Check nearby handwriting,
+undo/redo (one step per drag), save/reopen, square/whole-stroke modes, finger editing, Pencil hover where available,
+VoiceOver and compact editing. Switch tools and restart: precision remains chosen. Tap each normal size: its
+selection and previous page-relative behavior return. Tool buttons must retain their positions.
 
 ## Lasso selection
 

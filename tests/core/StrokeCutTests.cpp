@@ -1,6 +1,7 @@
 // The exact eraser's cut (StrokeCut): pieces keep their points' text, the segments' widths and every attribute.
 
 #include "TestSupport.h"
+#include "../../app/Editor/XSEraserGeometry.h"
 
 #include "xournal/model/StrokeCut.h"
 #include "xournal/model/Strokes.h"
@@ -9,6 +10,35 @@
 
 namespace xournal::tests
 {
+    TEST(StrokeCut, PrecisionEraserKeepsScreenRadiusAndReachesOnlyNearbyInk)
+    {
+        auto target = Xml(R"(<stroke tool="pen" color="black" width="0.2">-100 0 100 0</stroke>)");
+        auto neighbor = Xml(R"(<stroke tool="pen" color="black" width="0.2">-100 0.5 100 0.5</stroke>)");
+        double previous = 100;
+        // Fit-to-width scaling and pinch zoom both contribute to screen points per page unit.
+        for (double unit : {0.5, 1.0, 2.0})
+        {
+            previous = 100;
+            for (double zoom : {0.4, 1.0, 3.0, 6.0})
+            {
+                double radius = XSEraserRadius(4, true, unit * zoom);
+                EXPECT_DOUBLE_EQ(1, radius * unit * zoom);
+                EXPECT_GT(radius, 0);
+                EXPECT_LT(radius, previous);
+                previous = radius;
+                auto cut = StrokeCut::Erase(*target, {{5, 0}}, radius);
+                ASSERT_TRUE(cut);
+                ASSERT_EQ(2u, cut->size());
+                // Zooming in allows a nearby parallel stroke to remain untouched.
+                auto nearby = StrokeCut::Erase(*neighbor, {{5, 0}}, radius);
+                EXPECT_EQ(radius + 0.1 > 0.5, nearby.has_value());
+                for (double normal : {2.0, 4.0, 8.0})
+                    EXPECT_DOUBLE_EQ(normal, XSEraserRadius(normal, false, unit * zoom));
+            }
+        }
+        EXPECT_DOUBLE_EQ(1, XSEraserRadius(4, true, 0));
+    }
+
     TEST(StrokeCut, CutsAtTheCircleGrownByHalfTheSegmentsWidth)
     {
         auto stroke = Xml(R"(<stroke tool="pen" color="#ff0000ff" width="2 1 1.5 2 2.5" ts="12" extra="x">0 0 10 0 20 0 30 0 40 0</stroke>)");

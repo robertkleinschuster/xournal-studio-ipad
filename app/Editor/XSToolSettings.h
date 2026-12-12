@@ -35,6 +35,8 @@ extern const NSInteger XSToolSizeSteps;   // sizes offered per tool (fine, mediu
 @property (nonatomic) BOOL wholeStrokeEraser;
 /// "Quadratischer Radierer" (Xournal++'s square eraser): a square of side 2 x size instead of a circle.
 @property (nonatomic) BOOL squareEraser;
+/// Additional eraser size: radius of one screen point, independent of page scale and zoom.
+@property (nonatomic) BOOL preciseEraser;
 @property (nonatomic) XSShape shape;
 @property (nonatomic) XSTextFont textFont;
 @property (nonatomic) BOOL holdToStraighten;
