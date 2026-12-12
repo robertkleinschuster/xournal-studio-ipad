@@ -8,7 +8,8 @@
 //    Textmarker, Radierer, one button for the color and size (a menu), undo and redo - light editing with a finger.
 //
 // Everything chosen is kept per tool (XSToolSettings). When there is less room than the bar needs (a short window), it
-// scrolls instead of being cut off or jumping.
+// scrolls instead of being cut off. Regular color and size slots keep their space when their controls are hidden,
+// so switching tools keeps the bar's size, tool positions and scroll content length unchanged.
 #import <UIKit/UIKit.h>
 
 #import "XSToolSettings.h"

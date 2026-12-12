@@ -149,6 +149,13 @@ drag and drop, Cmd-V) and Vision's quality on real handwriting on the iPad; OCR 
 
 ## Queue: feedback (TestFlight and the portal; acted on by the dev-portal's feedback agent - its docs/feedback-agent.md - in order, crashes first)
 
+- 2026-12-12 17:47 UTC, iPad (iPad12,1, iPadOS 27.0.1), TestFlight ADSwShag8UpWV5C0qxLvP04:
+  "Werkzeugbuttons springen, wenn beim Werkzeugwechsel Farben und Optionen ein- und ausgeblendet werden".
+  Screenshot: eraser selected in the vertical toolbar, page 3 of 3. **Done:** regular toolbar reserves fixed color
+  and size slots, hiding unavailable controls inside them without collapsing the layout. Tool changes preserve
+  bar height, tool positions and scroll content length, including with custom palettes and in short windows.
+  Device regression checks documented ([editor.md](editor.md)); compact editing retains its fixed controls.
+
 - 2026-12-12 16:42 UTC, iPad (iPad15,7, iPadOS 27.2.1), TestFlight AC9ZvytsFBKnfiNLIT3p12w:
   "Markieren nur mit Stift, nur mit Finger oder beides; neben der Seite immer scrollen, auf der Seite scrollen,
   wenn Finger nicht markieren dürfen". Screenshot: rectangle selection with an active selection on page 6.

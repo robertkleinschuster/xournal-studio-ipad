@@ -28,6 +28,7 @@ static NSString *const kSizeNames[] = {@"Fein", @"Mittel", @"Dick"};
 @implementation XSToolPalette {
     UIScrollView *_scroll;
     UIStackView *_stack, *_swatches;
+    NSLayoutConstraint *_swatchSpaceHeight;
     NSDictionary<NSNumber *, UIButton *> *_toolButtons;   // by XSTool
     NSArray<UIButton *> *_colorButtons, *_sizeButtons;
     NSArray<UIView *> *_separators;
@@ -166,7 +167,10 @@ static NSString *const kSizeNames[] = {@"Fein", @"Mittel", @"Dick"};
     _swatches.axis = UILayoutConstraintAxisVertical;
     _swatches.alignment = UIStackViewAlignmentCenter;
     _swatches.spacing = 6;
-    [_stack addArrangedSubview:_swatches];
+    UIView *swatchSpace = [self spaceForControl:_swatches width:44 height:0];
+    _swatchSpaceHeight = [swatchSpace.heightAnchor constraintEqualToConstant:0];
+    _swatchSpaceHeight.active = YES;
+    [_stack addArrangedSubview:swatchSpace];
     NSMutableArray *buttons;
     [_stack addArrangedSubview:second];
     buttons = [NSMutableArray new];
@@ -178,13 +182,27 @@ static NSString *const kSizeNames[] = {@"Fein", @"Mittel", @"Dick"};
         [b.heightAnchor constraintEqualToConstant:30].active = YES;
         b.layer.cornerRadius = 8;
         [b addTarget:self action:@selector(sizeTapped:) forControlEvents:UIControlEventTouchUpInside];
-        [_stack addArrangedSubview:b];
+        [_stack addArrangedSubview:[self spaceForControl:b width:34 height:30]];
         [buttons addObject:b];
     }
     _sizeButtons = buttons;
     [_stack addArrangedSubview:third];
     _finger = [self symbolButton:@"hand.draw" label:@"Mit dem Finger zeichnen" action:@selector(fingerTapped:)];
     [_stack addArrangedSubview:_finger];
+}
+
+// Hide the control inside its slot, rather than an arranged subview: tool changes must not
+// shrink the centered bar or its scroll content and move all the tool buttons.
+// A zero height lets the caller supply a height constraint that follows the palette's color count.
+- (UIView *)spaceForControl:(UIView *)control width:(CGFloat)width height:(CGFloat)height {
+    UIView *space = [UIView new];
+    control.translatesAutoresizingMaskIntoConstraints = NO;
+    [space addSubview:control];
+    [space.widthAnchor constraintEqualToConstant:width].active = YES;
+    if (height > 0) [space.heightAnchor constraintEqualToConstant:height].active = YES;
+    [control.centerXAnchor constraintEqualToAnchor:space.centerXAnchor].active = YES;
+    [control.centerYAnchor constraintEqualToAnchor:space.centerYAnchor].active = YES;
+    return space;
 }
 
 - (void)buildCompactControls {
@@ -280,6 +298,9 @@ static NSString *const kSizeNames[] = {@"Fein", @"Mittel", @"Dick"};
     XSTool tool = s.tool;
     NSArray<UIColor *> *colors = [s colorsFor:tool];
     NSArray<NSString *> *names = [s colorNamesFor:tool];
+    NSUInteger colorSlots = 0;
+    for (NSNumber *t in _tools) colorSlots = MAX(colorSlots, [s colorsFor:(XSTool)t.integerValue].count);
+    _swatchSpaceHeight.constant = colorSlots ? colorSlots * 30 + (colorSlots - 1) * 6 : 0;
     if (_colorButtons.count != colors.count) {
         for (UIView *b in _colorButtons) [b removeFromSuperview];
         NSMutableArray *buttons = [NSMutableArray new];
@@ -309,9 +330,9 @@ static NSString *const kSizeNames[] = {@"Fein", @"Mittel", @"Dick"};
         b.largeContentTitle = names[(NSUInteger)b.tag];
         b.accessibilityTraits = b.tag == color ? UIAccessibilityTraitSelected | UIAccessibilityTraitButton : UIAccessibilityTraitButton;
     }
-    _separators[0].hidden = colors.count == 0;
+    _separators[0].alpha = colors.count ? 1 : 0;
     BOOL sizes = tool != XSToolLasso && tool != XSToolLaser;
-    _separators[1].hidden = !sizes;
+    _separators[1].alpha = sizes ? 1 : 0;
     NSInteger size = [s sizeIndexFor:tool];
     for (UIButton *b in _sizeButtons) {
         b.hidden = !sizes;

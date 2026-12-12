@@ -6,6 +6,21 @@ last color and size across launches (`XSToolSettings`, NSUserDefaults). The Appl
 and zoom - or write, see [Input](#input-pencil-fingers-palm-rejection). When the window is shorter than the palette
 (Split View, Stage Manager), the palette scrolls instead of being cut off.
 
+The regular bar reserves color slots for the largest palette of its tools and always reserves the three size
+slots. Unavailable controls (colors for the eraser/laser, sizes for selection/laser) are hidden inside these slots,
+including from touch and VoiceOver, without collapsing them. Separators keep their space too. Switching tools thus
+keeps the centered bar's height, tool positions and scroll content length unchanged, including Pencil double tap.
+Choosing or editing a color palette can change the reserved color count; a tool switch alone cannot.
+
+Device regression checks (TestFlight 2026-12-12, jumping toolbar buttons): cycle through every tool, especially
+Stift → Radierer → Lasso → Laserpointer → Stift, and switch with Pencil double tap where supported. The tool buttons
+and finger toggle must stay at the same screen positions; hidden options must neither react to taps nor be read by
+VoiceOver. Repeat in portrait/landscape, light/dark mode and a short regular-width window with the bar scrolled to
+the top, middle and bottom: tool changes must preserve the offset. Repeat with Werkzeugfarben and custom palettes
+of one and more than six colors, including a note reopened with Radierer/Laserpointer active. Check colors, size
+choices, selection recoloring and the compact editing bar still work. These layout interactions need UIKit on a
+device and cannot run in the Mac core-test harness.
+
 | Tool | What it does | Options (tap again) | Written as |
 |---|---|---|---|
 | Stift | ink with pressure (Pencil 1st gen) or constant width (USB-C) | "Halten macht Linien, Pfeile und Formen", "Druck", "Formen erkennen" | `<stroke tool="pen">`, per-segment widths with pressure |
