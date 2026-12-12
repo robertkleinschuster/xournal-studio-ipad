@@ -55,6 +55,13 @@ namespace xournal
         bool Empty() const { return removeStrokes.empty() && restoreStrokes.empty() && removeItems.empty() && restoreItems.empty(); }
     };
 
+    /// One selection moved to another page, and the swaps restoring both pages.
+    struct PageTransfer
+    {
+        Selection selection;
+        PageSwap sourceUndo, targetUndo;
+    };
+
     /// How strokes and items are (before a move, scale or text edit): their entries, their elements' coordinates, the
     /// items' attributes (and a text's content). Restoring it returns how they were before.
     struct PagePlacement
@@ -114,6 +121,10 @@ namespace xournal
         XmlElementPtr Copy(Selection const& selection, TextMeasure const& measure) const;
         /// Copies of the clip's elements placed by `m` on the page: their selection and the swap that removes them.
         std::pair<Selection, PageSwap> Paste(XmlElement const& clip, Matrix const& m);
+
+        /// Moves to another page by a transform from source to target page units. Copies the current elements
+        /// (including pending ink transforms), then removes the originals; the two swaps form one undo step.
+        PageTransfer Transfer(Selection const& selection, PageEditor& target, Matrix const& m, TextMeasure const& measure);
 
         /// Replaces a stroke by a new one on top (a drawn stroke by its recognized shape); returns the swap that puts the
         /// old one back in its place (and takes the new one away), or nothing when either is not possible.

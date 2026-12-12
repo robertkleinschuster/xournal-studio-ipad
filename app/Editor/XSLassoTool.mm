@@ -166,7 +166,6 @@ using xournal::Matrix;
     if (touch != _touch) return;
     _touch = nil;
     if (_handle != xournal::Handle::None) {
-        _handle = xournal::Handle::None;
         [self commitPreview:cancelled ? Matrix{} : _preview];
         return;
     }
@@ -205,6 +204,8 @@ using xournal::Matrix;
 - (void)lift:(xournal::Selection const &)selection {
     id<XSEditorHost> host = _host;
     _selection = selection;
+    // The preview may cross onto either neighbour, regardless of page-view insertion order.
+    _page.layer.zPosition = XSToolLayerZ;
     _bounds = [host.document boundsOfSelection:selection onPage:[self index]];
     [self renderLifted];
     // The tiles render without it; until they show that, they still show it - the layer waits (translucent ink would
@@ -267,9 +268,39 @@ using xournal::Matrix;
 
 - (void)commitPreview:(Matrix const &)m {
     id<XSEditorHost> host = _host;
+    BOOL moving = _handle == xournal::Handle::Move;
+    _handle = xournal::Handle::None;
     if (m == Matrix{} || [self index] == NSNotFound) {
         [self showPreviewReset];
         return;
+    }
+    if (moving) {
+        // Use the selection's center, not the touch (which can grab its padded frame outside the paper).
+        auto center = m.Apply({_bounds.x + _bounds.width / 2, _bounds.y + _bounds.height / 2});
+        CGPoint overlay = [_page convertPoint:CGPointMake(center.x * _page.unit, center.y * _page.unit)
+                                       toView:host.overlayView];
+        XSPageView *target = [host pageViewAtOverlayPoint:overlay];
+        if (!target) {   // a gap or margin: keep it reachable on its original page
+            [self showPreviewReset];
+            return;
+        }
+        if (target != _page) {
+            CGPoint origin = [_page convertPoint:CGPointZero toView:target];
+            double scale = _page.unit / target.unit;
+            Matrix toTarget = Matrix::Scale(scale, scale) * Matrix::Translation(origin.x / target.unit, origin.y / target.unit);
+            auto moved = [host.document transferSelection:_selection fromPage:[self index]
+                                                  toPage:target.currentIndex by:m * toTarget];
+            if (moved.Empty()) {
+                [self showPreviewReset];
+                return;
+            }
+            [self discardSelection];
+            _preview = {};
+            _page = target;
+            [self lift:moved];
+            [host toolChangedDocument];
+            return;
+        }
     }
     [host.document transformSelection:_selection by:m onPage:[self index]];
     [host toolChangedDocument];
@@ -316,6 +347,7 @@ using xournal::Matrix;
     if (!self.hasSelection) return;
     id<XSEditorHost> host = _host;
     XSPageView *page = _page;
+    page.layer.zPosition = 0;
     CALayer *lifted = _lifted;
     _selection = {};
     _lifted = nil;
@@ -329,6 +361,7 @@ using xournal::Matrix;
 
 // After cut or delete: nothing to show again.
 - (void)discardSelection {
+    _page.layer.zPosition = 0;
     [_lifted removeFromSuperlayer];
     _lifted = nil;
     [_chrome removeFromSuperview];
@@ -494,7 +527,6 @@ using xournal::Matrix;
     _lasso.clear();
     _touch = nil;
     if (_handle != xournal::Handle::None) {
-        _handle = xournal::Handle::None;
         [self commitPreview:_preview];   // a drag in progress is kept
     }
     [_menu dismissMenu];

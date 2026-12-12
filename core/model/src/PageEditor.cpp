@@ -261,6 +261,16 @@ namespace xournal
         return { s, PageSwap{ s.strokes, {}, items, {} } };
     }
 
+    PageTransfer PageEditor::Transfer(Selection const& selection, PageEditor& target, Matrix const& m, TextMeasure const& measure)
+    {
+        if (&page == &target.page || selection.Empty()) return {};
+        Rect bounds = BoundsOf(selection, measure);
+        auto clip = Copy(selection, measure);
+        auto [moved, targetUndo] = target.Paste(*clip, Matrix::Translation(bounds.x, bounds.y) * m);
+        if (moved.Empty()) return {};
+        return { std::move(moved), Remove(selection), std::move(targetUndo) };
+    }
+
     std::optional<PageSwap> PageEditor::ReplaceStroke(StrokeId id, StrokeInk with) { return ReplaceStrokes({ id }, std::move(with)); }
 
     std::optional<PageSwap> PageEditor::ReplaceStrokes(std::vector<StrokeId> const& ids, StrokeInk with)

@@ -70,6 +70,70 @@ namespace xournal::tests
         }
     }
 
+    TEST(PageEditor, TransferAcrossPagesRemainsSelectableAndUndoRestoresBothPages)
+    {
+        // Both directions, at equal and unequal page scales (zoom cancels in the view conversion).
+        for (double scale : { 0.5, 1.0, 2.0 })
+        for (double offset : { -100.0, 100.0 })
+        {
+            Editing source, target(R"(<page width="400" height="600"><background type="solid" color="#ffffffff" style="plain"/><layer><text font="Sans" size="10" x="300" y="500">Target</text></layer></page>)");
+            auto from = source.Editor(), to = target.Editor();
+            Selection selected{{ source.fileStrokes[0] }, { source.page->Texts()[0], source.page->Images().List()[0] }};
+            // A prior move must survive copying; the selected ink can have pending transforms and pressure widths.
+            double initialY = offset < 0 ? 94 : 4;
+            from.Transform(selected, Matrix::Translation(3, initialY));
+            Point sourceText{ 53, 50 + initialY };
+            auto sourceBefore = source.Snapshot(), targetBefore = target.Snapshot();
+            Matrix mapping = Matrix::Translation(20, offset) * Matrix::Scale(scale, scale);
+            auto moved = from.Transfer(selected, to, mapping, Measure);
+            ASSERT_EQ(1u, moved.selection.strokes.size());
+            ASSERT_EQ(2u, moved.selection.items.size());
+            EXPECT_TRUE(from.SelectAt(sourceText, 0, Measure).Empty());
+            Point textAt = mapping.Apply(sourceText);
+            auto hit = to.SelectAt({ textAt.x + 1, textAt.y + 1 }, 0, Measure);
+            ASSERT_EQ(1u, hit.items.size());
+            EXPECT_EQ(L"Hallo", hit.items[0]->Value());
+            EXPECT_DOUBLE_EQ(10 * scale, XoppText::Read(*hit.items[0]).size);
+            auto stroke = target.page->Ink().ElementOf(moved.selection.strokes[0]);
+            EXPECT_EQ(L"2 1 1.5 2 2.5", stroke->AttributeOr(L"width", L""));
+            EXPECT_EQ(L"x", stroke->AttributeOr(L"extra", L""));
+            auto points = target.ink.Get(moved.selection.strokes[0]).shape.points;
+            ASSERT_EQ(5u, points.size());
+            EXPECT_EQ(mapping.Apply({ 3, 10 + initialY }), points.front());
+            EXPECT_EQ(mapping.Apply({ 43, 10 + initialY }), points.back());
+            auto sourceAfter = source.Snapshot(), targetAfter = target.Snapshot();
+            auto sourceBytes = io::SerializeXml(*sourceAfter), targetBytes = io::SerializeXml(*targetAfter);
+            Editing reopenedSource({reinterpret_cast<char const*>(sourceBytes.data()), sourceBytes.size()});
+            Editing reopenedTarget({reinterpret_cast<char const*>(targetBytes.data()), targetBytes.size()});
+            EXPECT_TRUE(reopenedSource.Editor().SelectAt(sourceText, 0, Measure).Empty());
+            EXPECT_FALSE(reopenedTarget.Editor().SelectAt({ textAt.x + 1, textAt.y + 1 }, 0, Measure).Empty());
+            // A second drag on the destination, then undo it before undoing the transfer.
+            auto placement = to.Capture(moved.selection);
+            to.Transform(moved.selection, Matrix::Translation(5, 7));
+            to.Restore(placement);
+            auto targetRedo = to.Apply(moved.targetUndo);
+            auto sourceRedo = from.Apply(moved.sourceUndo);
+            ExpectSame(sourceBefore, source.Snapshot());
+            ExpectSame(targetBefore, target.Snapshot());
+            from.Apply(sourceRedo);
+            to.Apply(targetRedo);
+            ExpectSame(sourceAfter, source.Snapshot());
+            ExpectSame(targetAfter, target.Snapshot());
+        }
+    }
+
+    TEST(PageEditor, TransferToSamePageOrEmptySelectionChangesNothing)
+    {
+        Editing source, target;
+        auto from = source.Editor(), to = target.Editor();
+        auto before = source.Snapshot(), otherBefore = target.Snapshot();
+        Selection selected{{ source.fileStrokes[0] }, { source.page->Texts()[0] }};
+        EXPECT_TRUE(from.Transfer(selected, from, Matrix::Translation(0, 210), Measure).selection.Empty());
+        EXPECT_TRUE(from.Transfer({}, to, Matrix::Translation(0, 210), Measure).selection.Empty());
+        ExpectSame(before, source.Snapshot());
+        ExpectSame(otherBefore, target.Snapshot());
+    }
+
     TEST(PageEditor, ExactEraserCutsAndUndoGivesBackTheFile)
     {
         Editing e;

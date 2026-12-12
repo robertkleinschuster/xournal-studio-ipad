@@ -115,6 +115,24 @@ edge while keeping proportions and the opposite frame corner fixed. Dragging far
 pictures may still extend beyond the page. A tap does not move a picture. Text, ink and mixed selections retain free dragging.
 The preview and saved transform agree; each completed drag remains one undo step.
 
+Selected handwriting, text and pictures can be dragged onto another visible page with finger or Pencil
+(TestFlight 2026-12-12, "Verschieben von Schrift über Seiten funktioniert nicht"). The selection's center decides
+the destination when released; a center in the gap or outer margin resets the move. The elements actually move to
+the destination page, with its coordinate conversion, and stay selected and movable there, including after saving
+and reopening. Undo/redo restores both pages together in one step. Resizing remains on the selection's page.
+This moves an existing selection; drawing a lasso still selects within one page.
+
+Device regression checks for moving across pages:
+- Select handwriting on a page, drag down onto the next visible page, deselect and select it there again; move it
+  again, undo/redo both moves, save and reopen. Repeat upward, with finger and Pencil, lasso and rectangle selection.
+- Repeat with typed text, pictures and mixed selections, differing page sizes and zoom levels, and the page sidebar open.
+  The saved position must match the preview, and unrelated content on both pages must stay unchanged.
+- Release with the selection's center in the page gap or outside the paper: the move resets. Add a second finger
+  during a cross-page drag: it cancels without an undo step. Check that ordinary on-page moving and corner resizing work.
+- After a transfer, insert/move/delete a page in the navigator, then undo/redo: both sides of the transfer follow their
+  page identities. These UIKit routing and undo-manager checks require a device; core tests cover the two-page data,
+  subsequent editing, exact undo/redo and saved/reopened selections.
+
 Device regression checks (TestFlight 2026-12-11, "Bild kann nicht verschoben werden"):
 - After writing with the Pencil, leave finger drawing off, choose Auswählen and drag an inserted picture with one finger.
 - Tap a picture, move it again, resize by a corner, undo/redo and reopen the saved note.

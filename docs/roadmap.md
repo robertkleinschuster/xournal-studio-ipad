@@ -149,6 +149,13 @@ drag and drop, Cmd-V) and Vision's quality on real handwriting on the iPad; OCR 
 
 ## Queue: feedback (TestFlight and the portal; acted on by the dev-portal's feedback agent - its docs/feedback-agent.md - in order, crashes first)
 
+- 2026-12-12 10:35 UTC, iPad (iPad15,7, iPadOS 27.2.1): "Verschieben von Schrift über Seiten funktioniert nicht. Schrift wird zwar angezeigt aber kann nicht mehr verschoben werden".
+  The screenshot shows handwriting moved onto the following page with Auswählen active. **Done:** dragging an existing
+  selection across pages transfers its elements into the destination page's coordinates and keeps it selected there;
+  the old implementation only moved coordinates on the source page. Undo/redo covers both pages in one step; releasing
+  in a gap or outer margin resets the move. Core regressions cover handwriting, text and pictures, further editing,
+  save/reopen and exact undo/redo; device checks documented ([editor.md](editor.md#lasso-selection)).
+
 - 2026-12-11 17:50 UTC, iPad (iPad15,7, iPadOS 27.2.1): "Bilder auf Rand snapping".
   The screenshot shows a selected picture near the page's left edge. **Done:** pictures snap their actual edges to
   the four page edges during move and proportional resize, with an 8-screen-point distance independent of zoom.

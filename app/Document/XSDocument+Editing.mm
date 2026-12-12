@@ -135,6 +135,21 @@ static Selection SelectionOf(PagePlacement const &p) {
     [self pageChanged:index rect:XSCGRect(Union(before, editor.BoundsOf(selection, kMeasure))) added:NO];
 }
 
+- (Selection)transferSelection:(Selection const &)selection fromPage:(NSInteger)source toPage:(NSInteger)target
+                           by:(Matrix const &)m {
+    PageEditor from = [self editorOfPage:source], to = [self editorOfPage:target];
+    xournal::Rect before = from.BoundsOf(selection, kMeasure);
+    auto moved = from.Transfer(selection, to, m, kMeasure);
+    if (moved.selection.Empty()) return {};
+    [self.undoManager beginUndoGrouping];
+    [self registerSwap:std::move(moved.sourceUndo) page:source name:@"Verschieben"];
+    [self registerSwap:std::move(moved.targetUndo) page:target name:@"Verschieben"];
+    [self.undoManager endUndoGrouping];
+    [self pageChanged:source rect:XSCGRect(before) added:NO];
+    [self pageChanged:target rect:XSCGRect(to.BoundsOf(moved.selection, kMeasure)) added:NO];
+    return moved.selection;
+}
+
 - (BOOL)recolorSelection:(Selection const &)selection to:(xournal::Color)color onPage:(NSInteger)index {
     PageEditor editor = [self editorOfPage:index];
     xournal::Rect area = editor.BoundsOf(selection, kMeasure);   // before: the old strokes are gone after

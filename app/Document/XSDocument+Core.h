@@ -49,6 +49,9 @@
 - (xournal::Rect)boundsOfSelection:(xournal::Selection const &)selection onPage:(NSInteger)index;
 /// Moves/scales the selection (undoable).
 - (void)transformSelection:(xournal::Selection const &)selection by:(xournal::Matrix const &)m onPage:(NSInteger)index;
+/// Moves the selection between pages, in source-to-target page coordinates, as one undo step.
+- (xournal::Selection)transferSelection:(xournal::Selection const &)selection fromPage:(NSInteger)source
+                                toPage:(NSInteger)target by:(xournal::Matrix const &)m;
 /// The selection's strokes in another color (undoable, "Farbe ändern"; core PageEditor::Recolor), in place - the
 /// selection stays the same strokes. NO: nothing changed.
 - (BOOL)recolorSelection:(xournal::Selection const &)selection to:(xournal::Color)color onPage:(NSInteger)index;
