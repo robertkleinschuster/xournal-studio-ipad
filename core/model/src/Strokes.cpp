@@ -277,6 +277,19 @@ namespace xournal::Strokes
         return e;
     }
 
+    XmlElementPtr Filled(std::vector<Point> const& points, Color color)
+    {
+        if (points.size() < 3) return nullptr;
+        StrokeInk ink;
+        ink.look.color = color;
+        ink.look.size = 0;
+        for (auto p : points) ink.samples.push_back({p, 0.5f});
+        if (points.front() != points.back()) ink.samples.push_back({points.front(), 0.5f});
+        auto element = ToXml(ink);
+        element->SetAttribute(L"fill", L"255");
+        return element;
+    }
+
     void Transform(XmlElement& e, Matrix const& m)
     {
         using XoppFormat::FormatNumber;

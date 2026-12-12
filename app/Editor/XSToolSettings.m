@@ -40,7 +40,7 @@ static UIColor *RGB(int v) {
     s->_previousTool = (XSTool)MAX(0, MIN(kTools - 1, [d[@"previous"] integerValue]));
     s->_wholeStrokeEraser = [d[@"wholeStrokes"] boolValue];
     s->_squareEraser = [d[@"squareEraser"] boolValue];
-    s->_shape = (XSShape)MAX(0, MIN(XSShapeEllipse, [d[@"shape"] integerValue]));
+    s->_shape = (XSShape)MAX(0, MIN(XSShapeFill, [d[@"shape"] integerValue]));
     s->_textFont = (XSTextFont)MAX(0, MIN(XSTextFontMono, [d[@"font"] integerValue]));
     s->_holdToStraighten = d[@"straighten"] ? [d[@"straighten"] boolValue] : YES;
     s->_pressure = d[@"pressure"] ? (XSPressure)MAX(0, MIN(XSPressureStrong, [d[@"pressure"] integerValue])) : XSPressureLight;

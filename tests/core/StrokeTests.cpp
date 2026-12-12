@@ -154,3 +154,18 @@ namespace xournal::tests
         EXPECT_EQ(L"#3333ccff", FormatColor({ 0xff, 0x33, 0x33, 0xcc }));
     }
 }
+
+TEST(FilledContour, WritesClosedXournalFillWithoutOutline)
+{
+    using namespace xournal;
+    EXPECT_FALSE(Strokes::Filled({{0, 0}, {10, 0}}, Colors::Black));
+    auto element = Strokes::Filled({{0, 0}, {10, 0}, {10, 10}}, Colors::Black);
+    ASSERT_TRUE(element);
+    auto shape = Strokes::ReadShape(*element);
+    ASSERT_TRUE(shape);
+    EXPECT_EQ(shape->fill, 255);
+    EXPECT_EQ(shape->points.front(), shape->points.back());
+    EXPECT_EQ(shape->points.size(), 4u);
+    EXPECT_TRUE(Strokes::NeedsOwnDrawing(*element));
+    EXPECT_EQ(element->AttributeOr(L"width", L""), L"0");
+}

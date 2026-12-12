@@ -149,6 +149,12 @@ drag and drop, Cmd-V) and Vision's quality on real handwriting on the iPad; OCR 
 
 ## Queue: feedback (TestFlight and the portal; acted on by the dev-portal's feedback agent - its docs/feedback-agent.md - in order, crashes first)
 
+
+- 2026-12-12 18:21 UTC, iPad (iPad15,7, iPadOS 27.2.1), TestFlight AGre0cwTr2E6-fUXxGmIxMs:
+  "Flächenfülltool … fehlt". **Done:** Formen → Fläche füllen draws closed freehand filled contours
+  and fills existing single closed strokes by tapping inside. Uses ordinary Xournal++ fill-only strokes,
+  undo/redo and autosave; format tests and device checks documented in [editor.md](editor.md).
+
 - 2026-12-12 17:47 UTC, iPad (iPad12,1, iPadOS 27.0.1), TestFlight ADSwShag8UpWV5C0qxLvP04:
   "Werkzeugbuttons springen, wenn beim Werkzeugwechsel Farben und Optionen ein- und ausgeblendet werden".
   Screenshot: eraser selected in the vertical toolbar, page 3 of 3. **Done:** regular toolbar reserves fixed color

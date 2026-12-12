@@ -12,7 +12,7 @@ NS_ASSUME_NONNULL_BEGIN
 typedef NS_ENUM(NSInteger, XSTool) { XSToolPen, XSToolHighlighter, XSToolEraser, XSToolLasso, XSToolShape, XSToolText, XSToolPencil,
                                      XSToolLaser };
 /// The order of xournal::ShapeKind.
-typedef NS_ENUM(NSInteger, XSShape) { XSShapeLine, XSShapeArrow, XSShapeRectangle, XSShapeEllipse };
+typedef NS_ENUM(NSInteger, XSShape) { XSShapeLine, XSShapeArrow, XSShapeRectangle, XSShapeEllipse, XSShapeFill };
 /// Stift and Bleistift: how strongly the Pencil's pressure changes the width (core InkWidth::Sensitive).
 typedef NS_ENUM(NSInteger, XSPressure) { XSPressureOff, XSPressureLight, XSPressureStrong };
 /// Pango's generic families, as Xournal++ writes them.

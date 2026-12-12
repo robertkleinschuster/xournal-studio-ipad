@@ -7,6 +7,7 @@
 #include "xournal/io/XmlText.h"
 #include "xournal/model/PageEditor.h"
 #include "xournal/model/Snapshot.h"
+#include "xournal/model/Strokes.h"
 #include "xournal/model/ToolGeometry.h"
 #include "xournal/model/XoppClip.h"
 #include "xournal/model/XoppImage.h"
@@ -633,4 +634,21 @@ namespace xournal::tests
         ExpectSame(original, e.Snapshot());
         EXPECT_EQ(nullptr, e.Strokes()[1]->Attribute(L"color"));
     }
+    TEST(PageEditor, FilledAreaUndoRedoKeepsOriginalContour)
+    {
+        Editing e;
+        auto before = e.Snapshot();
+        auto drawnBefore = e.page->DrawnStrokes().size();
+        auto filled = Strokes::Filled({{10, 10}, {80, 10}, {80, 80}}, Colors::Black);
+        auto undo = e.Editor().AddItem(filled);
+        auto after = e.Snapshot();
+        EXPECT_EQ(e.Strokes().size(), 4u);
+        EXPECT_EQ(e.page->DrawnStrokes().size(), drawnBefore + 1);
+        auto redo = e.Editor().Apply(undo);
+        ExpectSame(before, e.Snapshot());
+        EXPECT_EQ(e.page->DrawnStrokes().size(), drawnBefore);
+        e.Editor().Apply(redo);
+        ExpectSame(after, e.Snapshot());
+    }
+
 }

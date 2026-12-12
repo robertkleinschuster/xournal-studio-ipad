@@ -40,6 +40,9 @@ namespace xournal::Strokes
     /// alpha 0x7f), width at full pressure plus per-segment widths for a pressure stroke.
     XmlElementPtr ToXml(StrokeInk const& ink, Matrix const& transform = {});
 
+    /// A closed, fill-only contour in the ordinary Xournal++ format; null for fewer than three points.
+    XmlElementPtr Filled(std::vector<Point> const& points, Color color);
+
     /// Moves/scales the points of a stroke element as the ink's PointTransform does (widths stay); what follows the
     /// points (a damaged number and everything after it) and all attributes are kept as they are.
     void Transform(XmlElement& e, Matrix const& m);

@@ -20,7 +20,7 @@ static NSArray<NSString *> *ToolInfo(XSTool tool) {
 }
 
 static NSString *ShapeSymbol(XSShape shape) {
-    return @[@"line.diagonal", @"arrow.up.right", @"rectangle", @"circle"][(NSUInteger)shape];
+    return @[@"line.diagonal", @"arrow.up.right", @"rectangle", @"circle", @"drop.fill"][(NSUInteger)shape];
 }
 
 static NSString *const kSizeNames[] = {@"Fein", @"Mittel", @"Dick"};
@@ -469,9 +469,9 @@ static NSString *const kSizeNames[] = {@"Fein", @"Mittel", @"Dick"};
             return [UIMenu menuWithTitle:@"Spur bleibt" children:items];
         }
         case XSToolShape: {
-            NSArray *names = @[@"Linie", @"Pfeil", @"Rechteck", @"Ellipse"];
+            NSArray *names = @[@"Linie", @"Pfeil", @"Rechteck", @"Ellipse", @"Fläche füllen"];
             NSMutableArray *items = [NSMutableArray new];
-            for (NSInteger k = XSShapeLine; k <= XSShapeEllipse; k++) {
+            for (NSInteger k = XSShapeLine; k <= XSShapeFill; k++) {
                 [items addObject:[self option:names[(NSUInteger)k] symbol:ShapeSymbol((XSShape)k) on:s.shape == k
                                       handler:^{ s.shape = (XSShape)k; }]];
             }

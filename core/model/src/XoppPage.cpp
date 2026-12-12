@@ -90,7 +90,7 @@ namespace xournal
 
     std::vector<XmlElementPtr> const& XoppPage::DrawnStrokes() const
     {
-        if (!drawnStrokes)
+        // Filled contours can be added and undone while the page is open.
         {
             drawnStrokes.emplace();
             for (auto const& layer : element->Elements(L"layer"))

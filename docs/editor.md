@@ -458,3 +458,17 @@ while scrolling re-laid them out and jumped to a page's top - "Scrolling rastet 
 zu Seite, Cmd+[ / Cmd+] and Alt+←/→ Zurück / Vorwärts, Cmd+0 Ganze Seite, Cmd+1 Originalgröße, Cmd+2 Seitenbreite,
 Cmd+Plus / Cmd+Minus zoom, Cmd+B Seitenübersicht, Cmd+E Teilen und exportieren, Bild↑/Bild↓ pages; with a selection
 Cmd+C / Cmd+X / Cmd+V, Cmd+D duplicate, Delete, Esc puts it down. The Windows app's Strg is Cmd here.
+
+## Filled areas
+
+Tap **Formen** again and choose **Fläche füllen**. Draw a freehand contour: on lifting it closes
+and fills with the shapes tool's current color. Tap inside an existing single closed stroke
+(rectangle, ellipse or closed freehand contour) to add its filling; the topmost matching contour wins.
+Open strokes, pictures, PDF backgrounds and boundaries assembled from separate strokes are not fill targets.
+A hint explains a tap without a closed contour. Pencil and the normal finger-drawing policy apply.
+Each fill is one undoable, autosaved ordinary Xournal++ stroke (`fill="255"`, `width="0"`);
+the original contour stays unchanged. Filled areas use the existing file-rendered stroke path.
+
+Device checks: draw an irregular area and a loop ending at its start; fill existing rectangles and
+ellipses with a different color; tap outside and inside open strokes; cancel a drag by scrolling.
+Check preview, undo/redo, save/reopen, PDF export and Xournal++ interoperability.

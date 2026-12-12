@@ -2,6 +2,7 @@
 #import "XSDocument+Internal.h"
 
 #include "xournal/model/StrokeSnap.h"
+#include "xournal/model/Strokes.h"
 #include "XSPageRenderer.h"
 
 #include "xournal/io/XmlText.h"
@@ -21,7 +22,7 @@ static xournal::Rect AreaOf(PageSwap const &swap, InkStore const &ink) {
     xournal::Rect r;
     for (StrokeId id : swap.removeStrokes) if (ink.Contains(id)) r = Union(r, ink.Get(id).bounds);
     for (auto const &s : swap.restoreStrokes) r = Union(r, s.entry.bounds);
-    auto item = [](XmlElement const &e) { return XoppText::IsText(e) ? kMeasure(e) : XoppImage::GetBounds(e); };
+    auto item = [](XmlElement const &e) { if (e.Name() == L"stroke") return Strokes::ReadShape(e)->Bounds(); return XoppText::IsText(e) ? kMeasure(e) : XoppImage::GetBounds(e); };
     for (auto const &e : swap.removeItems) r = Union(r, item(*e));
     for (auto const &p : swap.restoreItems) r = Union(r, item(*p.item));
     return r;
@@ -206,6 +207,13 @@ static Selection SelectionOf(PagePlacement const &p) {
         if (point.x >= r.x && point.x <= r.Right() && point.y >= r.y && point.y <= r.Bottom()) return *it;
     }
     return nullptr;
+}
+
+- (void)addFilledContour:(std::vector<xournal::Point> const &)points color:(xournal::Color)color onPage:(NSInteger)index {
+    auto element = Strokes::Filled(points, color);
+    if (!element) return;
+    [self registerSwap:[self editorOfPage:index].AddItem(element) page:index name:@"Fläche füllen"];
+    [self pageChanged:index rect:XSCGRect(Strokes::ReadShape(*element)->Bounds()) added:NO];
 }
 
 - (XmlElementPtr)addText:(TextEdit const &)edit onPage:(NSInteger)index {

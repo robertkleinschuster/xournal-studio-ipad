@@ -18,6 +18,7 @@ static const CGFloat kSnapPoints = 12;   // screen points an end reaches for ano
     UITouch *_touch;
     xournal::Point _start, _end;   // page units, as dragged
     CAShapeLayer *_preview;
+    std::vector<xournal::Point> _contour;
 }
 
 - (instancetype)initWithHost:(id<XSEditorHost>)host {
@@ -34,6 +35,7 @@ static const CGFloat kSnapPoints = 12;   // screen points an end reaches for ano
 
 - (std::vector<xournal::Point>)outline {
     XSToolSettings *s = _host.settings;
+    if (s.shape == XSShapeFill) return _contour;
     auto [start, end] = [self snapped];
     return xournal::ShapeOutline((xournal::ShapeKind)s.shape, start, end, [s sizeFor:XSToolShape]);
 }
@@ -60,9 +62,10 @@ static const CGFloat kSnapPoints = 12;   // screen points an end reaches for ano
     _touch = touch;
     _page = page;
     _start = _end = [self unitsOf:touch];
+    _contour = {_start};
     id<XSEditorHost> host = _host;
     _preview = [CAShapeLayer layer];
-    _preview.fillColor = nil;
+    _preview.fillColor = host.settings.shape == XSShapeFill ? [host.settings colorFor:XSToolShape].CGColor : nil;
     _preview.strokeColor = [host.settings colorFor:XSToolShape].CGColor;
     _preview.lineWidth = xournal::InkWidth::EvenWidth([host.settings sizeFor:XSToolShape]) * page.unit;
     _preview.lineCap = kCALineCapRound;
@@ -76,6 +79,7 @@ static const CGFloat kSnapPoints = 12;   // screen points an end reaches for ano
 - (void)pencilMoved:(UITouch *)touch event:(UIEvent *)event {
     if (touch != _touch) return;
     _end = [self unitsOf:touch];
+    if (_host.settings.shape == XSShapeFill) _contour.push_back(_end);
     UIBezierPath *path = [UIBezierPath bezierPath];
     CGFloat unit = _page.unit;
     auto points = [self outline];
@@ -92,7 +96,20 @@ static const CGFloat kSnapPoints = 12;   // screen points an end reaches for ano
         _end = [self unitsOf:touch];
         // a tap is no shape: the Pencil moved less than two screen points
         double moved = (std::abs(_end.x - _start.x) + std::abs(_end.y - _start.y)) * _page.unit * _host.zoomScale;
-        if (moved >= 2) {
+        if (_host.settings.shape == XSShapeFill && moved < 2 && _contour.size() < 3) {
+            auto render = [_host.document renderOfPage:_page.page];
+            BOOL found = NO;
+            for (auto it = render->strokes.rbegin(); it != render->strokes.rend(); ++it) {
+                auto const &points = it->points;
+                if (points.size() < 4 || points.front() != points.back() || !xournal::InPolygon(points, _end)) continue;
+                _contour = points;
+                [self commit];
+                found = YES;
+                break;
+            }
+            if (!found) [_host toolHint:@"In eine geschlossene Kontur tippen oder eine Fläche zeichnen."];
+        } else if (moved >= 2 || (_host.settings.shape == XSShapeFill && _contour.size() >= 3)) {
+            if (_host.settings.shape == XSShapeFill) _contour.push_back(_end);
             [self commit];
             CAShapeLayer *preview = _preview;   // until the tiles show the stroke
             _preview = nil;
@@ -107,6 +124,11 @@ static const CGFloat kSnapPoints = 12;   // screen points an end reaches for ano
     XSToolSettings *s = host.settings;
     CGFloat r, g, b, a;
     [[s colorFor:XSToolShape] getRed:&r green:&g blue:&b alpha:&a];
+    if (s.shape == XSShapeFill) {
+        [host.document addFilledContour:_contour color:{0xFF, (uint8_t)lround(r * 255), (uint8_t)lround(g * 255), (uint8_t)lround(b * 255)} onPage:_page.page];
+        [host toolChangedDocument];
+        return;
+    }
     xournal::StrokeInk ink;
     for (auto const &p : [self outline]) ink.samples.push_back({p, 0.5f});
     ink.look.color = {0xFF, (uint8_t)lround(r * 255), (uint8_t)lround(g * 255), (uint8_t)lround(b * 255)};

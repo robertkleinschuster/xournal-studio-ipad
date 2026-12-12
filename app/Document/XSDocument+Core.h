@@ -21,6 +21,8 @@
 /// Only what the selection draws (no paper): the lifted selection's picture.
 - (xs::PageRenderPtr)renderOfSelection:(xournal::Selection const &)selection onPage:(NSInteger)index;
 
+- (void)addFilledContour:(std::vector<xournal::Point> const &)points color:(xournal::Color)color onPage:(NSInteger)index;
+
 /// Adds a stroke on top of the page (undoable): its id; nothing for one that draws nothing.
 - (std::optional<xournal::StrokeId>)addStroke:(xournal::StrokeInk const &)ink toPage:(NSInteger)index;
 /// The drawn lines of the page's strokes that reach within `radius` of `a` or `b` (page units; core
