@@ -96,6 +96,7 @@ static NSHashTable<XSEditorViewController *> *OpenEditors(void) {
     self.view.backgroundColor = UIColor.secondarySystemBackgroundColor;
     _scroll = [[UIScrollView alloc] initWithFrame:self.view.bounds];
     _scroll.delegate = self;
+    _scroll.scrollsToTop = NO;   // an accidental status-bar tap must not lose the place in the note
     _scroll.minimumZoomScale = 0.4;   // below the width: several pages in sight, centred (+Navigation)
     _scroll.maximumZoomScale = 6;
     _scroll.delaysContentTouches = NO;

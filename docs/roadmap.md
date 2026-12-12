@@ -149,6 +149,13 @@ drag and drop, Cmd-V) and Vision's quality on real handwriting on the iPad; OCR 
 
 ## Queue: feedback (TestFlight and the portal; acted on by the dev-portal's feedback agent - its docs/feedback-agent.md - in order, crashes first)
 
+- 2026-12-12 16:40 UTC, iPad (iPad12,1, iPadOS 27.0.1), TestFlight AFjBb6lLMBBj_8ZhBjEC_-U:
+  "Tippen am oberen Bildschirmrand / Navigationsleiste scrollt unabsichtlich zum Dokumentanfang".
+  Screenshot: page 3 of 3, with an arrow pointing at the upper bar. **Done:** disabled UIKit's status-bar
+  scroll-to-top gesture for the document scroll view, in both editor and compact viewer; accidental taps keep the
+  reading/writing position. Page 1 remains reachable through the navigator and "Gehe zu Seite …".
+  Device regression checks documented ([editor.md](editor.md#moving-through-the-note-zurück--vorwärts-zoom-keyboard)).
+
 - 2026-12-12 16:36 UTC, iPad (iPad15,7, iPadOS 27.2.1), TestFlight AHAcOwJHENdvoiVEBSRUGQs:
   "Linien als Linien bearbeitbar und nicht als Rechteck". Screenshot: a horizontal arrow selected with four rectangle
   corners. **Done:** individual straight lines and arrows show two endpoint handles; dragging an end changes length

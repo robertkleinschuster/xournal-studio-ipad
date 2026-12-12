@@ -392,6 +392,17 @@ the forward places, scrolling is no jump. Pages inserted, removed or moved (or s
 their page numbers would name other pages. After a jump a capsule "Zurück zu Seite n" shows for six seconds; Zurück,
 Vorwärts, Gehe zu Seite and the zoom presets are also in the Mehr menu.
 
+**Status-bar taps:** the document scroll view disables UIKit's scroll-to-top gesture (`scrollsToTop = NO`).
+Tapping the upper screen edge, including an accidental tap near the navigation bar's back button, keeps the current
+place in both the editor and compact viewer. To reach the beginning deliberately, choose page 1 in the navigator or
+"Gehe zu Seite …".
+
+Device regression checks (TestFlight 2026-12-12): scroll into a later page of a multi-page note, zoom in and pan
+sideways, then tap the status bar (clock and empty areas) and empty navigation-bar areas near the back button.
+The page, offsets and zoom must stay unchanged. Repeat with the navigator open, after leaving full screen, in a
+narrow iPad window and in the iPhone viewer and editing mode. Normal scrolling/pinching, jumping to page 1 and
+Zurück / Vorwärts must still work. These UIKit interactions require a device; the Mac core tests do not run UIKit.
+
 **Zoom presets:** Seitenbreite (the layout's width), Ganze Seite (the page in sight whole, from its top), Originalgröße (a page point
 on a screen point). Pinching goes below the width too (down to 40 %, the pages centred), up to 600 %. The pages fit the safe area's width;
 the centring insets never count into that width (they did in build 44: the pages sat shifted right, and a layout pass
